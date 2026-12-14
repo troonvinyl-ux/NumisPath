@@ -16,6 +16,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-audit --no-fund
+      - run: node --test scripts/test/native-swish-inventory.test.mjs
       - run: npx vite build
       - run: test -f dist/numispath-source.json && test ! -d dist/niche-apps
       - run: node -e "const e=require('./dist/numispath-source.json'); if(e.profile!=='coins-only'||e.frontendRevision!==process.env.GITHUB_SHA)process.exit(1)"
