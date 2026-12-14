@@ -1,9 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import ts from 'typescript';
 const code=ts.transpileModule(fs.readFileSync(new URL('../../src/lib/nativeSwishInventory.ts',import.meta.url),'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
-const {createNativeInventoryReader,NATIVE_COIN_SPECIALISTS}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
+const compiled=fileURLToPath(new URL('../../.native-inventory-test-'+process.pid+'.mjs',import.meta.url));
+fs.writeFileSync(compiled,code);
+let native;try{native=await import(pathToFileURL(compiled).href);}finally{fs.unlinkSync(compiled);}
+const {createNativeInventoryReader,NATIVE_COIN_SPECIALISTS}=native;
 function fixture({total=201,denied=false,revision='a'.repeat(32)}={}){
  const rows=Array.from({length:201},(_,i)=>({item_id:'coin-'+i,tenant_id:'tenant',specialist_id:i===0?'coins_uk':'coins',inventory_tab:i===0?'live':'stock',item:{id:'coin-'+i,tenant_id:'tenant',canonical_title:'Coin '+i},listing:i===0?{id:'listing',item_id:'coin-0',tenant_id:'tenant'}:null}));
  const calls=[];let token='test-session';
@@ -25,3 +29,9 @@ test('native reader rejects incomplete counts, denied access and unrelated niche
  const denied=fixture({denied:true});const reader=createNativeInventoryReader(()=>denied.client);assert.match((await reader.loadInventoryView('tenant','coins')).error,/Access denied/);assert.equal(denied.calls.filter(c=>c.name==='swish_inventory_canonical_rows').length,0);
  assert.match((await reader.loadInventoryView('tenant','clothing')).error,/registered niche/);
 });
+
+function accountFixture({owner=false,entitlements=['coins'],tenant=true,denied=false}={}){
+ const calls=[];const session={access_token:'test-token',refresh_token:'test-refresh',user:{id:'user-a'}};
+ const client={auth:{getSession:async()=>({data:{session},error:null})},from(name){calls.push(['from',name]);const q={select(){return q},order(){return q},limit(){return q},abortSignal:async()=>({data:tenant?[{id:'tenant-a',name:'Test',subscription_tier:'professional'}]:[],error:null})};return q;},functions:{invoke:async(name,opts)=>{calls.push(['function',name,opts.body,opts.headers.Authorization]);return {data:{subscribed:true,niche_entitlements:entitlements,is_platform_owner:owner},error:null};}},rpc(name,args){calls.push(['rpc',name,args]);return {abortSignal:async()=>({data:name==='swish_current_module'?{tenant_id:'tenant-a',niche_id:'coins'}:!denied,error:null})}}};return {client,calls};}
+test('native account resolves RLS tenant and verifies subscriber before opening module',async()=>{const f=accountFixture(),r=createNativeInventoryReader(()=>f.client);const tenant=await r.resolvePrimaryTenant('user-a');assert.equal(tenant.id,'tenant-a');const grant=await r.openCoinWorkspace('user-a',tenant.id);assert.equal(grant.owner,false);assert.deepEqual(grant.nicheIds,['coins']);assert.deepEqual(f.calls.map(c=>c[1]),['tenants','swish-check-subscription','swish_open_module','swish_current_module']);assert.equal(f.calls[1][3],'Bearer test-token');});
+test('owner grant is server supplied; denied membership never activates module',async()=>{const f=accountFixture({owner:true,entitlements:[]}),r=createNativeInventoryReader(()=>f.client);assert.equal((await r.openCoinWorkspace('user-a','tenant-a')).owner,true);const d=accountFixture({entitlements:['clothing']}),dr=createNativeInventoryReader(()=>d.client);await assert.rejects(dr.openCoinWorkspace('user-a','tenant-a'),/not entitled/);assert.equal(d.calls.some(c=>c[1]==='swish_open_module'),false);await assert.rejects(dr.resolvePrimaryTenant('different-user'),/sign-in session/);const n=accountFixture({tenant:false});await assert.rejects(createNativeInventoryReader(()=>n.client).resolvePrimaryTenant('user-a'),/No existing SWISH tenant/);});
