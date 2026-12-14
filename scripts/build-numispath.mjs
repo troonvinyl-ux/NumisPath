@@ -55,8 +55,8 @@ try {
       '    <Route path="/identify" element={<Navigate to="/studio/coins" replace />} />',
       '    <Route path="/capture" element={<Navigate to="/studio/coins" replace />} />',
       '    <Route path="/app" element={<Navigate to="/workspace/coins" replace />} />',
-      '    <Route path="/app/collection" element={<Navigate to="/inventory" replace />} />',
-      '    <Route path="/collection" element={<Navigate to="/inventory" replace />} />',
+      '    <Route path="/app/collection" element={<Navigate to={{pathname:"/inventory",search:location.search}} replace />} />',
+      '    <Route path="/collection" element={<Navigate to={{pathname:"/inventory",search:location.search}} replace />} />',
       '    <Route path="/account" element={<Navigate to="/settings" replace />} />',
       '    <Route path="/app/identify" element={<Navigate to="/studio/coins" replace />} />',
       '    <Route path="/app/sell" element={<Navigate to="/listings" replace />} />',
@@ -70,17 +70,18 @@ try {
       "function AppRoutes() {\n"+
       "  const { connectionStatus, loading, user, isPlatformOwner, isPlatformOwnerLoading } = useAuth();\n"+
       "  const location = useLocation();\n"+
+      "  const tenant=useCurrentTenantId();\n"+
       "  const safeNiche = 'coins' as const;\n"+
-      "  const entryWorkspace = !isPlatformOwner && user?.user_metadata?.onboarding_status === 'started' ? '/onboarding' : '/workspace/coins';\n"+
+      "  const entryWorkspace = !isPlatformOwner && !tenant.tenantId && !tenant.error && user?.user_metadata?.onboarding_status === 'started' ? '/onboarding' : '/workspace/coins';\n"+
       "  if (connectionStatus === 'initialising' || (loading && connectionStatus === 'connected')) return <div role=\"status\" className=\"flex min-h-screen items-center justify-center gap-3\"><Loader2 className=\"animate-spin\"/>Connecting to NumisPath…</div>;\n"+
       "  if (!user) return <LoginPage />;\n"+
-      "  if (isPlatformOwnerLoading) return <div role=\"status\">Verifying account permissions…</div>;\n"+
+      "  if (isPlatformOwnerLoading || (tenant.isLoading && user?.user_metadata?.onboarding_status === 'started' && location.pathname !== '/settings')) return <div role=\"status\">Verifying account permissions and existing SWISH workspace…</div>;\n"+
       "  if (isPlatformOwner && location.pathname === '/onboarding') return <Navigate to=\"/workspace/coins\" replace />;\n"+
       "  if (entryWorkspace === '/onboarding' && ['/', '/login', '/register', '/app', '/workspace/coins'].includes(location.pathname)) return <Navigate to=\"/onboarding\" replace />;\n"+
-      "  const moduleRequired = !location.pathname.startsWith('/studio') && !['/onboarding','/settings','/account'].includes(location.pathname);\n"+
+      "  const moduleRequired = !location.pathname.startsWith('/studio') && !['/','/login','/register','/app','/app/collection','/collection','/app/settings','/onboarding','/settings','/account'].includes(location.pathname);\n"+
       "  return <AppLayout key={user.id+':coins'}><ErrorBoundary name=\"router\"><AuthorizedModule nicheId={safeNiche} enabled={moduleRequired}><Routes>\n"+routes+"\n  </Routes></AuthorizedModule></ErrorBoundary></AppLayout>;\n}\n\n";
     s=s.slice(0,start)+appRoutes+s.slice(end);
-    return s.split('\n').filter(l=>!(/import (NicheEntry|NicheCapture|MasterAdmin|SwishFlipHome|NicheComingSoon) from/.test(l)||/import .* from '@\/lib\/(productContext|niche|homeRouting)'/.test(l)||l.startsWith('const TunesCapture =')||l.startsWith('const ENTRY_PATHS =')||l.startsWith('const currentHostname ='))).join('\n');
+    return ("import { useCurrentTenantId } from '@/hooks/useCurrentTenantId';\n"+s).split('\n').filter(l=>!(/import (NicheEntry|NicheCapture|MasterAdmin|SwishFlipHome|NicheComingSoon) from/.test(l)||/import .* from '@\/lib\/(productContext|niche|homeRouting)'/.test(l)||l.startsWith('const TunesCapture =')||l.startsWith('const ENTRY_PATHS =')||l.startsWith('const currentHostname ='))).join('\n');
   });
   edit('src/lib/productContext.ts',s=>{
     const a=s.indexOf('export const PRODUCTS:'),b=s.indexOf('export function getProductForEntry',a);
