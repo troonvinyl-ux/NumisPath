@@ -159,6 +159,38 @@ try {
     if(a<0||b<0||!coin)throw new Error('Shared scan profile registry changed.');
     return s.slice(0,a)+'export const SCAN_PROFILES: Record<string, ScanProfile> = {\n'+coin[0].trim().replace("name: 'Coin Flipper'","name: 'NumisPath'")+'\n};\n'+s.slice(b);
   });
+  // A verified module is the authoritative permission boundary. Do not add a
+  // second subscription HTTP dependency before loading the coin home page.
+  edit('src/pages/NicheWorkspace.tsx',s=>{
+    s=replaceOnce(s,"import { useEffect, useMemo } from 'react';","import { useEffect, useMemo } from 'react';\nimport { useQuery } from '@tanstack/react-query';\nimport { getSupabaseClientAsync } from '@/lib/supabase';\nimport { readNativeInventory } from '@/lib/inventoryNativeRead';",'canonical home imports');
+    s=replaceOnce(s,'const { isPlatformOwner } = useAuth();','const { user } = useAuth();','home auth');
+    s=replaceOnce(s,'const { tenantId, isLoading: tenantLoading } = useCurrentTenantId();','const { tenantId, isLoading: tenantLoading, error:tenantError, refetch:retryTenant } = useCurrentTenantId();','home tenant');
+    const a=s.indexOf('  const { nicheIds:'),b=s.indexOf('  const canonicalRouteNiche',a);
+    if(a<0||b<0)throw new Error('Home membership contract changed.');
+    s=s.slice(0,a)+s.slice(b);
+    const d=s.indexOf('  const firstEntitledNiche'),e=s.indexOf('  return (',d);
+    if(d<0||e<0)throw new Error('Home metric contract changed.');
+    s=s.slice(0,d)+[
+      '  const queryReady=Boolean(user?.id&&tenantId&&config&&specialists.length);',
+      '  const inventory=useQuery({queryKey:["canonical-inventory",user?.id,tenantId,"coins"],enabled:queryReady,retry:false,staleTime:0,queryFn:async({signal})=>{const client=await getSupabaseClientAsync();if(!client||!user||!tenantId)throw new Error("SWISH session unavailable.");return readNativeInventory(client,user.id,tenantId,"coins",specialists,signal);}});',
+      '  const counts=inventory.data?.counts;',
+      '  const metricsError=inventory.error||tenantError;',
+      '  const Icon=config?.icon||Package;',
+      '  const number=(value:number|undefined)=>metricsError?"Unavailable":inventory.isPending?"—":value??"—";',
+      '  useEffect(()=>{if(config&&queryReady)activateWorkspace(config);},[config,queryReady]);',
+      '  if(!config)return <Navigate to="/workspace/coins" replace/>;',
+      '  if(tenantLoading)return <NicheAccessStatus loading onRetry={()=>void retryTenant()}/>;',
+      '  if(tenantError||!tenantId)return <NicheAccessStatus error={tenantError} onRetry={()=>void retryTenant()}/>;',
+      '',
+    ].join('\n')+s.slice(e);
+    return s.replaceAll('number(inventory.data)','number(counts?.total)').replaceAll('number(live)','number(counts?.live)').replaceAll('number(sold.data)','number(counts?.sold)').replaceAll('void Promise.all([liveListings.refetch(), inventory.refetch(), sold.refetch()])','void inventory.refetch()');
+  });
+  edit('src/contexts/AuthContext.tsx',s=>replaceOnce(s,'const { error } = await sb.auth.signOut();',"const { error } = await sb.auth.signOut({scope:'local'});",'local-only logout'));
+  edit('src/components/features/AuthorizedModule.tsx',s=>replaceOnce(s,'tenant.isLoading || access.isPending || access.isFetching','tenant.isLoading || access.isPending','background module refresh'));
+  edit('src/pages/LoginPage.tsx',s=>{
+    s=replaceOnce(s,'  const location = useLocation();','  const location = useLocation();\n  const [storageAvailable]=useState(()=>{try{const k="numispath-storage-probe";localStorage.setItem(k,"1");const ok=localStorage.getItem(k)==="1";localStorage.removeItem(k);return ok;}catch{return false;}});','login storage probe');
+    return replaceOnce(s,'<ConnectionBanner status={connectionStatus} />','<ConnectionBanner status={connectionStatus} />{!storageAvailable&&<div role="alert" className="swish-card p-3 mb-4 text-sm">Browser storage is blocked. Your login cannot persist here. <a href={window.location.href} target="_blank" rel="noopener noreferrer" className="underline">Open NumisPath in its own browser tab</a>.</div>}','storage warning');
+  });
   // Fail CI if a dedicated multi-niche entry point accidentally becomes reachable.
   edit('vite.config.ts',s=>replaceOnce(s,'    react(),',[
     '    react(),',
