@@ -1,0 +1,16 @@
+{
+  "repository": "troonvinyl-ux/SWISH",
+  "branch": "main",
+  "verifiedCommit": "d81d55a77ef8ce4a2b8b2c2b9ef05f66414da00c",
+  "origin": "https://iwgaqieyoahmcjfziwga.backend.onspace.ai",
+  "connection": "direct",
+  "niche": "coins",
+  "sessionStorageKey": "swish_auth",
+  "contracts": {
+    "tenant": "tenants",
+    "moduleRead": "swish_current_module",
+    "moduleOpen": "swish_open_module",
+    "inventoryRows": "swish_inventory_canonical_rows",
+    "inventoryCounts": "swish_inventory_tab_counts"
+  }
+}
