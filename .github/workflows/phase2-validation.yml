@@ -1,4 +1,4 @@
-name: Phase 2 validation
+name: NumisPath coin-only validation
 on:
   push:
     branches: [main]
@@ -14,7 +14,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: npm
-      - run: npm ci
-      - run: npx tsc --noEmit -p tsconfig.app.json
+      - run: node --check scripts/build-numispath.mjs
       - run: npm run build
+      - run: test -f dist/numispath-source.json && test ! -d dist/niche-apps
+      - uses: actions/upload-artifact@v4
+        with:
+          name: numispath-coins-web
+          path: dist
+          if-no-files-found: error
