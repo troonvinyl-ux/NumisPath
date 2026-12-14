@@ -1,0 +1,22 @@
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap');
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+@layer base {
+:root { --background:210 46% 9%; --foreground:40 30% 94%; --primary:41 62% 67%; --primary-foreground:210 46% 9%; --secondary:206 41% 13%; --muted:208 29% 18%; --muted-foreground:210 12% 69%; --border:207 23% 23%; --destructive:0 65% 60%; --radius:0.5rem; }
+* { @apply border-border; }
+body { @apply bg-background text-foreground font-sans antialiased; font-size:16px; }
+button,a,input,select,textarea { -webkit-tap-highlight-color:transparent; }
+button,a { @apply transition-opacity duration-200; }
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible { outline:2px solid hsl(var(--primary)); outline-offset:4px; }
+button:disabled { opacity:.45; cursor:not-allowed; }
+::selection { background:hsl(var(--primary)/.3); }
+}
+@layer components {
+.primary-button { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-md bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground hover:opacity-90 active:scale-[0.98]; }
+.secondary-button { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-md border border-border px-5 py-3 text-sm font-medium hover:bg-muted; }
+.eyebrow { @apply text-xs font-medium uppercase tracking-[0.18em] text-primary; }
+.field { @apply mt-2 min-h-12 w-full rounded-md border border-border bg-background px-4 text-foreground; }
+.page-title { @apply font-serif text-4xl md:text-5xl; }
+.panel { @apply rounded-lg border border-border bg-secondary; }
+}

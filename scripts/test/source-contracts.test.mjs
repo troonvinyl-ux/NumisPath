@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+const source=p=>readFileSync(new URL('../../'+p,import.meta.url),'utf8');
+test('keeps the authoritative SWISH backend identity',()=>{assert.match(source('src/lib/backend.ts'),/iwgaqieyoahmcjfziwga\.backend\.onspace\.ai/);assert.match(source('src/lib/backend.ts'),/swish_inventory_canonical_rows/);});
+test('private workspace has noindex guard',()=>assert.match(source('src/components/layout/AppLayout.tsx'),/noindex,nofollow/));
+test('does not simulate authentication or save duplicate inventory',()=>{assert.doesNotMatch(source('src/pages/Auth.tsx'),/localStorage|signInWithPassword/);assert.doesNotMatch(source('src/pages/Identify.tsx'),/\.insert\(|localStorage/);});
+test('preserves original photographs and pair dimensions',()=>{const p=source('src/lib/photography.ts');assert.match(p,/URL\.createObjectURL\(file\)/);assert.match(p,/canvas\.width=2400/);assert.match(p,/canvas\.height=1200/);});
+test('uses precise troy ounce constant',()=>assert.match(source('src/lib/calculators.ts'),/31\.1034768/));
+test('metadata has no template placeholders',()=>assert.doesNotMatch(source('index.html'),/__\w+__/));

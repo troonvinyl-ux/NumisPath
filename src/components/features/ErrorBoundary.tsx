@@ -1,0 +1,4 @@
+import { Component, type ReactNode, type ErrorInfo } from 'react';
+interface Props { children:ReactNode }
+interface State { failed:boolean }
+export default class ErrorBoundary extends Component<Props,State>{state:State={failed:false};static getDerivedStateFromError(){return {failed:true};}componentDidCatch(error:Error,info:ErrorInfo){console.error('NumisPath rendering error',error.message,info.componentStack);}render(){if(this.state.failed)return <main className="p-12"><h1 className="font-serif text-4xl">This workspace could not load.</h1><p className="mt-4 text-muted-foreground">Refresh the page to retry. No collection records have been changed.</p><button className="secondary-button mt-6" onClick={()=>this.setState({failed:false})}>Retry workspace</button></main>;return this.props.children;}}

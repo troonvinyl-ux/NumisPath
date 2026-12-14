@@ -1,0 +1,2 @@
+import { Link } from 'react-router-dom';
+export default function NotFound(){return <main className="flex min-h-screen flex-col items-center justify-center p-8"><p className="eyebrow">A path not yet explored</p><h1 className="mt-5 font-serif text-6xl">Page not found</h1><p className="mt-5 text-muted-foreground">This page isn’t part of NumisPath.</p><Link to="/" className="primary-button mt-8">Return to NumisPath</Link></main>}

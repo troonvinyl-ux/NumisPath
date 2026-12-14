@@ -1,0 +1,4 @@
+import { ShieldCheck, ArrowRight } from 'lucide-react';
+import { Link } from 'react-router-dom';
+interface ConnectionNoticeProps { title?:string; description?:string }
+export default function ConnectionNotice({title='One account. One collection.',description='Your existing SWISH coins belong here. Shared account access is pending the existing backend connection; no new database or duplicate inventory has been created.'}:ConnectionNoticeProps){return <div className="panel flex flex-col items-start gap-5 p-8 md:flex-row md:items-center"><span className="rounded-full bg-primary/10 p-4 text-primary"><ShieldCheck size={28} strokeWidth={1.4}/></span><div className="flex-1"><h2 className="font-serif text-2xl">{title}</h2><p className="mt-2 max-w-2xl text-sm leading-7 text-muted-foreground">{description}</p></div><Link to="/status" className="secondary-button">Connection status <ArrowRight size={16}/></Link></div>}
