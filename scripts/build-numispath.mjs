@@ -7,7 +7,8 @@ import { spawnSync } from 'node:child_process';
 const ROOT = process.cwd();
 const pin = JSON.parse(readFileSync(join(ROOT,'config/swish-web-source.json'),'utf8'));
 const dev = process.argv.includes('--dev');
-const prepareOnly = process.argv.includes('--prepare-only');
+const preparePreview = process.argv.includes('--prepare-preview');
+const prepareOnly = preparePreview || process.argv.includes('--prepare-only');
 const sourceArg = process.argv.find(a=>a.startsWith('--source='));
 const temp = mkdtempSync(join(tmpdir(),'numispath-web-'));
 const source = join(temp,'source');
@@ -37,6 +38,9 @@ try {
   }
   // Never inherit unrelated backend env files from the source checkout.
   for(const name of ['.env','.env.local','.env.production','.env.production.local','.env.development','.env.development.local'])rmSync(join(source,name),{force:true});
+  // Shared frontend clients are inherited unchanged from SWISH Web V2.
+  const canonicalFiles=['src/contexts/AuthContext.tsx','src/lib/supabase.ts','src/hooks/useCurrentTenantId.ts','src/lib/inventoryNativeRead.ts','src/lib/inventoryNative.ts','src/lib/nicheAccess.ts','src/lib/backendRequests.ts'];
+  const canonicalSources=new Map(canonicalFiles.map(p=>[p,read(p)]));
   // Exact coin routes, no generic dynamic niche routes or platform-owner bypass.
   edit('src/App.tsx',s=>{
     const start=s.indexOf('function AppRoutes() {'),end=s.indexOf('const App = ',start);
@@ -178,7 +182,18 @@ try {
   const env={...process.env,VITE_SWISH_NICHE:'coins',VITE_SUPABASE_URL:pin.backendUrl,VITE_ONSPACE_SUPABASE_URL:pin.backendUrl};
   delete env.VITE_SUPABASE_ANON_KEY;
   delete env.VITE_ONSPACE_SUPABASE_ANON_KEY;
-  if(prepareOnly){console.log('Prepared source at '+source);process.exit(0);}
+  for(const [p,original] of canonicalSources)if(read(p)!==original)throw new Error('Shared SWISH implementation must remain unchanged: '+p);
+  const revision=spawnSync('git',['rev-parse','HEAD'],{cwd:ROOT,encoding:'utf8'}).stdout?.trim()||'unknown';
+  const evidence={...pin,profile:'coins-only',frontendRevision:revision,sharedClients:canonicalFiles};
+  writeFileSync(join(source,'public','numispath-source.json'),JSON.stringify(evidence,null,2));
+  if(preparePreview){
+    if(sourceArg)throw new Error('Preview must use the pinned repository.');
+    const target=join(ROOT,'.numispath-source');
+    rmSync(target,{recursive:true,force:true});
+    cpSync(source,target,{recursive:true,filter:p=>!/(^|\/)(\.git|node_modules|dist|supabase|vector-bridge)(\/|$)/.test(p)});
+    console.log('Prepared authoritative SWISH coin frontend at '+target);
+  } else if(prepareOnly){console.log('Prepared source at '+source);}
+  if(!prepareOnly){
   // Match the authoritative SWISH Web V2 CI install policy; its npm lock is currently stale.
   run('npm',['install','--no-audit','--no-fund'],source,env);
   if(dev)run('npm',['run','dev','--','--host','0.0.0.0'],source,env);
@@ -188,8 +203,9 @@ try {
     const out=join(ROOT,'dist');
     rmSync(out,{recursive:true,force:true});
     cpSync(join(source,'dist'),out,{recursive:true});
-    writeFileSync(join(out,'numispath-source.json'),JSON.stringify({...pin,profile:'coins-only'},null,2));
+    writeFileSync(join(out,'numispath-source.json'),JSON.stringify(evidence,null,2));
     if(existsSync(join(out,'niche-apps')))throw new Error('Unexpected standalone niche assets in output.');
     console.log('NumisPath build complete from '+pin.commit);
   }
-} finally { if(!prepareOnly)rmSync(temp,{recursive:true,force:true}); }
+  }
+} finally { if(!prepareOnly||preparePreview)rmSync(temp,{recursive:true,force:true}); }
