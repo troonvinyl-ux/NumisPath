@@ -9,8 +9,8 @@
     "build:dev": "node scripts/build-numispath.mjs",
     "lint": "eslint .",
     "preview": "vite preview",
-    "dev:prototype": "vite",
-    "build:prototype": "vite build"
+    "dev:prototype": "vite --config vite.prototype.config.ts",
+    "build:prototype": "vite build --config vite.prototype.config.ts --outDir dist-prototype"
   },
   "dependencies": {
     "@google/generative-ai": "^0.24.1",
