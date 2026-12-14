@@ -1,5 +1,5 @@
-import { getBackend } from './backend';
-import { parseCanonicalCounts, projectInventoryRows, inventoryCountsInView } from './inventoryNative';
+import { getBackend } from '@/lib/backend';
+import { parseCanonicalCounts, projectInventoryRows, inventoryCountsInView } from '@/lib/inventoryNative';
 export type RecordData = Record<string, unknown>;
 export const record = (v: unknown): RecordData => v && typeof v === 'object' && !Array.isArray(v) ? v as RecordData : {};
 export const specialists = ['coins','coins_uk','coins_world','coins_currency','numismatic','islamic_silver','banknotes','gold','silver','jewellery_precious_metals','ancient_artefacts'];

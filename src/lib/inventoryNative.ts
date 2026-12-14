@@ -1,13 +1,6 @@
-/** Canonical SWISH inventory contract shared with the native app.
- * One stock item has one inventory tab regardless of how many eBay rows exist. */
+/** Canonical inventory projection and count contract reused from SwishWeb-v2.
+ * Source: src/lib/inventoryNative.ts. One item remains one permanent record. */
 export type CanonicalTab = 'stock' | 'draft' | 'live' | 'sold';
-export type InventoryOrder = 'newest' | 'oldest' | 'title' | 'price_high' | 'price_low' | 'watchers' | 'views';
-export const INVENTORY_ORDERS: ReadonlyArray<{ id: InventoryOrder; label: string }> = [
-  { id: 'newest', label: 'Newest first' }, { id: 'oldest', label: 'Oldest first' },
-  { id: 'title', label: 'Name A–Z' }, { id: 'price_high', label: 'Price high–low' },
-  { id: 'price_low', label: 'Price low–high' }, { id: 'watchers', label: 'Most watchers' },
-  { id: 'views', label: 'Most views' },
-];
 export interface CanonicalCounts {
   total: number; units: number; stock: number; draft: number; live: number;
   sold: number; archived: number; liveListings: number; revision?: string;
@@ -21,12 +14,8 @@ export interface InventoryEntry {
 }
 const object = (value: unknown): Record<string, unknown> =>
   value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
-const money = (value: unknown): number | null => {
-  if (value === null || value === undefined || value === '' || typeof value === 'boolean') return null;
-  const n = Number(value);
-  return Number.isFinite(n) && n >= 0 ? n : null;
-};
 const text = (value: unknown): string => typeof value === 'string' ? value : '';
+
 export function parseCanonicalCounts(value: unknown): CanonicalCounts {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('SWISH could not verify canonical inventory counts.');
   const data = value as Record<string, unknown>;
@@ -56,7 +45,8 @@ export function parseCanonicalCounts(value: unknown): CanonicalCounts {
   }
   return counts;
 }
-/** A projection is an item with an optional selected eBay listing, never another stock item. */
+
+/** A projection selects an optional eBay listing; it never creates another item. */
 export function projectInventoryRows(data: unknown[], tenantId: string, specialists: readonly string[]): InventoryEntry[] {
   const seen = new Set<string>();
   return data.map(value => {
@@ -73,56 +63,9 @@ export function projectInventoryRows(data: unknown[], tenantId: string, speciali
       sortAt: text(row.sort_at || item.created_at) };
   });
 }
+
 export function inventoryCountsInView(entries: readonly InventoryEntry[]) {
   const counts: Record<CanonicalTab | 'archived', number> = { stock: 0, draft: 0, live: 0, sold: 0, archived: 0 };
   entries.forEach(entry => { counts[entry.tab] += 1; });
   return counts;
-}
-export function selectedInventoryPrice(entry: InventoryEntry): number {
-  const value = entry.tab === 'sold' ? entry.item.sold_price :
-    entry.listing?.price ?? entry.item.expected_selling_price ?? entry.item.valuation_mid;
-  return money(value) ?? 0;
-}
-/** Mirrors native recommendedInventoryPrice: saved seller recommendation, never a
- * second automatic 5% discount; floor/ceiling and existing seller price stay distinct. */
-export function recommendedInventoryPrice(entry: InventoryEntry): number | null {
-  if (entry.tab !== 'live' || !entry.listing ||
-      !['active', 'live', 'published'].includes(String(entry.listing.status || '').toLowerCase()) ||
-      !/^\d{6,20}$/.test(String(entry.listing.external_listing_id ?? '')) ||
-      entry.item.sold_at || ['sold', 'fulfilled', 'completed'].includes(String(entry.item.status || '').toLowerCase()))
-    return null;
-  const suggested = money(entry.item.expected_selling_price), current = money(entry.listing.price);
-  if (suggested === null || suggested <= 0 || current === null || current <= 0 ||
-      Math.round(suggested * 100) === Math.round(current * 100)) return null;
-  const floor = money(entry.listing.floor_price) ?? 0;
-  const ceiling = money(entry.listing.ceiling_price) ?? 0;
-  if (suggested < floor || (ceiling > 0 && suggested > ceiling)) return null;
-  const attributes = object(entry.item.attributes), options = object(attributes.ebay_listing_options);
-  if (options.listingType === 'Chinese') return null;
-  return Math.round(suggested * 100) / 100;
-}
-export function orderInventory(entries: readonly InventoryEntry[], order: InventoryOrder): InventoryEntry[] {
-  const date = (entry: InventoryEntry) => Date.parse(text(entry.item.created_at || entry.sortAt)) || 0;
-  const title = (entry: InventoryEntry) => text(entry.item.canonical_title).toLocaleLowerCase();
-  return [...entries].sort((a, b) => {
-    const number = (key: string, entry: InventoryEntry) => money(entry.listing?.[key]) ?? 0;
-    const diff = order === 'title' ? title(a).localeCompare(title(b), undefined, { numeric: true }) :
-      order === 'oldest' ? date(a) - date(b) :
-      order === 'price_high' ? selectedInventoryPrice(b) - selectedInventoryPrice(a) :
-      order === 'price_low' ? selectedInventoryPrice(a) - selectedInventoryPrice(b) :
-      order === 'watchers' ? number('watchers', b) - number('watchers', a) :
-      order === 'views' ? number('views', b) - number('views', a) : date(b) - date(a);
-    return diff || a.id.localeCompare(b.id);
-  });
-}
-export function searchInventory(entries: readonly InventoryEntry[], query: string): InventoryEntry[] {
-  const term = query.trim().toLowerCase();
-  if (!term) return [...entries];
-  return entries.filter(({ item, listing }) => {
-    const attrs = object(item.attributes);
-    return [item.canonical_title, item.inventory_id, item.sku, item.catalogue_number,
-      item.storage_location, attrs.storage_location, attrs.numista_type_id, attrs.denomination, attrs.period,
-      attrs.mint, attrs.folder_number, listing?.title, listing?.external_listing_id]
-      .some(value => String(value ?? '').toLowerCase().includes(term));
-  });
 }
