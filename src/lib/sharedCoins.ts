@@ -6,39 +6,42 @@ export const specialists = ['coins','coins_uk','coins_world','coins_currency','n
 export type CoinEntry = {id:string; tab:string; item:RecordData; listing:RecordData; sortAt:string};
 export type Scope = {userId:string; tenantId:string};
 const fail = (error: unknown) => {if(error) throw new Error(String(record(error).message || error));};
+// Follow SwishWeb-v2: server-confirmed module activation is the authority for
+// inventory reads. A subscription-summary transport error must not independently
+// block a workspace which swish_open_module has already authorised.
+const deadline=()=>{const controller=new AbortController();setTimeout(()=>controller.abort(),12000);return controller.signal;};
+let activation: {userId:string;promise:Promise<Scope>}|null=null;
+async function assertSession(userId:string){const s=await getBackend().auth.getSession();fail(s.error);if(s.data.session?.user.id!==userId)throw new Error('Your SWISH session changed. Sign in again.');}
 export async function verifyScope(scope:Scope) {
- const sb=getBackend();
- const s=await sb.auth.getSession(); fail(s.error);
- if(s.data.session?.user.id!==scope.userId) throw new Error('Account changed. Sign in again.');
- const current=await sb.rpc('swish_current_module');fail(current.error);
- if(current.data?.tenant_id!==scope.tenantId || current.data?.niche_id!=='coins') throw new Error('SWISH coin workspace changed. Reopen NumisPath.');
+ const sb=getBackend();await assertSession(scope.userId);
+ const current=await sb.rpc('swish_current_module').abortSignal(deadline());if(current.error)throw new Error('Coin workspace readback: '+current.error.message);
+ if(current.data?.tenant_id!==scope.tenantId || current.data?.niche_id!=='coins')throw new Error('SWISH coin workspace changed. Retry workspace.');
 }
 export async function coinScope():Promise<Scope> {
- const sb=getBackend(); const s=await sb.auth.getSession();fail(s.error);
- const session=s.data.session;if(!session) throw new Error('Sign in with your existing SWISH account.');
- const user=await sb.auth.getUser();fail(user.error);
- if(user.data.user?.id!==session.user.id) throw new Error('Account changed.');
- const t=await sb.from('tenants').select('id').order('created_at',{ascending:true}).limit(1).maybeSingle();fail(t.error);
- if(!t.data?.id) throw new Error('No existing SWISH workspace was found.');
- const scope={userId:session.user.id,tenantId:String(t.data.id)};
- const sub=await sb.functions.invoke('swish-check-subscription',{body:{tenantId:scope.tenantId},headers:{Authorization:'Bearer '+session.access_token}});fail(sub.error);
- const p=record(sub.data);if(p.error || typeof p.subscribed!=='boolean') throw new Error(String(p.error || 'Membership verification incomplete.'));
- let owner=p.is_platform_owner===true;
- if(typeof p.is_platform_owner!=='boolean'){const role=await sb.rpc('swish_is_platform_owner');fail(role.error);owner=role.data===true;}
- if(!owner && (!Array.isArray(p.niche_entitlements) || !p.niche_entitlements.includes('coins'))) throw new Error('Your existing SWISH account does not have verified coin access.');
- const current=await sb.rpc('swish_current_module');fail(current.error);
- if(current.data?.tenant_id!==scope.tenantId || current.data?.niche_id!=='coins'){
-  const opened=await sb.rpc('swish_open_module',{p_tenant_id:scope.tenantId,p_niche_id:'coins'});fail(opened.error);
-  if(opened.data!==true)throw new Error('Coin workspace activation was not confirmed.');
- }
- await verifyScope(scope);return scope;
+ const sb=getBackend();const s=await sb.auth.getSession();fail(s.error);const userId=s.data.session?.user.id;
+ if(!userId)throw new Error('Sign in with your existing SWISH account.');
+ if(activation?.userId===userId)return activation.promise;
+ const promise=(async()=>{
+  const t=await sb.from('tenants').select('id').order('created_at',{ascending:true}).limit(1).abortSignal(deadline()).maybeSingle();
+  if(t.error)throw new Error('SWISH tenant lookup: '+t.error.message);
+  if(!t.data?.id)throw new Error('No existing SWISH workspace was found for this account.');
+  const scope={userId,tenantId:String(t.data.id)};await assertSession(userId);
+  const current=await sb.rpc('swish_current_module').abortSignal(deadline());if(current.error)throw new Error('Current module: '+current.error.message);
+  if(current.data?.tenant_id!==scope.tenantId||current.data?.niche_id!=='coins'){
+   const opened=await sb.rpc('swish_open_module',{p_tenant_id:scope.tenantId,p_niche_id:'coins'}).abortSignal(deadline());
+   if(opened.error)throw new Error('Coin module access: '+opened.error.message);
+   if(opened.data!==true)throw new Error('SWISH did not authorise the coin workspace.');
+  }
+  await verifyScope(scope);return scope;
+ })();
+ activation={userId,promise};try{return await promise;}finally{if(activation?.promise===promise)activation=null;}
 }
 export async function readCoins():Promise<CoinEntry[]> {
  const sb=getBackend();const scope=await coinScope();
- const counts=async()=>{const result=await sb.rpc('swish_inventory_tab_counts',{p_tenant_id:scope.tenantId,p_niche_id:'coins'});fail(result.error);return record(result.data);};
+ const counts=async()=>{const result=await sb.rpc('swish_inventory_tab_counts',{p_tenant_id:scope.tenantId,p_niche_id:'coins'}).abortSignal(deadline());if(result.error)throw new Error('Inventory counts: '+result.error.message);return record(result.data);};
  const before=parseCanonicalCounts(await counts()), rows:RecordData[]=[];let finished=false;
  for(let offset=0;offset<50000;offset+=200){
-  const result=await sb.from('swish_inventory_canonical_rows').select('*').eq('tenant_id',scope.tenantId).in('specialist_id',specialists).order('sort_at',{ascending:false}).order('item_id',{ascending:true}).range(offset,offset+199).abortSignal(AbortSignal.timeout(12000));fail(result.error);
+  const result=await sb.from('swish_inventory_canonical_rows').select('*').eq('tenant_id',scope.tenantId).in('specialist_id',specialists).order('sort_at',{ascending:false}).order('item_id',{ascending:true}).range(offset,offset+199).abortSignal(deadline());if(result.error)throw new Error('Inventory page: '+result.error.message);
   const page=result.data||[];rows.push(...page);
   if(page.length<200){finished=true;break;}
  }
