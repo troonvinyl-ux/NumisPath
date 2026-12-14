@@ -155,7 +155,8 @@ try {
   delete env.VITE_SUPABASE_ANON_KEY;
   delete env.VITE_ONSPACE_SUPABASE_ANON_KEY;
   if(prepareOnly){console.log('Prepared source at '+source);process.exit(0);}
-  run('npm',['ci'],source,env);
+  // Match the authoritative SWISH Web V2 CI install policy; its npm lock is currently stale.
+  run('npm',['install','--no-audit','--no-fund'],source,env);
   if(dev)run('npm',['run','dev','--','--host','0.0.0.0'],source,env);
   else {
     run('npx',['tsc','--noEmit','-p','tsconfig.app.json'],source,env);
