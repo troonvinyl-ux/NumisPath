@@ -1,4 +1,5 @@
 import { getBackend } from './backend';
+import { parseCanonicalCounts, projectInventoryRows, inventoryCountsInView } from './inventoryNative';
 export type RecordData = Record<string, unknown>;
 export const record = (v: unknown): RecordData => v && typeof v === 'object' && !Array.isArray(v) ? v as RecordData : {};
 export const specialists = ['coins','coins_uk','coins_world','coins_currency','numismatic','islamic_silver','banknotes','gold','silver','jewellery_precious_metals','ancient_artefacts'];
@@ -24,7 +25,7 @@ export async function coinScope():Promise<Scope> {
  const p=record(sub.data);if(p.error || typeof p.subscribed!=='boolean') throw new Error(String(p.error || 'Membership verification incomplete.'));
  let owner=p.is_platform_owner===true;
  if(typeof p.is_platform_owner!=='boolean'){const role=await sb.rpc('swish_is_platform_owner');fail(role.error);owner=role.data===true;}
- if(!owner && (!p.subscribed || !Array.isArray(p.niche_entitlements) || !p.niche_entitlements.includes('coins'))) throw new Error('Your existing SWISH account does not have verified coin access.');
+ if(!owner && (!Array.isArray(p.niche_entitlements) || !p.niche_entitlements.includes('coins'))) throw new Error('Your existing SWISH account does not have verified coin access.');
  const current=await sb.rpc('swish_current_module');fail(current.error);
  if(current.data?.tenant_id!==scope.tenantId || current.data?.niche_id!=='coins'){
   const opened=await sb.rpc('swish_open_module',{p_tenant_id:scope.tenantId,p_niche_id:'coins'});fail(opened.error);
@@ -35,21 +36,19 @@ export async function coinScope():Promise<Scope> {
 export async function readCoins():Promise<CoinEntry[]> {
  const sb=getBackend();const scope=await coinScope();
  const counts=async()=>{const result=await sb.rpc('swish_inventory_tab_counts',{p_tenant_id:scope.tenantId,p_niche_id:'coins'});fail(result.error);return record(result.data);};
- const before=await counts(), rows:CoinEntry[]=[],seen=new Set<string>();let finished=false;
+ const before=parseCanonicalCounts(await counts()), rows:RecordData[]=[];let finished=false;
  for(let offset=0;offset<50000;offset+=200){
-  await verifyScope(scope);
-  const result=await sb.from('swish_inventory_canonical_rows').select('*').eq('tenant_id',scope.tenantId).in('specialist_id',specialists).order('sort_at',{ascending:false}).order('item_id',{ascending:true}).range(offset,offset+199);fail(result.error);
-  const page=result.data || [];
-  for(const raw of page){const row=record(raw),item=record(row.item),listing=record(row.listing);const id=String(row.item_id||item.id||''),tab=String(row.inventory_tab);
-   if(!id||seen.has(id)||!specialists.includes(String(row.specialist_id||item.specialist_id))||!['stock','draft','live','sold','archived'].includes(tab)||(item.id&&item.id!==id)||(item.tenant_id&&item.tenant_id!==scope.tenantId)||(listing.item_id&&listing.item_id!==id)||(listing.tenant_id&&listing.tenant_id!==scope.tenantId))throw new Error('Inventory projection inconsistent; refresh.');
-   seen.add(id);rows.push({id,tab,item,listing,sortAt:String(row.sort_at||item.created_at||'')});
-  }
+  const result=await sb.from('swish_inventory_canonical_rows').select('*').eq('tenant_id',scope.tenantId).in('specialist_id',specialists).order('sort_at',{ascending:false}).order('item_id',{ascending:true}).range(offset,offset+199).abortSignal(AbortSignal.timeout(12000));fail(result.error);
+  const page=result.data||[];rows.push(...page);
   if(page.length<200){finished=true;break;}
  }
- if(!finished||before.total!==rows.length||['stock','draft','live','sold','archived'].some(tab=>before[tab]!==rows.filter(r=>r.tab===tab).length))throw new Error('Inventory totals did not reconcile; refresh.');
- const after=await counts();if(['total','stock','draft','live','sold','archived','revision'].some(k=>before[k]!==after[k]))throw new Error('Inventory changed during read; refresh.');
- await verifyScope(scope);return rows;
+ if(!finished)throw new Error('Inventory exceeds the supported query limit.');
+ const entries=projectInventoryRows(rows,scope.tenantId,specialists),categorized=inventoryCountsInView(entries);
+ if(entries.length!==before.total||(['stock','draft','live','sold','archived'] as const).some(tab=>before[tab]!==categorized[tab]))throw new Error('Inventory changed during loading. Refresh to reconcile the collection.');
+ if(before.revision){const after=parseCanonicalCounts(await counts());if(before.revision!==after.revision)throw new Error('Inventory changed during loading. Refresh to obtain current counts.');}
+ await verifyScope(scope);return entries.map(entry=>({...entry,listing:entry.listing||{}}));
 }
+
 export async function identifyCoin(scope:Scope, images:string[], weight?:number, diameter?:number, islamic=false, suppliedReference=''){
  await verifyScope(scope);const specialistId=islamic?'islamic_silver':'coins';
  const match=/^(?:N\s*#?\s*)?([1-9]\d{0,8})$/i.exec(suppliedReference.trim())||/^https:\/\/(?:en\.)?numista\.com\/catalogue\/pieces([1-9]\d{0,8})\.html(?:[?#].*)?$/.exec(suppliedReference.trim());
