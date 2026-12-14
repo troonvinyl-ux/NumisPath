@@ -16,7 +16,7 @@ export function AccountProvider({children}:{children:ReactNode}){
   const before=revision;void sb.auth.getSession().then(({data,error})=>{if(!active||revision!==before)return;if(error){setError(error.message);setLoading(false);}else apply(data.session);}).catch(e=>{if(active&&revision===before){setError(String(e));setLoading(false);}});
   return()=>{active=false;subscription.unsubscribe();};
  }catch(e){setError(e instanceof Error?e.message:String(e));setLoading(false);return()=>{active=false;};}},[qc]);
- const workspace=useQuery({queryKey:['account-coin-workspace',session?.user.id],enabled:!!session&&!recovery,retry:false,staleTime:60000,refetchOnWindowFocus:false,refetchOnReconnect:false,queryFn:coinScope});
+ const workspace=useQuery({queryKey:['account-coin-workspace',session?.user.id],enabled:!!session&&!recovery,retry:false,staleTime:60000,refetchOnWindowFocus:true,refetchOnReconnect:true,refetchInterval:240000,queryFn:coinScope});
  const signOut=async()=>{const {error}=await getBackend().auth.signOut({scope:'local'});if(error)throw error;qc.clear();setSession(null);};
  return <AccountContext.Provider value={{session,loading,error,recovery,finishRecovery:()=>setRecovery(false),scope:workspace.data?.userId===session?.user.id?workspace.data??null:null,workspaceLoading:!!session&&!recovery&&workspace.isPending,workspaceError:workspace.error?.message||'',retryWorkspace:()=>void workspace.refetch(),signOut}}>{children}</AccountContext.Provider>;
 }
