@@ -56,6 +56,8 @@ try {
       '    <Route path="/capture" element={<Navigate to="/studio/coins" replace />} />',
       '    <Route path="/app" element={<Navigate to="/workspace/coins" replace />} />',
       '    <Route path="/app/collection" element={<Navigate to="/inventory" replace />} />',
+      '    <Route path="/collection" element={<Navigate to="/inventory" replace />} />',
+      '    <Route path="/account" element={<Navigate to="/settings" replace />} />',
       '    <Route path="/app/identify" element={<Navigate to="/studio/coins" replace />} />',
       '    <Route path="/app/sell" element={<Navigate to="/listings" replace />} />',
       '    <Route path="/app/settings" element={<Navigate to="/settings" replace />} />',
@@ -74,8 +76,8 @@ try {
       "  if (!user) return <LoginPage />;\n"+
       "  if (isPlatformOwnerLoading) return <div role=\"status\">Verifying account permissions…</div>;\n"+
       "  if (isPlatformOwner && location.pathname === '/onboarding') return <Navigate to=\"/workspace/coins\" replace />;\n"+
-      "  if (entryWorkspace === '/onboarding' && location.pathname !== '/onboarding') return <Navigate to=\"/onboarding\" replace />;\n"+
-      "  const moduleRequired = !location.pathname.startsWith('/studio') && location.pathname !== '/onboarding';\n"+
+      "  if (entryWorkspace === '/onboarding' && ['/', '/login', '/register', '/app', '/workspace/coins'].includes(location.pathname)) return <Navigate to=\"/onboarding\" replace />;\n"+
+      "  const moduleRequired = !location.pathname.startsWith('/studio') && !['/onboarding','/settings','/account'].includes(location.pathname);\n"+
       "  return <AppLayout key={user.id+':coins'}><ErrorBoundary name=\"router\"><AuthorizedModule nicheId={safeNiche} enabled={moduleRequired}><Routes>\n"+routes+"\n  </Routes></AuthorizedModule></ErrorBoundary></AppLayout>;\n}\n\n";
     s=s.slice(0,start)+appRoutes+s.slice(end);
     return s.split('\n').filter(l=>!(/import (NicheEntry|NicheCapture|MasterAdmin|SwishFlipHome|NicheComingSoon) from/.test(l)||/import .* from '@\/lib\/(productContext|niche|homeRouting)'/.test(l)||l.startsWith('const TunesCapture =')||l.startsWith('const ENTRY_PATHS =')||l.startsWith('const currentHostname ='))).join('\n');
@@ -129,6 +131,27 @@ try {
     return re(s,/\{isPlatformOwner && <Link to="\/master-admin"[\s\S]*?<\/Link>\}/,'','settings master admin');
   });
   edit('src/components/features/AuthorizedModule.tsx',s=>s.replaceAll('to="/niches"','to="/settings"').replaceAll('Choose a module','Account settings'));
+  edit('src/components/layout/AppLayout.tsx',s=>{
+    s=replaceOnce(s,"import { getHostProduct } from '@/lib/productContext';","import { getHostProduct } from '@/lib/productContext';\nimport { useAuth } from '@/contexts/AuthContext';",'account header');
+    s=replaceOnce(s,'  const product = getHostProduct();','  const product = getHostProduct();\n  const {user,signOut}=useAuth();','account header');
+    s=replaceOnce(s,'<div className="hidden lg:block"><StandaloneProductNav product={product} /></div>','<div className="hidden lg:block"><StandaloneProductNav product={product} /></div><Link to="/settings" className="min-w-0 max-w-[180px] text-right text-xs"><span className="block font-semibold text-primary">Your account</span><span className="block truncate text-muted-foreground">{user?.email}</span></Link>','account header');
+    return replaceOnce(s,'<StandaloneProductNav product={product} onClose={() => setSidebarOpen(false)} />','<StandaloneProductNav product={product} onClose={() => setSidebarOpen(false)} /><button className="btn-secondary mt-2" onClick={()=>void signOut()}>Sign out</button>','mobile account');
+  });
+  edit('src/pages/Inventory.tsx',s=>{
+    s=replaceOnce(s,"import { useEffect, useMemo, useState } from 'react';","import { useEffect, useMemo, useState } from 'react';",'inventory import');
+    s=replaceOnce(s,"? params.get('tab') as CanonicalTab : 'stock';","? params.get('tab') as CanonicalTab : 'stock';",'inventory tabs');
+    s=replaceOnce(s,"  const effectiveSearch = search.scope === scope ? search.text : '';","  const effectiveSearch = search.scope === scope ? search.text : '';\n  useEffect(()=>{ if(!params.has('tab')&&counts&&counts.stock===0){const first=TABS.find(t=>counts[t.id]>0);if(first){const next=new URLSearchParams(params);next.set('tab',first.id);setParams(next,{replace:true});}} },[counts,params,setParams]);",'non-empty inventory default');
+    return s;
+  });
+  edit('src/pages/LoginPage.tsx',s=>{
+    s=replaceOnce(s,"useState<'signin' | 'signup'>('signin')","useState<'signin' | 'signup'>(location.pathname==='/register'?'signup':'signin')",'signup route');
+    return s.replaceAll('/\\\\D/g','/\\D/g');
+  });
+  edit('src/pages/Settings.tsx',s=>{
+    s=replaceOnce(s,"import { useCurrentTenantId } from '@/hooks/useCurrentTenantId';","import { useCurrentTenantId } from '@/hooks/useCurrentTenantId';\nimport { useNicheAccess } from '@/hooks/useNicheAccess';",'account membership');
+    s=replaceOnce(s,"const { tenantId, isLoading: tenantLoading } = useCurrentTenantId();","const { tenantId, isLoading: tenantLoading, error:tenantError, refetch:retryTenant } = useCurrentTenantId();\n  const access=useNicheAccess();",'account membership');
+    return replaceOnce(s,'<h2 className="text-lg font-bold">More</h2>','<h2 className="text-lg font-bold">Your NumisPath account</h2><div className="rounded-lg border border-border p-3 text-sm space-y-2"><p className="font-semibold">{user?.email}</p><p>Authentication: {session?"Signed in":"Not signed in"}</p><p>SWISH workspace: {tenantLoading?"Checking…":tenantId?"Found":"Unavailable"}</p><p>Coin access: {access.isLoading?"Checking…":access.nicheIds.includes("coins")?"Verified":"Not verified"}</p>{(tenantError||access.error)&&<p role="alert">{(tenantError||access.error)?.message}</p>}<button type="button" className="btn-secondary" onClick={()=>{void retryTenant();void access.refetch();}}>Retry account verification</button></div>','account status');
+  });
   edit('src/lib/sharedScanFlow.ts',s=>{
     const a=s.indexOf('export const SCAN_PROFILES:'),b=s.indexOf('export function missingEvidence',a);
     const coin=s.slice(a,b).match(/^\s*coins:\s*\{[^\n]+\},\s*$/m);
