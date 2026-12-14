@@ -1,9 +1,6 @@
-name: NumisPath web checks
+name: NumisPath legacy prototype checks
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -15,11 +12,11 @@ jobs:
         with:
           node-version: 20
           cache: npm
-      - run: npm ci
+      - run: npm install --no-audit --no-fund
       - run: node --test scripts/test/*.test.mjs
       - run: npx tsc --noEmit -p tsconfig.app.json
-      - run: npm run build
+      - run: npm run build:prototype
       - uses: actions/upload-artifact@v4
         with:
-          name: numispath-dist
+          name: numispath-legacy-prototype
           path: dist
