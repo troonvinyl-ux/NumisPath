@@ -1,7 +1,7 @@
 // Native SWISH source: d81d55a77ef8ce4a2b8b2c2b9ef05f66414da00c
 // Verbatim native count parser, count RPC, inventory load, snapshot reuse and request governor.
 // Adaptations: injected browser Supabase singleton, coin-only registry, raw web row projection.
-import type { SupabaseClient } from '@supabase/supabase-js';
+import { FunctionsHttpError, type SupabaseClient } from '@supabase/supabase-js';
 export const NATIVE_INVENTORY_REVISION = 'd81d55a77ef8ce4a2b8b2c2b9ef05f66414da00c';
 export const NATIVE_COIN_SPECIALISTS = ["coins","islamic_silver","banknotes","gold","silver","jewellery_precious_metals","ancient_artefacts","coins_uk","coins_world","coins_currency","numismatic"];
 export type NativeRow={id:string;item:Record<string,unknown>;listing?:Record<string,unknown>;sortAt:string;inventoryTab?:'stock'|'draft'|'live'|'sold'|'archived'};
@@ -256,5 +256,301 @@ async function loadInventoryView(tenantId:string,nicheId:string):Promise<Invento
   }catch(cause){if(cacheScope)forgetInventory(cacheScope);return {items:[],listings:[],error:cause instanceof Error?cause.message:'Canonical inventory unavailable.'};}
  });
 }
- return {loadInventoryView,readCanonicalInventoryCounts};
+// Account orchestration copied from native SWISH tenantService, subscriptionService,
+// authSessionRecoveryService and moduleAccessService. No server functions duplicated.
+type ProductionNicheId = "coins"|"motocross"|"bicycles"|"clothing"|"trading_cards"|"antiques"|"fossils"|"beauty"|"tech"|"surplus_flip"|"tunes_flip"|"collectibles"|"stamps";
+const PRODUCTION_NICHE_IDS:ProductionNicheId[]=["coins","motocross","bicycles","clothing","trading_cards","antiques","fossils","beauty","tech","surplus_flip","tunes_flip","collectibles","stamps"];
+const isProductionNiche=(id:unknown):id is ProductionNicheId=>typeof id==='string'&&PRODUCTION_NICHE_IDS.includes(id as ProductionNicheId);
+const signInRequiredMessage = 'Your sign-in session is no longer valid. Sign in again to continue.';
+const authConnectionMessage = 'Authentication service temporarily unavailable. Please retry when connected.';
+const sessionChangedMessage = 'Authenticated session changed. Retry verification with your current sign-in.';
+const recoveryFlights = new WeakMap<object, Map<string, Promise<SessionRecoveryResult>>>();
+
+interface SessionRecoveryResult { accessToken: string | null; error: string | null; requiresSignIn: boolean }
+
+/** Authentication failure only: a denied tenant/niche or payment is never a reason to refresh/logout. */
+function isAuthenticationFailure(message: unknown): boolean {
+  if (typeof message !== 'string') return false;
+  return message === signInRequiredMessage || /\[(?:Code: )?401\]|\bHTTP 401\b|invalid or expired authentication|invalid jwt|jwt expired|authentication required|session_not_found|refresh_token_not_found|refresh_token_already_used|session from session_id claim.*does not exist/i.test(message);
 }
+function failed(error: string, requiresSignIn = false): SessionRecoveryResult {
+  return { accessToken: null, error, requiresSignIn };
+}
+function terminalAuthError(error: { status?: number; name?: string; code?: string; message?: string }): boolean {
+  if (error.name === 'AuthSessionMissingError') return true;
+  if (/refresh_token_not_found|refresh_token_already_used|session_not_found|bad_jwt/.test(error.code ?? '')) return true;
+  // Auth service 4xx rejects the refresh credential. Network/5xx errors do not invalidate a login.
+  return typeof error.status === 'number' && error.status >= 400 && error.status < 500 && error.status !== 429;
+}
+function authDeadline<T>(operation: () => PromiseLike<T>, timeoutMs = 8000): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(authConnectionMessage)), timeoutMs);
+    Promise.resolve().then(operation).then(resolve, reject).finally(() => clearTimeout(timer));
+  });
+}
+
+/** Existing Supabase client only; one bounded refresh for a rejected JWT, never a new login or grant.
+ * Tokens stay in memory and are never logged, exported, or persisted by this service.
+ */
+function recoverAuthenticatedSession(rejectedAccessToken: string): Promise<SessionRecoveryResult> {
+  const client = getSupabaseClient();
+  let flights = recoveryFlights.get(client);
+  if (!flights) { flights = new Map(); recoveryFlights.set(client, flights); }
+  const existing = flights.get(rejectedAccessToken);
+  if (existing) return existing;
+  const task = (async (): Promise<SessionRecoveryResult> => {
+    let subscription: { unsubscribe: () => void } | undefined;
+    let replaced = false;
+    try {
+      const before = await authDeadline(() => client.auth.getSession());
+      if (before.error) return terminalAuthError(before.error) ? failed(signInRequiredMessage, true) : failed(authConnectionMessage);
+      const session = before.data.session;
+      if (!session?.access_token || !session.user?.id) return failed(signInRequiredMessage, true);
+      // Never move an old request into a replacement session, even for the same user.
+      if (session.access_token !== rejectedAccessToken) return failed(sessionChangedMessage);
+      if (!session.refresh_token) return failed(signInRequiredMessage, true);
+      const userId = session.user.id;
+      subscription = client.auth.onAuthStateChange((_event, nextSession) => {
+        if (_event === 'SIGNED_OUT' || _event === 'SIGNED_IN' || (nextSession && nextSession.user.id !== userId)) replaced = true;
+      }).data.subscription;
+      const refreshed = await authDeadline(() => client.auth.refreshSession());
+      if (replaced) return failed(sessionChangedMessage);
+      if (refreshed.error) return terminalAuthError(refreshed.error) ? failed(signInRequiredMessage, true) : failed(authConnectionMessage);
+      if (!refreshed.data.session?.access_token) return failed(signInRequiredMessage, true);
+      if (refreshed.data.session.user.id !== userId) return failed(sessionChangedMessage);
+      const current = await authDeadline(() => client.auth.getSession());
+      if (replaced) return failed(sessionChangedMessage);
+      if (current.error) return terminalAuthError(current.error) ? failed(signInRequiredMessage, true) : failed(authConnectionMessage);
+      if (!current.data.session) return failed(signInRequiredMessage, true);
+      if (current.data.session.user.id !== userId || current.data.session.access_token !== refreshed.data.session.access_token) return failed(sessionChangedMessage);
+      return { accessToken: current.data.session.access_token, error: null, requiresSignIn: false };
+    } catch { return failed(authConnectionMessage); }
+    finally { subscription?.unsubscribe(); }
+  })();
+  flights.set(rejectedAccessToken, task);
+  void task.finally(() => { if (flights?.get(rejectedAccessToken) === task) flights.delete(rejectedAccessToken); });
+  return task;
+}
+interface Tenant {
+  id: string;
+  name: string;
+  slug: string;
+  subscriptionTier: string;
+  activeSpecialists: string[];
+  settings: TenantSettings;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface TenantSettings {
+  currency: string;
+  highValueThreshold: number;
+  automationLevel: string;
+  defaultMarketplaces: string[];
+  minMargin: number;
+  minROI: number;
+  maxAcquisitionBudget: number;
+}
+
+interface TenantMembership {
+  id: string;
+  tenantId: string;
+  userId: string;
+  role: string;
+  isOwner: boolean;
+  createdAt: string;
+}
+
+function mapTenant(row: any): Tenant {
+  return {
+    id: row.id,
+    name: row.name,
+    slug: row.slug,
+    subscriptionTier: row.subscription_tier,
+    activeSpecialists: row.active_specialists ?? [],
+    settings: row.settings ?? {},
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+async function getUserPrimaryTenant(): Promise<{ tenant: Tenant | null; error: string | null }> {
+  try {
+    const { data } = await backendRead('primary-tenant', signal => getSupabaseClient().from('tenants').select('*').order('created_at', { ascending: true }).limit(1).abortSignal(signal), 'access');
+    return { tenant: data?.[0] ? mapTenant(data[0]) : null, error: null };
+  } catch (cause) { return { tenant: null, error: cause instanceof Error ? cause.message : 'Business account read failed' }; }
+}
+interface SubscriptionStatus {
+  subscribed: boolean;
+  /** Trusted role supplied by the existing server-side owner helper. Never user metadata. */
+  platformOwner?: boolean;
+  productId: string | null;
+  priceId: string | null;
+  subscriptionEnd: string | null;
+  /** Server-computed set of niches covered by verified active Stripe subscriptions. */
+  nicheEntitlements: ProductionNicheId[];
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+async function invokeEdgeFunction<T = any>(
+  name: string,
+  body: Record<string, any> = {},
+): Promise<{ data: T | null; error: string | null }> {
+  const supabase = getSupabaseClient();
+  // Only this read-only membership check may retry after a rejected JWT.
+  // Checkout, portal and all other mutations retain their single-request behavior.
+  let response;
+  try {
+    if (name === 'swish-check-subscription') {
+      const sessionResult = await supabase.auth.getSession();
+      if (sessionResult.error) throw new Error(sessionResult.error.message);
+      const token = sessionResult.data.session?.access_token;
+      if (!token) throw new Error(signInRequiredMessage);
+      const readVerification = (accessToken: string) => backendRead(`subscription:${JSON.stringify(body)}`, async signal => {
+        const current = await supabase.auth.getSession();
+        if (current.error) throw new Error(current.error.message);
+        if (current.data.session?.access_token !== accessToken) throw new Error('Authenticated session changed before verification. Retry with your current sign-in.');
+        // Explicitly send the user JWT, never an anonymous fallback or the rejected token.
+        return supabase.functions.invoke(name, { body, signal, headers: { Authorization: `Bearer ${accessToken}` } });
+      }, 'access', 20000);
+      try {
+        response = await readVerification(token);
+      } catch (cause) {
+        const message = cause instanceof Error ? cause.message : '';
+        if (!isAuthenticationFailure(message)) throw cause;
+        const recovered = await recoverAuthenticatedSession(token);
+        if (recovered.error || !recovered.accessToken) throw new Error(recovered.error ?? signInRequiredMessage);
+        try { response = await readVerification(recovered.accessToken); }
+        catch (retryCause) {
+          if (isAuthenticationFailure(retryCause instanceof Error ? retryCause.message : '')) throw new Error(signInRequiredMessage);
+          throw retryCause;
+        }
+      }
+    } else response = await supabase.functions.invoke(name, { body });
+  } catch (cause) { return { data: null, error: cause instanceof Error ? cause.message : 'Subscription verification unavailable' }; }
+  const { data, error } = response;
+
+  if (error) {
+    let msg = error.message;
+    if (error instanceof FunctionsHttpError) {
+      try {
+        const text = await error.context?.text();
+        msg = `[${error.context?.status ?? 500}] ${text || error.message}`;
+      } catch {
+        msg = error.message;
+      }
+    }
+    return { data: null, error: msg };
+  }
+
+  return { data: data as T, error: null };
+}
+
+// ── Check subscription status ─────────────────────────────────────────────────
+
+async function checkSubscription(tenantId?: string): Promise<{
+  status: SubscriptionStatus | null;
+  error: string | null;
+}> {
+  const { data, error } = await invokeEdgeFunction<{
+    subscribed: boolean;
+    product_id: string | null;
+    price_id: string | null;
+    subscription_end: string | null;
+    niche_entitlements?: unknown;
+    is_platform_owner?: boolean;
+  }>('swish-check-subscription', tenantId ? { tenantId } : {});
+
+  if (error || !data) {
+    return { status: null, error: error ?? 'Subscription check failed' };
+  }
+
+  return {
+    status: {
+      subscribed: data.subscribed,
+      platformOwner: typeof data.is_platform_owner === 'boolean' ? data.is_platform_owner : undefined,
+      productId: data.product_id,
+      priceId: data.price_id,
+      subscriptionEnd: data.subscription_end,
+      // Treat the Edge Function response as untrusted input. Only canonical
+      // production niches may be represented as Stripe entitlements.
+      nicheEntitlements: Array.isArray(data.niche_entitlements)
+        ? data.niche_entitlements.filter(
+            (id): id is ProductionNicheId => typeof id === 'string' && isProductionNiche(id),
+          )
+        : [],
+    },
+    error: null,
+  };
+}
+interface ModuleAccessSnapshot { owner: boolean; nicheIds: ProductionNicheId[]; verifiedAt: number; tenantId: string; billingStatus: SubscriptionStatus | null }
+/** Billing and platform role are verified by existing backend identity, not user metadata. */
+async function loadModuleAccess(tenantId: string): Promise<{ snapshot: ModuleAccessSnapshot | null; error: string | null }> {
+  return shareBackendRequest(`module-access:${tenantId}`, async () => {
+  const client = getSupabaseClient();
+  try {
+    // One existing Edge Function verifies membership, owner role and billing. Avoid asking twice.
+    const billing = await checkSubscription(tenantId);
+    if (billing.error || !billing.status) return { snapshot: null, error: billing.error ?? 'Membership verification unavailable.' };
+    // Backward-compatible with an older deployed function that does not return the trusted role.
+    const ownerResult = typeof billing.status.platformOwner === 'boolean'
+      ? { data: billing.status.platformOwner, error: null }
+      : await backendRead('platform-owner', signal => client.rpc('swish_is_platform_owner').abortSignal(signal), 'access');
+    if (ownerResult.error) {
+      const detail = ownerResult.error.message || 'Owner verification RPC unavailable.';
+      return { snapshot: null, error: /schema cache|could not find the function|pgrst202|does not exist/i.test(detail)
+        ? 'The SWISH owner-verification database function is missing or the API schema cache is stale. Apply the SWISH backend migrations and reload the database schema. Your access has not been changed.'
+        : detail };
+    }
+    const owner = ownerResult.data === true;
+    if (!owner && (billing.error || !billing.status)) return { snapshot: null, error: billing.error ?? 'Membership verification unavailable.' };
+    const nicheIds = owner ? [...PRODUCTION_NICHE_IDS] : [...new Set((billing.status?.nicheEntitlements ?? []).filter(isProductionNiche))];
+    return { snapshot: { owner, nicheIds, tenantId, billingStatus: billing.status, verifiedAt: Date.now() }, error: null };
+  } catch (cause) { return { snapshot: null, error: cause instanceof Error ? cause.message : 'Membership verification could not be reached. Retry.' }; }
+  });
+}
+async function activateModuleScope(tenantId: string, nicheId: ProductionNicheId | null): Promise<{ error: string | null }> {
+  if (!tenantId || (nicheId !== null && !isProductionNiche(nicheId))) return { error: 'Registered account and niche required.' };
+  try {
+    // swish_open_module remains the only activation command. No automatic retry or cached grant.
+    const { data, error } = await backendRead(`open-module:${tenantId}:${nicheId}`, signal => getSupabaseClient().rpc('swish_open_module', { p_tenant_id: tenantId, p_niche_id: nicheId }).abortSignal(signal), 'access');
+    return { error: error ? error.message || 'This module could not be authorized. Refresh your memberships and retry.' : data === true ? null : 'Module selection was not confirmed.' };
+  } catch (cause) { return { error: cause instanceof Error ? cause.message : 'Module selection could not reach the backend. Retry.' }; }
+}
+async function verifyAccount(userId:string){
+ const {data,error}=await getSupabaseClient().auth.getSession();
+ if(error||!data.session||data.session.user.id!==userId)throw new Error(signInRequiredMessage);
+}
+async function resolvePrimaryTenant(userId:string){
+ await verifyAccount(userId);
+ const result=await getUserPrimaryTenant();
+ await verifyAccount(userId);
+ if(result.error)throw new Error('Tenant verification: '+result.error);
+ if(!result.tenant)throw new Error('No existing SWISH tenant was found for this account.');
+ return result.tenant;
+}
+async function verifyCoinMembership(userId:string,tenantId:string){
+ await verifyAccount(userId);
+ const result=await loadModuleAccess(tenantId);
+ await verifyAccount(userId);
+ if(result.error||!result.snapshot)throw new Error('Membership verification: '+(result.error||'No membership snapshot.'));
+ if(!result.snapshot.nicheIds.includes('coins'))throw new Error('This account is not entitled to the Coins specialist app.');
+ return result.snapshot;
+}
+async function openCoinWorkspace(userId:string,tenantId:string){
+ return shareBackendRequest('verified-coins:'+userId+':'+tenantId,async()=>{
+  const membership=await verifyCoinMembership(userId,tenantId);
+  const result=await activateModuleScope(tenantId,'coins');
+  if(result.error)throw new Error('Coins module activation: '+result.error);
+  await verifyAccount(userId);
+  const current=await backendRead('current-module',signal=>getSupabaseClient().rpc('swish_current_module').abortSignal(signal),'access');
+  if(current.error||current.data?.tenant_id!==tenantId||current.data?.niche_id!=='coins')throw new Error('Coins module readback did not confirm this tenant.');
+  await verifyAccount(userId);
+  return membership;
+ });
+}
+ return {loadInventoryView,readCanonicalInventoryCounts,resolvePrimaryTenant,verifyCoinMembership,openCoinWorkspace};
+}
+
+const nativeClients=new WeakMap<SupabaseClient,ReturnType<typeof createNativeInventoryReader>>();
+export function nativeSwishClient(client:SupabaseClient){let service=nativeClients.get(client);if(!service){service=createNativeInventoryReader(()=>client);nativeClients.set(client,service);}return service;}
