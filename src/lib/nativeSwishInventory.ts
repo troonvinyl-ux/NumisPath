@@ -68,6 +68,7 @@ function readPerformanceDiagnostics() {
  }) };
 }
 
+const signInRequiredMessage = 'Your sign-in session is no longer valid. Sign in again to continue.';
 function isAuthenticationFailure(message: unknown): boolean {
   if (typeof message !== 'string') return false;
   return message === signInRequiredMessage || /\[(?:Code: )?401\]|\bHTTP 401\b|invalid or expired authentication|invalid jwt|jwt expired|authentication required|session_not_found|refresh_token_not_found|refresh_token_already_used|session from session_id claim.*does not exist/i.test(message);
