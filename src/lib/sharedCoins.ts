@@ -27,8 +27,9 @@ export async function coinScope():Promise<Scope> {
  })();
  activation={userId,promise};try{return await promise;}finally{if(activation?.promise===promise)activation=null;}
 }
-export async function readCoins():Promise<CoinEntry[]> {
- const scope=await coinScope();
+export async function readCoins(verifiedScope?:Scope):Promise<CoinEntry[]> {
+ const scope=verifiedScope??await coinScope();
+ await verifyScope(scope);
  const result=await nativeSwishClient(getBackend()).loadInventoryView(scope.tenantId,'coins');
  if(result.error||!result.canonicalCounts)throw new Error(result.error||'Native inventory counts unavailable.');
  await verifyScope(scope);
