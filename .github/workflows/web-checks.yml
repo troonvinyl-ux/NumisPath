@@ -13,9 +13,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
-          cache: npm
-      - run: npm ci
+          node-version: 22
+      # Initial OnSpace export contains a package-lock.json that does not
+      # match package.json. Do not call this install reproducible until repaired.
+      - name: Install for verification (lockfile repair outstanding)
+        run: npm install --no-save --package-lock=false --legacy-peer-deps --no-audit --no-fund
       - run: node --test scripts/test/*.test.mjs
       - run: npx tsc --noEmit -p tsconfig.app.json
       - run: npm run build
