@@ -163,6 +163,9 @@ try {
     if(a<0||b<0||!coin)throw new Error('Shared scan profile registry changed.');
     return s.slice(0,a)+'export const SCAN_PROFILES: Record<string, ScanProfile> = {\n'+coin[0].trim().replace("name: 'Coin Flipper'","name: 'NumisPath'")+'\n};\n'+s.slice(b);
   });
+  // Direct Vite invocation uses the generated source as its root. Resolve CSS
+  // scanning against that config, not the archived prototype in the outer repo.
+  edit('tailwind.config.ts',s=>replaceOnce(s,'content: [','content: { relative: true, files: [','tailwind root').replace('],\n\tprefix:','] },\n\tprefix:'));
   // Fail CI if a dedicated multi-niche entry point accidentally becomes reachable.
   edit('vite.config.ts',s=>replaceOnce(s,'    react(),',[
     '    react(),',
