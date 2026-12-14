@@ -6,6 +6,8 @@ import { spawnSync } from 'node:child_process';
 
 const ROOT = process.cwd();
 const pin = JSON.parse(readFileSync(join(ROOT,'config/swish-web-source.json'),'utf8'));
+const backend = JSON.parse(readFileSync(join(ROOT,'config/swish-backend.json'),'utf8'));
+if(backend.connection!=='direct'||backend.niche!=='coins'||backend.origin!==pin.backendUrl)throw new Error('NumisPath must connect directly to the SWISH main OnSpace backend.');
 const dev = process.argv.includes('--dev');
 const preparePreview = process.argv.includes('--prepare-preview');
 const prepareOnly = preparePreview || process.argv.includes('--prepare-only');
@@ -41,6 +43,7 @@ try {
   // Shared frontend clients are inherited unchanged from SWISH Web V2.
   const canonicalFiles=['src/contexts/AuthContext.tsx','src/lib/supabase.ts','src/hooks/useCurrentTenantId.ts','src/lib/inventoryNativeRead.ts','src/lib/inventoryNative.ts','src/lib/nicheAccess.ts','src/lib/backendRequests.ts'];
   const canonicalSources=new Map(canonicalFiles.map(p=>[p,read(p)]));
+  if(!canonicalSources.get('src/lib/supabase.ts').includes("export const BACKEND_URL = '"+backend.origin+"'"))throw new Error('Inherited client does not target the direct SWISH main backend.');
   // Exact coin routes, no generic dynamic niche routes or platform-owner bypass.
   edit('src/App.tsx',s=>{
     const start=s.indexOf('function AppRoutes() {'),end=s.indexOf('const App = ',start);
@@ -182,12 +185,12 @@ try {
   rmSync(join(source,'public/niche-apps'),{recursive:true,force:true});
   edit('index.html',s=>s.replace(/<title>.*?<\/title>/,'<title>NumisPath — Identify, collect, value and sell coins</title>').replace(/<meta name="description"[^>]*>/,'<meta name="description" content="NumisPath is the specialist coin platform powered by SWISH." />').replace(/<meta property="og:title"[^>]*>/,'<meta property="og:title" content="NumisPath" />'));
   // Upstream public source contains the checked public anon key; no service keys or alternate URL.
-  const env={...process.env,VITE_SWISH_NICHE:'coins',VITE_SUPABASE_URL:pin.backendUrl,VITE_ONSPACE_SUPABASE_URL:pin.backendUrl};
+  const env={...process.env,VITE_SWISH_NICHE:'coins',VITE_SUPABASE_URL:backend.origin,VITE_ONSPACE_SUPABASE_URL:backend.origin};
   delete env.VITE_SUPABASE_ANON_KEY;
   delete env.VITE_ONSPACE_SUPABASE_ANON_KEY;
   for(const [p,original] of canonicalSources)if(read(p)!==original)throw new Error('Shared SWISH implementation must remain unchanged: '+p);
   const revision=spawnSync('git',['rev-parse','HEAD'],{cwd:ROOT,encoding:'utf8'}).stdout?.trim()||'unknown';
-  const evidence={...pin,profile:'coins-only',frontendRevision:revision,sharedClients:canonicalFiles};
+  const evidence={...pin,profile:'coins-only',frontendRevision:revision,sharedClients:canonicalFiles,runtimeBackend:backend};
   writeFileSync(join(source,'public','numispath-source.json'),JSON.stringify(evidence,null,2));
   if(preparePreview){
     if(sourceArg)throw new Error('Preview must use the pinned repository.');
