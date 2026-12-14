@@ -22,3 +22,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Generated authoritative frontend and archived prototype output
+.numispath-source/
+dist-prototype/
