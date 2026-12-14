@@ -73,6 +73,7 @@ try {
       "  if (connectionStatus === 'initialising' || (loading && connectionStatus === 'connected')) return <div role=\"status\" className=\"flex min-h-screen items-center justify-center gap-3\"><Loader2 className=\"animate-spin\"/>Connecting to NumisPath…</div>;\n"+
       "  if (!user) return <LoginPage />;\n"+
       "  if (isPlatformOwnerLoading) return <div role=\"status\">Verifying account permissions…</div>;\n"+
+      "  if (isPlatformOwner && location.pathname === '/onboarding') return <Navigate to=\"/workspace/coins\" replace />;\n"+
       "  if (entryWorkspace === '/onboarding' && location.pathname !== '/onboarding') return <Navigate to=\"/onboarding\" replace />;\n"+
       "  const moduleRequired = !location.pathname.startsWith('/studio') && location.pathname !== '/onboarding';\n"+
       "  return <AppLayout key={user.id+':coins'}><ErrorBoundary name=\"router\"><AuthorizedModule nicheId={safeNiche} enabled={moduleRequired}><Routes>\n"+routes+"\n  </Routes></AuthorizedModule></ErrorBoundary></AppLayout>;\n}\n\n";
@@ -128,6 +129,24 @@ try {
     return re(s,/\{isPlatformOwner && <Link to="\/master-admin"[\s\S]*?<\/Link>\}/,'','settings master admin');
   });
   edit('src/components/features/AuthorizedModule.tsx',s=>s.replaceAll('to="/niches"','to="/settings"').replaceAll('Choose a module','Account settings'));
+  edit('src/lib/sharedScanFlow.ts',s=>{
+    const a=s.indexOf('export const SCAN_PROFILES:'),b=s.indexOf('export function missingEvidence',a);
+    const coin=s.slice(a,b).match(/^\s*coins:\s*\{[^\n]+\},\s*$/m);
+    if(a<0||b<0||!coin)throw new Error('Shared scan profile registry changed.');
+    return s.slice(0,a)+'export const SCAN_PROFILES: Record<string, ScanProfile> = {\n'+coin[0].trim().replace("name: 'Coin Flipper'","name: 'NumisPath'")+'\n};\n'+s.slice(b);
+  });
+  // Fail CI if a dedicated multi-niche entry point accidentally becomes reachable.
+  edit('vite.config.ts',s=>replaceOnce(s,'    react(),',[
+    '    react(),',
+    '    { name: "numispath-coin-bundle-audit", generateBundle(_options, bundle) {',
+    '      const forbidden = /\\/(?:pages\\/(?:NicheCapture|TunesCapture|NicheEntry|MasterAdmin|SwishFlipHome)|components\\/layout\\/(?:Sidebar|Header))\\.tsx$/;',
+    '      for (const chunk of Object.values(bundle)) {',
+    '        if (chunk.type === "chunk") for (const id of Object.keys(chunk.modules)) {',
+    '          if (forbidden.test(id)) throw new Error("Non-coin entry bundled: " + id);',
+    '        }',
+    '      }',
+    '    } },',
+  ].join('\n'),'vite bundle audit'));
   // Remove all separately shipped niche mini-app assets.
   rmSync(join(source,'public/niche-apps'),{recursive:true,force:true});
   edit('index.html',s=>s.replace(/<title>.*?<\/title>/,'<title>NumisPath — Identify, collect, value and sell coins</title>').replace(/<meta name="description"[^>]*>/,'<meta name="description" content="NumisPath is the specialist coin platform powered by SWISH." />').replace(/<meta property="og:title"[^>]*>/,'<meta property="og:title" content="NumisPath" />'));
