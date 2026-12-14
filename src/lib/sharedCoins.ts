@@ -1,8 +1,8 @@
 import { getBackend } from '@/lib/backend';
-import { parseCanonicalCounts, projectInventoryRows, inventoryCountsInView } from '@/lib/inventoryNative';
+import { createNativeInventoryReader, NATIVE_COIN_SPECIALISTS } from '@/lib/nativeSwishInventory';
 export type RecordData = Record<string, unknown>;
 export const record = (v: unknown): RecordData => v && typeof v === 'object' && !Array.isArray(v) ? v as RecordData : {};
-export const specialists = ['coins','coins_uk','coins_world','coins_currency','numismatic','islamic_silver','banknotes','gold','silver','jewellery_precious_metals','ancient_artefacts'];
+export const specialists = NATIVE_COIN_SPECIALISTS;
 export type CoinEntry = {id:string; tab:string; item:RecordData; listing:RecordData; sortAt:string};
 export type Scope = {userId:string; tenantId:string};
 const fail = (error: unknown) => {if(error) throw new Error(String(record(error).message || error));};
@@ -36,20 +36,13 @@ export async function coinScope():Promise<Scope> {
  })();
  activation={userId,promise};try{return await promise;}finally{if(activation?.promise===promise)activation=null;}
 }
+const nativeInventory=createNativeInventoryReader(getBackend);
 export async function readCoins():Promise<CoinEntry[]> {
- const sb=getBackend();const scope=await coinScope();
- const counts=async()=>{const result=await sb.rpc('swish_inventory_tab_counts',{p_tenant_id:scope.tenantId,p_niche_id:'coins'}).abortSignal(deadline());if(result.error)throw new Error('Inventory counts: '+result.error.message);return record(result.data);};
- const before=parseCanonicalCounts(await counts()), rows:RecordData[]=[];let finished=false;
- for(let offset=0;offset<50000;offset+=200){
-  const result=await sb.from('swish_inventory_canonical_rows').select('*').eq('tenant_id',scope.tenantId).in('specialist_id',specialists).order('sort_at',{ascending:false}).order('item_id',{ascending:true}).range(offset,offset+199).abortSignal(deadline());if(result.error)throw new Error('Inventory page: '+result.error.message);
-  const page=result.data||[];rows.push(...page);
-  if(page.length<200){finished=true;break;}
- }
- if(!finished)throw new Error('Inventory exceeds the supported query limit.');
- const entries=projectInventoryRows(rows,scope.tenantId,specialists),categorized=inventoryCountsInView(entries);
- if(entries.length!==before.total||(['stock','draft','live','sold','archived'] as const).some(tab=>before[tab]!==categorized[tab]))throw new Error('Inventory changed during loading. Refresh to reconcile the collection.');
- if(before.revision){const after=parseCanonicalCounts(await counts());if(before.revision!==after.revision)throw new Error('Inventory changed during loading. Refresh to obtain current counts.');}
- await verifyScope(scope);return entries.map(entry=>({...entry,listing:entry.listing||{}}));
+ const scope=await coinScope();
+ const result=await nativeInventory.loadInventoryView(scope.tenantId,'coins');
+ if(result.error||!result.canonicalCounts)throw new Error(result.error||'Native inventory counts unavailable.');
+ await verifyScope(scope);
+ return result.items.map(row=>{if(!row.inventoryTab||row.item.tenant_id&&row.item.tenant_id!==scope.tenantId||row.listing?.tenant_id&&row.listing.tenant_id!==scope.tenantId)throw new Error('Canonical inventory scope mismatch.');return {id:row.id,tab:row.inventoryTab,item:row.item,listing:row.listing||{},sortAt:row.sortAt};});
 }
 
 export async function identifyCoin(scope:Scope, images:string[], weight?:number, diameter?:number, islamic=false, suppliedReference=''){
