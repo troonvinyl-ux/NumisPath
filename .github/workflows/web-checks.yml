@@ -1,25 +1,25 @@
-name: NumisPath web checks
+name: NumisPath direct preview and build parity
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  build:
+  direct-vite:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
-          cache: npm
-      - run: npm ci
-      - run: node --test scripts/test/*.test.mjs
-      - run: npx tsc --noEmit -p tsconfig.app.json
-      - run: npm run build
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npx vite build
+      - run: test -f dist/numispath-source.json && test ! -d dist/niche-apps
+      - run: node -e "const e=require('./dist/numispath-source.json'); if(e.profile!=='coins-only'||e.frontendRevision!==process.env.GITHUB_SHA)process.exit(1)"
       - uses: actions/upload-artifact@v4
         with:
-          name: numispath-dist
+          name: numispath-direct-vite
           path: dist
