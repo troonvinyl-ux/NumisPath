@@ -1,12 +1,47 @@
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+
+/** Verified from authoritative SwishWeb-v2 source. No replacement backend is provisioned. */
 export const SHARED_BACKEND_URL = 'https://iwgaqieyoahmcjfziwga.backend.onspace.ai';
-export const BACKEND_STATUS = 'configured-runtime-unverified' as const;
-export const VERIFIED_CONTRACTS = { inventoryView: 'swish_inventory_canonical_rows', inventoryCounts: 'swish_inventory_tab_counts', tenantTable: 'tenants', identify: 'swish-identify' };
-const key = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
-export function getBackend() {
- if (import.meta.env.VITE_SUPABASE_URL !== SHARED_BACKEND_URL) throw new Error('SWISH backend mismatch');
- const payload = JSON.parse(atob(key.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));
- if(payload.role !== 'anon' || payload.ref !== new URL(SHARED_BACKEND_URL).hostname.split('.')[0] || payload.exp * 1000 <= Date.now()) throw new Error('Invalid SWISH public key');
- return client ??= createClient(SHARED_BACKEND_URL,key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storageKey:'numispath_auth'}});
+export const BACKEND_STATUS = 'awaiting-existing-project-attachment' as const;
+export const VERIFIED_CONTRACTS = {
+ inventoryView: 'swish_inventory_canonical_rows', inventoryCounts: 'swish_inventory_tab_counts', tenantTable: 'tenants', identify: 'swish-identify',
+};
+let backend: SupabaseClient | null = null;
+
+/** Connect only to the existing SWISH project; never provision another backend. */
+export function getBackend(): SupabaseClient {
+ if (backend) return backend;
+ const configuredUrl = import.meta.env.VITE_SUPABASE_URL?.trim();
+ if (configuredUrl && configuredUrl.replace(/\/+$/, '') !== SHARED_BACKEND_URL) {
+  throw new Error('NumisPath must use the existing SWISH backend URL.');
+ }
+ const key = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim();
+ if (!key) {
+  throw new Error('Configure VITE_SUPABASE_ANON_KEY with the existing SWISH public/anon key. Never use a service-role key.');
+ }
+ if (!key.startsWith('sb_publishable_')) {
+  const parts = key.split('.');
+  if (parts.length !== 3) throw new Error('The SWISH public/anon key is not valid.');
+  const encoded = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+  const claims: unknown = JSON.parse(atob(encoded.padEnd(Math.ceil(encoded.length / 4) * 4, '=')));
+  if (!claims || typeof claims !== 'object' || !('role' in claims) || claims.role !== 'anon') {
+   throw new Error('Only a public/anon backend key is permitted in NumisPath.');
+  }
+  if ('ref' in claims && claims.ref !== 'iwgaqieyoahmcjfziwga') {
+   throw new Error('The public key must belong to the existing SWISH project.');
+  }
+ }
+ backend = createClient(SHARED_BACKEND_URL, key, {
+  auth: {
+   persistSession: true,
+   autoRefreshToken: true,
+   detectSessionInUrl: true,
+   storageKey: 'swish_auth',
+  },
+ });
+ return backend;
 }
-let client: ReturnType<typeof createClient> | undefined;
+
+// Inventory requests remain gated until module scope, entitlements, tenant/RLS
+// permissions and browser origin are verified. Authentication does not bypass RLS.
+// Do not create local inventory identities or mock private financial data.
