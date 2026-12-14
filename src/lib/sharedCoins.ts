@@ -1,14 +1,12 @@
 import { getBackend } from '@/lib/backend';
-import { createNativeInventoryReader, NATIVE_COIN_SPECIALISTS } from '@/lib/nativeSwishInventory';
+import { nativeSwishClient, NATIVE_COIN_SPECIALISTS } from '@/lib/nativeSwishInventory';
 export type RecordData = Record<string, unknown>;
 export const record = (v: unknown): RecordData => v && typeof v === 'object' && !Array.isArray(v) ? v as RecordData : {};
 export const specialists = NATIVE_COIN_SPECIALISTS;
 export type CoinEntry = {id:string; tab:string; item:RecordData; listing:RecordData; sortAt:string};
-export type Scope = {userId:string; tenantId:string};
+export type Scope = {userId:string; tenantId:string; owner?:boolean; nicheIds?:string[]; verifiedAt?:number};
 const fail = (error: unknown) => {if(error) throw new Error(String(record(error).message || error));};
-// Follow SwishWeb-v2: server-confirmed module activation is the authority for
-// inventory reads. A subscription-summary transport error must not independently
-// block a workspace which swish_open_module has already authorised.
+// SWISH main resolves primary tenant, verifies owner/subscriber access, then activates Coins.
 const deadline=()=>{const controller=new AbortController();setTimeout(()=>controller.abort(),12000);return controller.signal;};
 let activation: {userId:string;promise:Promise<Scope>}|null=null;
 async function assertSession(userId:string){const s=await getBackend().auth.getSession();fail(s.error);if(s.data.session?.user.id!==userId)throw new Error('Your SWISH session changed. Sign in again.');}
@@ -18,28 +16,20 @@ export async function verifyScope(scope:Scope) {
  if(current.data?.tenant_id!==scope.tenantId || current.data?.niche_id!=='coins')throw new Error('SWISH coin workspace changed. Retry workspace.');
 }
 export async function coinScope():Promise<Scope> {
- const sb=getBackend();const s=await sb.auth.getSession();fail(s.error);const userId=s.data.session?.user.id;
+ const sb=getBackend(),s=await sb.auth.getSession();fail(s.error);const userId=s.data.session?.user.id;
  if(!userId)throw new Error('Sign in with your existing SWISH account.');
  if(activation?.userId===userId)return activation.promise;
  const promise=(async()=>{
-  const t=await sb.from('tenants').select('id').order('created_at',{ascending:true}).limit(1).abortSignal(deadline()).maybeSingle();
-  if(t.error)throw new Error('SWISH tenant lookup: '+t.error.message);
-  if(!t.data?.id)throw new Error('No existing SWISH workspace was found for this account.');
-  const scope={userId,tenantId:String(t.data.id)};await assertSession(userId);
-  const current=await sb.rpc('swish_current_module').abortSignal(deadline());if(current.error)throw new Error('Current module: '+current.error.message);
-  if(current.data?.tenant_id!==scope.tenantId||current.data?.niche_id!=='coins'){
-   const opened=await sb.rpc('swish_open_module',{p_tenant_id:scope.tenantId,p_niche_id:'coins'}).abortSignal(deadline());
-   if(opened.error)throw new Error('Coin module access: '+opened.error.message);
-   if(opened.data!==true)throw new Error('SWISH did not authorise the coin workspace.');
-  }
-  await verifyScope(scope);return scope;
+  const service=nativeSwishClient(sb),tenant=await service.resolvePrimaryTenant(userId);
+  const membership=await service.openCoinWorkspace(userId,tenant.id);
+  await assertSession(userId);
+  return {userId,tenantId:tenant.id,owner:membership.owner,nicheIds:membership.nicheIds,verifiedAt:membership.verifiedAt};
  })();
  activation={userId,promise};try{return await promise;}finally{if(activation?.promise===promise)activation=null;}
 }
-const nativeInventory=createNativeInventoryReader(getBackend);
 export async function readCoins():Promise<CoinEntry[]> {
  const scope=await coinScope();
- const result=await nativeInventory.loadInventoryView(scope.tenantId,'coins');
+ const result=await nativeSwishClient(getBackend()).loadInventoryView(scope.tenantId,'coins');
  if(result.error||!result.canonicalCounts)throw new Error(result.error||'Native inventory counts unavailable.');
  await verifyScope(scope);
  return result.items.map(row=>{if(!row.inventoryTab||row.item.tenant_id&&row.item.tenant_id!==scope.tenantId||row.listing?.tenant_id&&row.listing.tenant_id!==scope.tenantId)throw new Error('Canonical inventory scope mismatch.');return {id:row.id,tab:row.inventoryTab,item:row.item,listing:row.listing||{},sortAt:row.sortAt};});
