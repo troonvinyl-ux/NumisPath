@@ -41,7 +41,7 @@ try {
   // Never inherit unrelated backend env files from the source checkout.
   for(const name of ['.env','.env.local','.env.production','.env.production.local','.env.development','.env.development.local'])rmSync(join(source,name),{force:true});
   // Shared frontend clients are inherited unchanged from SWISH Web V2.
-  const canonicalFiles=['src/contexts/AuthContext.tsx','src/lib/supabase.ts','src/hooks/useCurrentTenantId.ts','src/lib/inventoryNative.ts','src/lib/nicheAccess.ts','src/lib/backendRequests.ts'];
+  const canonicalFiles=['src/lib/supabase.ts','src/lib/inventoryNative.ts','src/lib/backendRequests.ts'];
   const canonicalSources=new Map(canonicalFiles.map(p=>[p,read(p)]));
   if(!canonicalSources.get('src/lib/supabase.ts').includes("export const BACKEND_URL = '"+backend.origin+"'"))throw new Error('Inherited client does not target the direct SWISH main backend.');
   // Exact coin routes, no generic dynamic niche routes or platform-owner bypass.
@@ -188,9 +188,40 @@ try {
   const env={...process.env,VITE_SWISH_NICHE:'coins',VITE_SUPABASE_URL:backend.origin,VITE_ONSPACE_SUPABASE_URL:backend.origin};
   delete env.VITE_SUPABASE_ANON_KEY;
   delete env.VITE_ONSPACE_SUPABASE_ANON_KEY;
+  edit('src/hooks/useCurrentTenantId.ts',s=>{
+    s="import { nativeSwishClient } from '@/lib/nativeSwishInventory';\n"+s;
+    const a=s.indexOf('      // Match the native app'),b=s.indexOf('\n    },',a);
+    if(a<0||b<0)throw Error('Primary tenant hook contract changed.');
+    return s.slice(0,a)+"      const tenant=await nativeSwishClient(sb).resolvePrimaryTenant(user.id);\n      return tenant.id;\n"+s.slice(b);
+  });
+  write('src/lib/nicheAccess.ts',`import type { SupabaseClient } from '@supabase/supabase-js';
+import type { VerifiedNicheAccess } from '@/lib/nicheEntitlements';
+import { nativeSwishClient } from '@/lib/nativeSwishInventory';
+export async function loadVerifiedNicheAccess(client:SupabaseClient,userId:string,tenantId:string,signal?:AbortSignal):Promise<VerifiedNicheAccess>{
+ if(signal?.aborted)throw new Error('Membership verification cancelled.');
+ const snapshot=await nativeSwishClient(client).verifyCoinMembership(userId,tenantId);
+ if(signal?.aborted)throw new Error('Membership verification cancelled.');
+ return {owner:snapshot.owner,nicheIds:['coins']};
+}
+`);
+  edit('src/lib/moduleScope.ts',s=>{
+    s="import { nativeSwishClient } from '@/lib/nativeSwishInventory';\n"+s;
+    return replaceOnce(s,"const opened = await Promise.resolve(client.rpc('swish_open_module', { p_tenant_id: tenantId, p_niche_id: nicheId }).abortSignal(controller.signal)).finally(() => clearTimeout(timer));\n        if (opened.error) throw new Error(opened.error.message);\n        if (opened.data !== true) throw new Error('Module selection was not confirmed. Refresh your memberships and retry.');","try { await nativeSwishClient(client).openCoinWorkspace(userId,tenantId); } finally { clearTimeout(timer); }",'native module authorization');
+  });
+  edit('src/components/features/AuthorizedModule.tsx',s=>{
+    s="import { useNicheAccess } from '@/hooks/useNicheAccess';\n"+s;
+    s=replaceOnce(s,'const tenant = useCurrentTenantId();','const tenant = useCurrentTenantId();\n  const membership=useNicheAccess();','membership gate');
+    s=replaceOnce(s,'enabled: mustAuthorize && Boolean(user && tenant.tenantId)','enabled: mustAuthorize && Boolean(user && tenant.tenantId && membership.nicheIds.includes(nicheId) && !membership.error)','membership gate');
+    s=replaceOnce(s,'const error = tenant.error || access.error;','const error = tenant.error || membership.error || access.error || (!membership.isLoading && !membership.nicheIds.includes(nicheId) && tenant.tenantId ? new Error("This account does not have verified Coins access.") : null);','membership gate');
+    s=replaceOnce(s,'if (tenant.isLoading || access.isPending || access.isFetching)','if (tenant.isLoading || membership.isLoading || access.isPending)','membership gate');
+    return replaceOnce(s,'onClick={() => void access.refetch()}','onClick={() => {void membership.refetch(); if(membership.nicheIds.includes(nicheId))void access.refetch();}}','membership retry');
+  });
+  edit('src/contexts/AuthContext.tsx',s=>{
+    return replaceOnce(s,'await sb.auth.signOut();',"await sb.auth.signOut({scope:'local'});",'local sign out');
+  });
   // Both the browser preview and release use the SWISH main native read path.
   write('src/lib/nativeSwishInventory.ts',readFileSync(join(ROOT,'src/lib/nativeSwishInventory.ts'),'utf8'));
-  write('src/lib/inventoryNativeRead.ts',"import type { SupabaseClient } from '@supabase/supabase-js';\nimport { activateModuleScope, verifyModuleScope } from '@/lib/moduleScope';\nimport { type CanonicalCounts, type InventoryEntry } from '@/lib/inventoryNative';\nimport { createNativeInventoryReader, NATIVE_COIN_SPECIALISTS } from '@/lib/nativeSwishInventory';\nconst readers=new WeakMap<SupabaseClient,ReturnType<typeof createNativeInventoryReader>>();\nexport async function readNativeInventory(client:SupabaseClient,userId:string,tenantId:string,nicheId:string,specialistIds:string[],signal?:AbortSignal):Promise<{entries:InventoryEntry[];counts:CanonicalCounts}>{\n if(nicheId!=='coins'||!userId||!tenantId||new Set(specialistIds).size!==NATIVE_COIN_SPECIALISTS.length||!NATIVE_COIN_SPECIALISTS.every(id=>specialistIds.includes(id)))throw new Error('Native coin scope does not match the SWISH main registry.');\n if(signal?.aborted)throw new Error('Inventory read cancelled.');\n await activateModuleScope(client,userId,tenantId,'coins');\n let reader=readers.get(client);if(!reader){reader=createNativeInventoryReader(()=>client);readers.set(client,reader);}\n const result=await reader.loadInventoryView(tenantId,'coins');\n if(result.error||!result.canonicalCounts)throw new Error(result.error||'Native inventory counts unavailable.');\n await verifyModuleScope(client,userId,tenantId,'coins');\n if(signal?.aborted)throw new Error('Inventory read cancelled.');\n const entries=result.items.map(row=>{if(!row.inventoryTab||row.item.tenant_id&&row.item.tenant_id!==tenantId||row.listing?.tenant_id&&row.listing.tenant_id!==tenantId)throw new Error('Canonical inventory scope mismatch.');return {id:row.id,tab:row.inventoryTab,item:row.item,listing:row.listing??null,sortAt:row.sortAt};});\n return {entries,counts:result.canonicalCounts};\n}\n");
+  write('src/lib/inventoryNativeRead.ts',"import type { SupabaseClient } from '@supabase/supabase-js';\nimport { activateModuleScope, verifyModuleScope } from '@/lib/moduleScope';\nimport { type CanonicalCounts, type InventoryEntry } from '@/lib/inventoryNative';\nimport { nativeSwishClient, NATIVE_COIN_SPECIALISTS } from '@/lib/nativeSwishInventory';\nexport async function readNativeInventory(client:SupabaseClient,userId:string,tenantId:string,nicheId:string,specialistIds:string[],signal?:AbortSignal):Promise<{entries:InventoryEntry[];counts:CanonicalCounts}>{\n if(nicheId!=='coins'||!userId||!tenantId||new Set(specialistIds).size!==NATIVE_COIN_SPECIALISTS.length||!NATIVE_COIN_SPECIALISTS.every(id=>specialistIds.includes(id)))throw new Error('Native coin scope does not match the SWISH main registry.');\n if(signal?.aborted)throw new Error('Inventory read cancelled.');\n await activateModuleScope(client,userId,tenantId,'coins');\n const reader=nativeSwishClient(client);\n const result=await reader.loadInventoryView(tenantId,'coins');\n if(result.error||!result.canonicalCounts)throw new Error(result.error||'Native inventory counts unavailable.');\n await verifyModuleScope(client,userId,tenantId,'coins');\n if(signal?.aborted)throw new Error('Inventory read cancelled.');\n const entries=result.items.map(row=>{if(!row.inventoryTab||row.item.tenant_id&&row.item.tenant_id!==tenantId||row.listing?.tenant_id&&row.listing.tenant_id!==tenantId)throw new Error('Canonical inventory scope mismatch.');return {id:row.id,tab:row.inventoryTab,item:row.item,listing:row.listing??null,sortAt:row.sortAt};});\n return {entries,counts:result.canonicalCounts};\n}\n");
   for(const [p,original] of canonicalSources)if(read(p)!==original)throw new Error('Shared SWISH implementation must remain unchanged: '+p);
   const revision=spawnSync('git',['rev-parse','HEAD'],{cwd:ROOT,encoding:'utf8'}).stdout?.trim()||'unknown';
   const evidence={...pin,profile:'coins-only',frontendRevision:revision,sharedClients:canonicalFiles,runtimeBackend:backend,nativeInventoryRevision:backend.verifiedCommit};
