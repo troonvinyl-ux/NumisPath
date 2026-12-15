@@ -3,8 +3,35 @@ import { prepareLocalCoin, PHOTO_PIPELINE_VERSION, type LocalCoinAttempt } from 
 import './studio-test.css';
 import { samples } from './samples';
 
-const sampleUrl = (id:string) => '/studio/samples/'+id+'.jpg';
-type Run = { result:LocalCoinAttempt; elapsed:number };
+const CONTROL_ID = 'red-black-control';
+const sampleUrl = (id:string) => '/studio/samples/'+id+(id===CONTROL_ID?'.png':'.jpg');
+type ControlCheck = { pass:boolean; retained:number; missing:number; extra:number; altered:number };
+type Run = { result:LocalCoinAttempt; elapsed:number; control?:ControlCheck };
+/** Measure the actual exported PNG, not an illustrative circle or the expected image. */
+async function checkControl(url:string):Promise<ControlCheck>{
+  const img=new Image();
+  await new Promise<void>((resolve,reject)=>{img.onload=()=>resolve();img.onerror=()=>reject(new Error('Could not read the output PNG for pixel verification.'));img.src=url;});
+  const w=img.naturalWidth,h=img.naturalHeight;
+  const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});if(!ctx)throw new Error('Pixel verification canvas unavailable.');
+  ctx.drawImage(img,0,0);
+  const data=ctx.getImageData(0,0,w,h).data;
+  let left=w,top=h,right=-1,bottom=-1;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(data[(y*w+x)*4+3]){
+    left=Math.min(left,x);top=Math.min(top,y);right=Math.max(right,x);bottom=Math.max(bottom,y);
+  }
+  // Align detected foreground to the original known 201×201 bounding box.
+  // Test the full output, including any extra pixels beyond the expected circle.
+  const centerX=left+100,centerY=top+100;
+  let retained=0,extra=0,altered=0,missing=31417;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const i=(y*w+x)*4,alpha=data[i+3],expected=(x-centerX)**2+(y-centerY)**2<=10000;
+    if(alpha&&expected){missing--;retained++;if(alpha!==255||data[i]||data[i+1]||data[i+2])altered++;}
+    if(alpha&&!expected)extra++;
+  }
+  const pass=missing===0&&extra===0&&altered===0&&right-left===200&&bottom-top===200;
+  return {pass,retained,missing,extra,altered};
+}
 export default function StudioTest(){
   const [selected,setSelected]=useState<string>(samples[0][0]);
   const [run,setRun]=useState<Run>();
@@ -37,8 +64,11 @@ export default function StudioTest(){
       start=performance.now();
       const result=await prepareLocalCoin(original,controller.signal);
       if(active.current!==controller||controller.signal.aborted){if(result.status==='ready')URL.revokeObjectURL(result.url);return;}
+      const elapsed=performance.now()-start;
       if(result.status==='ready')output.current=result.url;
-      setRun({result,elapsed:performance.now()-start});
+      const control=!custom&&selected===CONTROL_ID&&result.status==='ready'?await checkControl(result.url):undefined;
+      if(active.current!==controller||controller.signal.aborted)return;
+      setRun({result,elapsed,control});
     }catch(error){
       if(active.current===controller&&!controller.signal.aborted)setRun({result:{status:'fallback',message:error instanceof Error?error.message:String(error)},elapsed:performance.now()-start});
     }finally{if(active.current===controller){active.current=null;setBusy(false);}}
@@ -52,6 +82,7 @@ export default function StudioTest(){
       <label htmlFor="np-sample">Test coin</label><div className="np-studio-picker"><select id="np-sample" value={selected} onChange={e=>choose(e.target.value)}>{samples.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select><button type="button" onClick={()=>void go()} disabled={busy}>{busy?'Running…':'Go'}</button>{busy&&<button type="button" className="np-studio-secondary" onClick={()=>{clear();setBusy(false);setRun(undefined);}}>Cancel</button>}</div>
       <div className="np-studio-custom"><label>Optional: test a private photograph <input type="file" accept="image/*" onChange={e=>{const file=e.target.files?.[0];if(file)chooseFile(file);e.target.value='';}}/></label>{custom&&<button type="button" className="np-studio-secondary" onClick={()=>choose(selected)}>Use preset instead</button>}</div>
       {custom&&<p className="np-studio-meta">Testing {custom.file.name} (on device only)</p>}
+      {!custom&&selected===CONTROL_ID&&<p className="np-studio-meta">Basic control: 320 × 320 pixels, solid red background, black circle, exact 31,417 foreground pixels. Any missing, additional or recoloured pixel fails.</p>}
     </section>
     <div className="np-studio-comparison">
       <section><div className="np-studio-panel-head"><h2>Original photograph</h2></div><div className="np-studio-photo"><img key={custom?.url??selected} src={custom?.url??sampleUrl(selected)} alt={'Unmodified test coin '+selected}/></div></section>
@@ -60,6 +91,7 @@ export default function StudioTest(){
     </div>
     <section className="np-studio-result" aria-live="polite">
       {run?<><div className="np-studio-result-line"><strong className={ready?'np-studio-success':'np-studio-failure'}>{ready?'Cutout returned — inspect edges':'No accepted cutout'}</strong><span>{(run.elapsed/1000).toFixed(2)} s</span>{ready&&<span>{ready.width} × {ready.height} px</span>}</div>
+      {!custom&&selected===CONTROL_ID&&run.control&&<p role="status"><strong>{run.control.pass?'PASS — exact circle boundary':'FAIL — incorrect circle boundary'}</strong> · {run.control.retained.toLocaleString()} / 31,417 circle pixels · {run.control.missing} missing · {run.control.extra} extra · {run.control.altered} altered</p>}
       {!ready&&run.result.status==='fallback'&&<p role="alert">{run.result.message}</p>}{ready&&<a className="np-studio-download" href={ready.url} download={'numispath-test-'+(custom?'custom':selected)+'.png'}>Download actual PNG</a>}</>:<p>Every run uses the current shared photo-processing function. No identification, paid API calls or inventory changes.</p>}
     </section>
     <p className="np-studio-meta">Initial fixtures: 150 × 150 real euro coin photos from <a href="/studio/samples/README.txt">coins-dataset (MIT)</a>. Use a private photo to test full-resolution or ancient coins.</p>

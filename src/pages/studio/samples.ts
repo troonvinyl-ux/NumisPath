@@ -1,4 +1,5 @@
 export const samples = [
+  ["red-black-control","00 · Basic control — black circle on red"],
   [
     "01",
     "10 cent · bright on wood"
