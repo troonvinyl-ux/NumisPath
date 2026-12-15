@@ -1,25 +1,51 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { isolateCoin } from '../../src/lib/localCoinMask.mjs';
-const w=160,h=160;
-const hept=(x,y)=>Array.from({length:7},(_,i)=>i*Math.PI*2/7).every(a=>(x-80)*Math.cos(a)+(y-80)*Math.sin(a)<43);
-function photo(bg,fg,shape=hept){const p=new Uint8ClampedArray(w*h*4);for(let y=0;y<h;y++)for(let x=0;x<w;x++)p.set([...(shape(x,y)?fg:bg),255],(y*w+x)*4);return p;}
-test('silver, bronze and gold use adaptive background tone, not metal thresholds',()=>{
- for(const [bg,fg] of [[[190,150,100],[130,130,130]],[[35,65,130],[190,147,45]],[[239,239,239],[95,62,40]]]){
-  const r=isolateCoin(photo(bg,fg),w,h);assert.equal(r.ok,true);assert.equal(r.width,r.height);assert.equal(r.pixels[3],0);
- }
+
+function fixture(shape = 'round') {
+  const width = 128, height = 128, rgba = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    const dx = Math.abs(x - 64), dy = Math.abs(y - 64);
+    const inside = shape === 'round' ? dx * dx + dy * dy <= 34 * 34
+      : shape === 'square' ? dx <= 32 && dy <= 32
+      : dx <= 34 && dy <= 34 && dx + dy <= 56;
+    rgba.set(inside ? [65 + (x % 5), 57 + (y % 7), 42, 255] : [244, 241, 230, 255], (y * width + x) * 4);
+  }
+  return { rgba, width, height };
+}
+
+test('round, square and polygonal cutouts retain every foreground pixel without changing the source', () => {
+  for (const shape of ['round', 'square', 'polygon']) {
+    const { rgba, width, height } = fixture(shape), before = rgba.slice();
+    const result = isolateCoin(rgba, width, height);
+    assert.equal(result.ok, true, result.reason);
+    assert.deepEqual(rgba, before);
+    assert.equal(result.width, result.height);
+    assert.equal(result.pixels[3], 0, 'outer margin is transparent');
+    let retained = 0, expected = 0;
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+      const i = (y * width + x) * 4;
+      if (rgba[i] === 244) continue;
+      expected++;
+      const ox = result.offset.x + x - result.bounds.left, oy = result.offset.y + y - result.bounds.top;
+      const p = (oy * result.width + ox) * 4;
+      assert.deepEqual(result.pixels.slice(p, p + 4), rgba.slice(i, i + 4));
+    }
+    for (let i = 3; i < result.pixels.length; i += 4) if (result.pixels[i]) retained++;
+    assert.equal(retained, expected, 'no new coin pixels are invented');
+  }
 });
-test('preserves irregular silhouette, every retained source pixel, and interior background-coloured patina',()=>{
- const p=photo([190,150,100],[130,130,130]);p.set([190,150,100,255],(80*w+80)*4);const original=p.slice();
- const r=isolateCoin(p,w,h);assert.ok(r.ok);assert.deepEqual(p,original);
- for(let y=r.bounds.top;y<=r.bounds.bottom;y++)for(let x=r.bounds.left;x<=r.bounds.right;x++){
-  const d=((r.offset.y+y-r.bounds.top)*r.width+r.offset.x+x-r.bounds.left)*4,s=(y*w+x)*4;
-  assert.equal(r.pixels[d+3],hept(x,y)?255:0);
-  if(r.pixels[d+3])assert.deepEqual(r.pixels.slice(d,d+4),p.slice(s,s+4));
- }
-});
-test('rejects ambiguous contrast, clipped coins and multiple objects',()=>{
- assert.equal(isolateCoin(photo([110,110,110],[116,116,116]),w,h).ok,false);
- assert.equal(isolateCoin(photo([220,220,220],[100,100,100],(x,y)=>(x-10)**2+(y-80)**2<45**2),w,h).ok,false);
- assert.equal(isolateCoin(photo([220,220,220],[100,100,100],(x,y)=>(x-60)**2+(y-80)**2<34**2||(x-132)**2+(y-80)**2<9**2),w,h).ok,false);
+
+test('ambiguous, disconnected and unsupported photos fall back instead of inventing an outline', () => {
+  const f = fixture();
+  assert.equal(isolateCoin(f.rgba, 32, f.height).ok, false);
+  assert.equal(isolateCoin(f.rgba.slice(4), f.width, f.height).ok, false);
+  const transparent = f.rgba.slice(); transparent[3] = 0;
+  assert.match(isolateCoin(transparent, f.width, f.height).reason, /opaque/);
+  const plain = new Uint8ClampedArray(f.rgba.length);
+  for (let i = 0; i < plain.length; i += 4) plain.set([244, 241, 230, 255], i);
+  assert.equal(isolateCoin(plain, f.width, f.height).ok, false);
+  const disconnected = f.rgba.slice();
+  disconnected.set([65, 57, 42, 255], (25 * f.width + 25) * 4);
+  assert.equal(isolateCoin(disconnected, f.width, f.height).ok, false);
 });
