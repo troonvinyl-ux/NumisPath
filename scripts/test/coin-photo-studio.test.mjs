@@ -9,7 +9,7 @@ assert.deepEqual(parsed.parseDiagnostics.map(d => ts.flattenDiagnosticMessageTex
 const compiled = ts.transpileModule(source, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
 }).outputText;
-const { linkCoinStudio, preferredCoinPhoto } = await import('data:text/javascript;base64,' + Buffer.from(compiled).toString('base64'));
+const { sourceHash, validStudio, prepareStudioPhoto, linkCoinStudio, preferredCoinPhoto } = await import('data:text/javascript;base64,' + Buffer.from(compiled).toString('base64'));
 const scope = { userId: 'user-a', tenantId: 'tenant-a' };
 const base = 'https://iwgaqieyoahmcjfziwga.backend.onspace.ai/storage/v1/object/public/item-images/';
 const obverse = base + 'coin-a/100_obverse.jpg';
@@ -82,4 +82,25 @@ test('rejects wrong-face paths or originals not present in the saved record befo
     await assert.rejects(linkCoinStudio(f.client, scope, 'coin-a', [{ index: 0, photo: photo(originalUri, '1'), originalUri }], async () => {}, new AbortController().signal), /association changed|provenance not verified/);
     assert.equal(f.writes.length, 0);
   }
+});
+
+test('rejects mismatched source and tenant or non-BackgroundErase outputs', async()=>{
+  const prepared=photo(obverse,'1');
+  assert.ok(validStudio(prepared,scope,prepared.sourceHash,obverse));
+  assert.equal(validStudio(prepared,scope,'wrong',obverse),null);
+  assert.equal(validStudio(prepared,{...scope,tenantId:'other'},prepared.sourceHash,obverse),null);
+  assert.equal(validStudio({...prepared,quality:{method:'generative'}},scope,prepared.sourceHash,obverse),null);
+});
+test('reuses a successful or failed request, with explicit retry only',async()=>{
+  const dataUrl='data:image/jpeg;base64,AQIDBA==',digest=await sourceHash(dataUrl);
+  let calls=0,fail=false;const result={...photo(obverse,'1'),sourceHash:digest};
+  const client={functions:{async invoke(name,options){calls++;assert.equal(name,'swish-coin-image-enhance');assert.equal(options.body.imageDataUrl,dataUrl);assert.equal(options.body.nicheId,'coins');return fail?{error:new Error('provider unavailable')}:{data:result};}}};
+  const verify=async()=>{},signal=()=>new AbortController().signal;
+  assert.equal((await prepareStudioPhoto(client,scope,'blob:first',dataUrl,verify,signal())).status,'ready');
+  const next=await prepareStudioPhoto(client,scope,'blob:second',dataUrl,verify,signal());
+  assert.equal(next.photo.originalUri,'blob:second');assert.equal(calls,1);
+  fail=true;const other={...scope,userId:'user-b'};
+  assert.equal((await prepareStudioPhoto(client,other,'blob:original',dataUrl,verify,signal())).status,'fallback');
+  await prepareStudioPhoto(client,other,'blob:original',dataUrl,verify,signal());assert.equal(calls,2);
+  await prepareStudioPhoto(client,other,'blob:original',dataUrl,verify,signal(),true);assert.equal(calls,3);
 });
