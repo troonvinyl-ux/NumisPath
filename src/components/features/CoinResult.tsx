@@ -4,24 +4,33 @@ import { asResultRecord, resultText, resultTitle, resultWarnings, resultLines, m
 import './coin-result.css';
 
 type Props={
- photos:{label:string;src?:string}[]; candidates:ResultRecord[]; selected:number; onSelect:(i:number)=>void;
+ photos:{label:string;src?:string;prepared?:string}[]; studioBusy?:boolean;studioMessage?:string;onPrepare?:()=>void; candidates:ResultRecord[]; selected:number; onSelect:(i:number)=>void;
  raw?:ResultRecord; valuation?:ResultRecord; valuing?:boolean; valuationError?:string; onValue?:()=>void;
  weight?:string; diameter?:string; onBack:()=>void; onSave:()=>void; saving?:boolean; locked?:boolean;
  error?:string; saved?:boolean; onAnother?:()=>void; collectionHref:string; saveLabel?:string; children?:ReactNode;
 };
 function Detail({title,icon,children}:{title:string;icon:ReactNode;children:ReactNode}){return <details className="np-result-detail"><summary>{icon}<span>{title}</span><ChevronDown size={16} className="np-chevron"/></summary><div className="np-detail-content">{children}</div></details>}
-export default function CoinResult({photos,candidates,selected,onSelect,raw,valuation,valuing,valuationError,onValue,weight,diameter,onBack,onSave,saving,locked,error,saved,onAnother,collectionHref,saveLabel,children}:Props){
+export default function CoinResult({photos,studioBusy,studioMessage,onPrepare,candidates,selected,onSelect,raw,valuation,valuing,valuationError,onValue,weight,diameter,onBack,onSave,saving,locked,error,saved,onAnother,collectionHref,saveLabel,children}:Props){
  const c=candidates[selected]||{}, title=resultTitle(c), facts=asResultRecord(c.attributes), market=marketSummary(valuation), warnings=resultWarnings(c,raw);
  const confidence=typeof c.confidence==='number'&&c.confidence>=0&&c.confidence<=1?c.confidence:undefined;
  const reference=resultText(c.reference,c.catalogueNumber,c.catalogue_number,c.numistaN,facts.reference), url=catalogueLink(c);
  const condition=resultText(c.condition_assumed,c.condition,c.grade,facts.condition);
  const [expanded,setExpanded]=useState<string>();
+ const [originalView,setOriginalView]=useState(false),[failed,setFailed]=useState<string[]>([]);
+ const hasPrepared=photos.some(p=>p.prepared&&!failed.includes(p.prepared));
+ const sourceFor=(p:Props['photos'][number])=>!originalView&&p.prepared&&!failed.includes(p.prepared)?p.prepared:p.src;
  const hasCandidate=!!candidates[selected];
  const provisional=!hasCandidate||confidence===undefined||confidence<0.85||warnings.length>0||!!c._numista_reference_source;
  return <section className="np-result" aria-label="Coin identification result">
-  <header className="np-result-header"><button type="button" onClick={onBack} disabled={saving||locked} aria-label="Return to photographs"><ArrowLeft size={21}/></button><div><h1>{saved?'Added to collection':'Review your coin'}</h1><p>NUMISPATH · SWISH ID Studio</p></div>{saved?<CheckCircle2 className="np-success" size={24}/>:<Camera size={21} className="np-gold"/>}</header>
-  <div className="np-photo-pair">{photos.map(p=><figure key={p.label}><button type="button" className="np-photo" disabled={!p.src} onClick={()=>setExpanded(p.src)} aria-label={'Enlarge '+p.label}>{p.src?<><img src={p.src} alt={p.label+' photograph'}/><Maximize2 size={15} className="np-photo-expand"/></>:<Camera size={28}/>}</button><figcaption>{p.label}</figcaption></figure>)}</div>
-  {expanded&&<div className="np-image-overlay" role="dialog" aria-modal="true" aria-label="Coin photograph" onClick={()=>setExpanded(undefined)} onKeyDown={e=>{if(e.key==='Escape')setExpanded(undefined)}}><button type="button" autoFocus onClick={()=>setExpanded(undefined)} aria-label="Close photograph"><X size={24}/></button><img src={expanded} alt="Enlarged original coin photograph" onClick={e=>e.stopPropagation()}/></div>}
+  <header className="np-result-header"><button type="button" onClick={onBack} disabled={saving||locked||saved} aria-label="Return to photographs"><ArrowLeft size={21}/></button><div><h1>{saved?'Added to collection':'Review your coin'}</h1><p>NUMISPATH · SWISH ID Studio</p></div>{saved?<CheckCircle2 className="np-success" size={24}/>:<Camera size={21} className="np-gold"/>}</header>
+  <div className="np-photo-pair">{photos.map(p=>{const src=sourceFor(p);return <figure key={p.label}><button type="button" className="np-photo" disabled={!src} onClick={()=>setExpanded(src)} aria-label={'Enlarge '+p.label}>{src?<><img src={src} alt={p.label+(src===p.prepared?' prepared photograph':' original photograph')} onError={()=>{if(src===p.prepared)setFailed(prev=>[...prev,src]);}}/><Maximize2 size={15} className="np-photo-expand"/></>:<Camera size={28}/>}</button><figcaption>{p.label}</figcaption></figure>})}</div>
+  {(hasPrepared||studioBusy||studioMessage||onPrepare)&&<div className="np-studio-controls">
+    {hasPrepared&&<div role="group" aria-label="Photograph display"><button type="button" aria-pressed={!originalView} onClick={()=>setOriginalView(false)}>Prepared</button><button type="button" aria-pressed={originalView} onClick={()=>setOriginalView(true)}>Originals</button></div>}
+    <p role="status">{studioBusy?'Preparing on your device…':studioMessage||'Local cutout · check both faces against the originals.'}</p>
+    {hasPrepared&&<div>{photos.filter(p=>p.prepared&&!failed.includes(p.prepared)).map(p=><a key={p.label} href={p.prepared} download={'numispath-'+p.label.toLowerCase()+'.png'}>Download {p.label} PNG</a>)}</div>}
+    {onPrepare&&<button type="button" className="np-text-action" disabled={studioBusy||saving} onClick={onPrepare}><RefreshCw size={14}/>Retry local preparation</button>}
+  </div>}
+  {expanded&&<div className="np-image-overlay" role="dialog" aria-modal="true" aria-label="Coin photograph" onClick={()=>setExpanded(undefined)} onKeyDown={e=>{if(e.key==='Escape')setExpanded(undefined)}}><button type="button" autoFocus onClick={()=>setExpanded(undefined)} aria-label="Close photograph"><X size={24}/></button><img src={expanded} alt="Enlarged coin photograph" onClick={e=>e.stopPropagation()}/></div>}
   <div className="np-attribution">
    <div className="np-eyebrow-row"><span className={saved?'np-status np-success':'np-status'}>{saved?'Collection only':!hasCandidate?'Attribution not established':provisional?'Provisional attribution':'AI attribution · review'}</span>{candidates.length>1&&<span className="np-muted">{candidates.length} candidates</span>}</div>
    <h2>{title}</h2><p className="np-subtitle">{[resultText(c.country,c.country_of_origin,facts.country),resultText(c.year,c.date,facts.year),resultText(c.denomination,facts.denomination)].filter(Boolean).join(' · ')||'Catalogue details not established'}</p>
