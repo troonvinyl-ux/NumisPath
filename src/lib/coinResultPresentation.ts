@@ -18,3 +18,6 @@ export function marketSummary(raw?:ResultRecord){
  return {display,evidence,warnings:resultLines(v.valuationWarnings??v.warnings),source,verified,format,currency,mid,low,high};
 }
 export function catalogueLink(c:ResultRecord){const value=resultText(c.numista_url,c.catalogue_url,c.numistaUrl,c.catalogueUrl);try{const url=new URL(value);return url.protocol==='https:'||url.protocol==='http:'?url.href:'';}catch{return '';}}
+
+// Avoid automatically researching a vague or contradicted identification.
+export function canAutoValue(c:ResultRecord|undefined):boolean{if(!c||c._numista_reference_source||typeof c.confidence!=='number'||c.confidence<0.5||c.confidence>1)return false;const warning=resultWarnings(c).join(' ');return !/no candidate scored|denomination not established|insufficient evidence|visual conflict/i.test(resultTitle(c)+' '+warning)&&resultLines(c.contradictions).length===0;}
