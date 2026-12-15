@@ -23,3 +23,31 @@ test('texture fails on indistinguishable flat foreground and background texture'
 test('texture executes descriptors on engraved synthetic metal',()=>{const {image}=fixtures.syntheticFixture('textured',160);const result=engine.processImage('texture',image);assert.ok(result.foregroundPixelCount>0);assert.ok(result.diagnosticImages.some(d=>d.id==='entropy'));});
 test('radial samples 360 directions and allows noncircular boundary distances',()=>{const {image}=fixtures.syntheticFixture('square',160);const result=engine.processImage('radial',image);assert.equal(result.profiles.length,360);const radii=result.profiles.map(p=>p.selectedRadius).filter(r=>r!==null);assert.ok(radii.length);assert.ok(Math.max(...radii)-Math.min(...radii)>10);});
 test('gradient and radial do not invent evidence on a uniform raster',()=>{const image={width:64,height:64,data:new Uint8ClampedArray(64*64*4).fill(128)};for(let i=3;i<image.data.length;i+=4)image.data[i]=255;for(const id of ['gradient','radial']){const r=engine.processImage(id,image);assert.equal(r.success,false);assert.equal(r.foregroundPixelCount,0);}});
+
+for(const shape of ['circle','square','hexagon','octagon','hammered','multicolour','offcentre'])test('outline & fill finds exact exterior for '+shape,()=>{
+ const {image,truth}=fixtures.syntheticFixture(shape,320),result=engine.processImage('outline',image),score=engine.accuracy(result.foregroundMask,truth,320,320);
+ assert.equal(result.success,true);assert.equal(score.iou,1);assert.equal(result.statistics.holes,0);
+});
+test('outline & fill preserves internal details that have exactly the background colour',()=>{
+ const {image,truth}=fixtures.syntheticFixture('square',160);
+ // Red inscriptions and enclosed islands in a black square match its red background exactly.
+ for(let y=45;y<65;y++)for(let x=45;x<100;x++)image.data.set([255,0,0,255],(y*160+x)*4);
+ const before=image.data.slice(),result=engine.processImage('outline',image);
+ assert.equal(result.success,true);assert.deepEqual(result.foregroundMask,truth);assert.equal(result.statistics.holes,0);assert.deepEqual(image.data,before);
+ const white=result.diagnosticImages.find(d=>d.id==='white-composite');
+ assert.ok(white);for(let i=0;i<truth.length;i++)assert.deepEqual([...white.data.subarray(i*4,i*4+4)],truth[i]?[...before.subarray(i*4,i*4+4)]:[255,255,255,255]);
+});
+test('outline & fill rejects a featureless raster rather than fabricating a fence',()=>{
+ const image={width:64,height:64,data:new Uint8ClampedArray(64*64*4).fill(140)};for(let i=3;i<image.data.length;i+=4)image.data[i]=255;
+ const r=engine.processImage('outline',image);assert.equal(r.success,false);assert.equal(r.foregroundPixelCount,0);
+});
+test('outline & fill does not certify a subject cut off by the photograph edge',()=>{
+ const image={width:100,height:100,data:new Uint8ClampedArray(100*100*4)};
+ for(let y=0;y<100;y++)for(let x=0;x<100;x++)image.data.set(x<65&&y>=20&&y<80?[0,0,0,255]:[255,0,0,255],(y*100+x)*4);
+ const r=engine.processImage('outline',image);assert.equal(r.success,false);assert.ok(r.warnings.some(w=>w.includes('photograph edge')));
+});
+test('outline & fill is resilient to a separate coin-coloured object contaminating a minor perimeter segment',()=>{
+ const {image,truth}=fixtures.syntheticFixture('circle',160);
+ for(let y=0;y<17;y++)for(let x=0;x<35;x++)image.data.set([0,0,0,255],(y*160+x)*4);
+ const r=engine.processImage('outline',image);assert.deepEqual(r.foregroundMask,truth);assert.equal(r.success,true);
+});
