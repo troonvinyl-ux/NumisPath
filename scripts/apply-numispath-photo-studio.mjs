@@ -15,7 +15,7 @@ export function applyPhotoStudio(source){
   "  const startStudio=async(files:File[])=>{",
   "    cancelStudio();const controller=new AbortController();studioRun.current=controller;setStudioBusy(true);const results:LocalCoinAttempt[]=[];",
   "    for(const file of files){if(controller.signal.aborted)return;const result=await prepareLocalCoin(file,controller.signal);if(controller.signal.aborted){if(result.status==='ready')URL.revokeObjectURL(result.url);return;}if(result.status==='ready')studioUrls.current.push(result.url);results.push(result);setStudioFaces([...results]);}",
-  "    if(!controller.signal.aborted){setStudioBusy(false);setStudioMessage(results.some(x=>x.status==='fallback')?'Unclear outline. Try contrasting paper and even lighting. Originals retained.':'Prepared locally · compare with originals.');}",
+  "    if(!controller.signal.aborted){setStudioBusy(false);setStudioMessage(results.some(x=>x.status==='fallback')?results.map((x,i)=>x.status==='fallback'?(i===0?'Obverse: ':'Reverse: ')+x.message:'').filter(Boolean).join(' '):'Prepared locally · compare with originals.');}",
   "  };",
  ].join('\n'));
  once("    const measurementWeight = metadata.weight ? parseFloat(metadata.weight) : undefined;", "    void startStudio(orderedImages.slice(0,2).map(img=>img.file));\n    const measurementWeight = metadata.weight ? parseFloat(metadata.weight) : undefined;");
