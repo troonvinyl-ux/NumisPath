@@ -27,8 +27,13 @@ export async function coinScope():Promise<Scope> {
  })();
  activation={userId,promise};try{return await promise;}finally{if(activation?.promise===promise)activation=null;}
 }
-export async function readCoins(verifiedScope?:Scope):Promise<CoinEntry[]> {
- const scope=verifiedScope??await coinScope();
+// React Query passes QueryFunctionContext to queryFn. The compatibility entry
+// point deliberately takes no arguments; context must never be treated as Scope.
+export async function readCoins():Promise<CoinEntry[]> {
+ return readCoinsForScope(await coinScope());
+}
+export async function readCoinsForScope(scope:Scope):Promise<CoinEntry[]> {
+ if(!scope||typeof scope.userId!=='string'||!scope.userId||typeof scope.tenantId!=='string'||!scope.tenantId)throw new Error('Verified SWISH account and tenant required for inventory.');
  await verifyScope(scope);
  const result=await nativeSwishClient(getBackend()).loadInventoryView(scope.tenantId,'coins');
  if(result.error||!result.canonicalCounts)throw new Error(result.error||'Native inventory counts unavailable.');
