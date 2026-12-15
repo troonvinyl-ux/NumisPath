@@ -1,0 +1,110 @@
+[
+  {
+    "id": "red-black-control",
+    "count": 31417,
+    "width": 240,
+    "height": 240,
+    "bounds": {
+      "left": 59,
+      "top": 59,
+      "right": 259,
+      "bottom": 259
+    }
+  },
+  {
+    "id": "control-square-red",
+    "count": 32761,
+    "width": 216,
+    "height": 216,
+    "bounds": {
+      "left": 69,
+      "top": 69,
+      "right": 249,
+      "bottom": 249
+    }
+  },
+  {
+    "id": "control-hexagon-red",
+    "count": 25961,
+    "width": 240,
+    "height": 240,
+    "bounds": {
+      "left": 59,
+      "top": 73,
+      "right": 259,
+      "bottom": 245
+    }
+  },
+  {
+    "id": "control-grey-red",
+    "count": 31417,
+    "width": 240,
+    "height": 240,
+    "bounds": {
+      "left": 59,
+      "top": 59,
+      "right": 259,
+      "bottom": 259
+    }
+  },
+  {
+    "id": "control-textured-grey-red",
+    "count": 31417,
+    "width": 240,
+    "height": 240,
+    "bounds": {
+      "left": 59,
+      "top": 59,
+      "right": 259,
+      "bottom": 259
+    }
+  },
+  {
+    "id": "control-silver-red",
+    "count": 31417,
+    "width": 240,
+    "height": 240,
+    "bounds": {
+      "left": 59,
+      "top": 59,
+      "right": 259,
+      "bottom": 259
+    }
+  },
+  {
+    "id": "control-silver-textured",
+    "count": 31417,
+    "width": 240,
+    "height": 240,
+    "bounds": {
+      "left": 59,
+      "top": 59,
+      "right": 259,
+      "bottom": 259
+    }
+  },
+  {
+    "id": "control-irregular-bronze-red",
+    "count": 26370,
+    "width": 250,
+    "height": 250,
+    "bounds": {
+      "left": 55,
+      "top": 70,
+      "right": 264,
+      "bottom": 258
+    }
+  },
+  {
+    "id": "control-irregular-bronze-textured",
+    "count": 26370,
+    "width": 250,
+    "height": 250,
+    "bounds": {
+      "left": 55,
+      "top": 70,
+      "right": 264,
+      "bottom": 258
+    }
+  }
+]
