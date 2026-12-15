@@ -3,10 +3,10 @@ import { useSearchParams, Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useAccount } from '@/contexts/AccountContext';
 import { Grid2X2, List, Clock, Search, Library } from 'lucide-react';
-import { readCoins, record } from '@/lib/sharedCoins';
+import { readCoinsForScope, record } from '@/lib/sharedCoins';
 export default function Collection(){const account=useAccount(),scope=account.scope;
  const [params,setParams]=useSearchParams(),[view,setView]=useState('grid'),[metal,setMetal]=useState('');
- const query=useQuery({queryKey:['shared-coins',scope?.userId,scope?.tenantId],queryFn:()=>readCoins(scope!),enabled:!!scope,retry:false,staleTime:15000});
+ const query=useQuery({queryKey:['shared-coins',scope?.userId,scope?.tenantId],queryFn:()=>readCoinsForScope(scope!),enabled:!!scope,retry:false,staleTime:15000});
  const term=(params.get('q')||'').toLowerCase();
  const rows=(query.data||[]).filter(({item})=>[item.canonical_title,item.country_of_origin,item.catalogue_number,item.denomination].some(v=>String(v||'').toLowerCase().includes(term))&&(!metal||String(item.material||record(item.attributes).metal||'').toLowerCase().includes(metal)));
  return <><p className="eyebrow">One permanent record for every coin</p><h1 className="page-title mt-3">My collection</h1><p className="mb-8 mt-3 text-muted-foreground">Your existing SWISH coin inventory, without duplicate records.</p>
