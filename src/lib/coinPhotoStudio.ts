@@ -62,22 +62,7 @@ export async function linkCoinStudio(client:SupabaseClient,scope:StudioScope,id:
   if(index!==0&&index!==1)throw new Error('Invalid coin face.');
   const original=originalUri??originals[index];if(typeof original!=='string'||!originals.includes(original)||!validStudio(photo,scope,photo.sourceHash,original))throw new Error('Presentation provenance not verified.');
   // New NumisPath captures upload originals in a fixed two-face order under this item ID.
-  const u=new URL(original);const face=index===0?'obverse':'reverse';const path=decodeURIComponent(u.pathname);const prefix='/storage/v1/object/public/item-images/'+id+'/';if(!path.startsWith(prefix)||!new RegExp('^\\d+_'+face+'\\.[a-zA-Z0-9]+throw new Error('Original association changed.');
-  const slot=index===0?'obverse':'reverse';expected[slot]={...photo,originalUri:original};entries[slot]=expected[slot];
- }
- await check();
- const write=await client.from('items').update({attributes:{...attrs,_smart_studio_images:entries}}).eq('tenant_id',scope.tenantId).eq('id',id).eq('updated_at',row.updated_at).select('id').abortSignal(signal).maybeSingle();
- if(write.error||!write.data)throw new Error('Coin record changed; original saved, photo link not confirmed.');
- await check();const verified=await read(),stored=obj(obj(verified.data?.attributes)._smart_studio_images);
- if(verified.error||JSON.stringify(verified.data?.media)!==JSON.stringify(originals)||Object.entries(expected).some(([key,value])=>obj(stored[key]).originalUri!==value.originalUri||obj(stored[key]).enhancedUri!==value.enhancedUri||obj(stored[key]).sourceHash!==value.sourceHash))throw new Error('Photo association readback could not be verified.');
-}
-export function preferredCoinPhoto(item:StudioRecord):string|undefined{
- const original=Array.isArray(item.media)?item.media.find((x):x is string=>typeof x==='string'&&x.startsWith('https://')):undefined;if(!original)return undefined;
- const entries=Object.values(obj(obj(item.attributes)._smart_studio_images)).map(obj);
- const match=entries.find(x=>x.originalUri===original&&x.version===version&&x.status==='ready'&&obj(x.quality).method==='backgrounderase'&&obj(x.quality).provider==='BackgroundErase'&&checks.every(k=>obj(obj(x.quality).checks)[k]===true)&&typeof x.enhancedUri==='string'&&x.enhancedUri.startsWith('https://'));
- return match?String(match.enhancedUri):original;
-}
-).test(path.slice(prefix.length)))throw new Error('Original association changed.');
+  const u=new URL(original);const face=index===0?'obverse':'reverse';const path=decodeURIComponent(u.pathname);const prefix='/storage/v1/object/public/item-images/'+id+'/';if(!path.startsWith(prefix)||!new RegExp('^\\d+_'+face+'\\.[a-zA-Z0-9]+$').test(path.slice(prefix.length)))throw new Error('Original association changed.');
   const slot=index===0?'obverse':'reverse';expected[slot]={...photo,originalUri:original};entries[slot]=expected[slot];
  }
  await check();
