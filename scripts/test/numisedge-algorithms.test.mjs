@@ -85,7 +85,40 @@ test('threshold exposes explicit kernel, manual cutoff and polarity parameters',
  assert.equal(a.success,false);assert.ok(a.warnings.some(w=>w.includes('11 × 11')&&w.includes('100')));
  assert.throws(()=>engine.processImage('threshold',image,{blurKernel:'9'}));
 });
-test('focus contains only two leading methods plus optional radial comparator; all earlier methods still callable',()=>{
- assert.deepEqual(engine.FOCUSED_ALGORITHMS,['outline','threshold','radial']);
- assert.equal(Object.keys(engine.ALGORITHMS).length,7);
+test('focus contains the outside-in experiment and two existing comparators; all earlier methods still callable',()=>{
+ assert.deepEqual(engine.FOCUSED_ALGORITHMS,['outside','outline','threshold']);
+ assert.equal(Object.keys(engine.ALGORITHMS).length,8);
+});
+
+for(const shape of ['circle','square','hexagon','octagon','hammered','contrasting','offcentre'])test('outside-in detects exact '+shape+' without fitting a circle',()=>{
+ const {image,truth}=fixtures.syntheticFixture(shape,320),before=image.data.slice(),r=engine.processImage('outside',image);
+ assert.equal(r.success,true);assert.deepEqual(r.foregroundMask,truth);assert.deepEqual(image.data,before);
+ assert.equal(r.statistics.holes,0);assert.ok(r.diagnosticImages.some(d=>d.id==='first-stops'));assert.ok(r.diagnosticImages.some(d=>d.id==='scan-agreement'));
+ const out=engine.render(image,r.foregroundMask),box=out.sourceBounds,bw=box.right-box.left+1,bh=box.bottom-box.top+1,ox=Math.floor((out.width-bw)/2),oy=Math.floor((out.height-bh)/2);
+ for(let y=0;y<out.height;y++)for(let x=0;x<out.width;x++){const i=(y*out.width+x)*4;if(out.data[i+3]){const j=((y-oy+box.top)*image.width+x-ox+box.left)*4;assert.deepEqual(out.data.subarray(i,i+4),before.subarray(j,j+4));}}
+});
+test('outside-in stops before inner lettering; either polarity accepts dark or bright silhouettes',()=>{
+ for(const invert of [false,true]){
+  const {image,truth}=fixtures.syntheticFixture('square',160),bg=invert?20:235,fg=invert?235:20;
+  for(let i=0;i<truth.length;i++){const v=truth[i]?fg:bg;image.data.set([v,v,v,255],i*4);}
+  for(let y=50;y<60;y++)for(let x=50;x<100;x++)image.data.set([bg,bg,bg,255],(y*160+x)*4);
+  const r=engine.processImage('outside',image,{polarity:'either'});
+  assert.equal(r.success,true);assert.deepEqual(r.foregroundMask,truth);
+ }
+});
+test('outside-in does not hallucinate a fence on uniform or low-differential source',()=>{
+ const image={width:64,height:64,data:new Uint8ClampedArray(64*64*4).fill(160)};for(let i=3;i<image.data.length;i+=4)image.data[i]=255;
+ assert.equal(engine.processImage('outside',image).success,false);
+ const f=fixtures.syntheticFixture('similar',160);
+ assert.equal(engine.processImage('outside',f.image).success,false);
+ assert.deepEqual(engine.processImage('outside',f.image,{minimumDifferential:8}).foregroundMask,f.truth);
+ assert.throws(()=>engine.processImage('outside',f.image,{lineSupport:2}));
+});
+test('outside-in warns rather than accepting conflicting multi-colour scanline evidence',()=>{
+ const {image}=fixtures.syntheticFixture('multicolour',320),r=engine.processImage('outside',image);
+ assert.equal(r.success,false);assert.ok(r.warnings.some(w=>w.includes('disagree too strongly')));
+});
+test('outside-in tolerates interior engraved texture on a plain surface',()=>{
+ const {image,truth}=fixtures.syntheticFixture('textured',320),r=engine.processImage('outside',image);
+ assert.equal(r.success,true);assert.ok(engine.accuracy(r.foregroundMask,truth,320,320).iou>.96);
 });

@@ -31,9 +31,9 @@ test('ten fixed image assets match the provenance inventory',()=>{
  for(const id of ids){const bytes=readFileSync(new URL(id,dir));assert.equal(bytes[0],255);assert.equal(bytes[1],216);const hash=createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');assert.ok(manifest.includes(hash),id+' fixture changed');}
 });
 
-test('studio defaults to two contenders and permits optional radial / archived single-method runs',()=>{
+test('studio defaults to two contenders and permits optional threshold / archived single-method runs',()=>{
  const controls=read('src/components/features/numisedge/LabControls.tsx'),hook=read('src/hooks/useNumisEdgeLab.ts'),page=read('src/pages/studio/StudioTest.tsx');
- assert.match(controls,/useState<AlgorithmId\[\]>\(\['outline','threshold'\]\)/);
+ assert.match(controls,/useState<AlgorithmId\[\]>\(\['outside','outline'\]\)/);
  assert.match(controls,/FOCUSED_ALGORITHMS\.filter\(id=>comparison\.includes\(id\)\)/);
  assert.match(controls,/Show earlier experiments/);assert.match(controls,/ARCHIVED_ALGORITHMS/);
  assert.match(hook,/useState\('01'\)/);
