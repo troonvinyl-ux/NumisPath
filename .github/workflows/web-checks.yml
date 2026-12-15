@@ -16,9 +16,11 @@ jobs:
           node-version: 20
           cache: npm
       - run: node --test scripts/test/local-coin-mask.test.mjs
-      - run: npm ci
+      # The existing builder manifest and lockfile differ; match the upstream build install policy.
+      - run: npm install --no-audit --no-fund
       - run: node --test scripts/test/*.test.mjs
       - run: npx tsc --noEmit -p tsconfig.app.json
+      - run: npx vite build --outDir dist-direct
       - run: npm run build
       - uses: actions/upload-artifact@v4
         with:
