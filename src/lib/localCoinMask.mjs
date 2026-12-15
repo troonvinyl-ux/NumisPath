@@ -1,5 +1,5 @@
 // Dependency-free, non-generative coin segmentation. No provider or network.
-export const LOCAL_COIN_VERSION='numispath-local-alpha-v3';
+export const LOCAL_COIN_VERSION='numispath-local-alpha-v3.1';
 const median=a=>{a.sort((x,y)=>x-y);return a[Math.floor(a.length/2)];};
 const dist=(r,g,b,base)=>Math.hypot(r-base[0],g-base[1],b-base[2]);
 export function isolateCoin(rgba,w,h){
@@ -39,7 +39,9 @@ export function isolateCoin(rgba,w,h){
   const count=sizes[largest];let dust=0;
   if(count/n<.07||count/n>.77)return fail('Coin boundary is ambiguous; try more contrast and even lighting.');
   for(let j=1;j<sizes.length;j++)if(j!==largest){if(sizes[j]>Math.max(4,count*.002))return fail('More than one substantial object is visible.');dust+=sizes[j];}
-  if(dust>Math.max(4,count*.005))return fail('Background contains too much disconnected texture.');
+  // Saturated paper can decode differently in browser colour-managed canvases.
+  // Allow up to 1% aggregate tiny specks, still rejecting every substantial component.
+  if(dust>Math.max(4,count*(chroma?.01:.005)))return fail('Background contains too much disconnected texture.');
   let left=w,top=h,right=-1,bottom=-1;
   for(let i=0;i<n;i++){if(labels[i]===largest){removed[i]=0;const x=i%w,y=Math.floor(i/w);left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);}else removed[i]=1;}
   // A close but complete rim is permitted; a rim touching the actual frame is not.
