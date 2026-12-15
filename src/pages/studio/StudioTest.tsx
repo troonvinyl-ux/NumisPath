@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { prepareLocalCoin, PHOTO_PIPELINE_VERSION, type LocalCoinAttempt } from '@/lib/localCoinPhoto';
+import { prepareLocalCoin, PHOTO_PIPELINE_VERSION, type LocalCoinAttempt, type LocalCoinMode } from '@/lib/localCoinPhoto';
 import './studio-test.css';
 import { samples } from './samples';
 
 const CONTROL_ID = 'red-black-control';
 const sampleUrl = (id:string) => '/studio/samples/'+id+(id===CONTROL_ID?'.png':'.jpg');
 type ControlCheck = { pass:boolean; retained:number; missing:number; extra:number; altered:number };
-type Run = { result:LocalCoinAttempt; elapsed:number; control?:ControlCheck };
+type Run = { result:LocalCoinAttempt; elapsed:number; mode:LocalCoinMode; control?:ControlCheck };
 /** Measure the actual exported PNG, not an illustrative circle or the expected image. */
 async function checkControl(url:string):Promise<ControlCheck>{
   const img=new Image();
@@ -35,6 +35,7 @@ async function checkControl(url:string):Promise<ControlCheck>{
 export default function StudioTest(){
   const [selected,setSelected]=useState<string>(samples[0][0]);
   const [run,setRun]=useState<Run>();
+  const [mode,setMode]=useState<LocalCoinMode>('direct');
   const [custom,setCustom]=useState<{file:File;url:string}>();
   const customUrl=useRef<string|null>(null);
   const [busy,setBusy]=useState(false);
@@ -48,6 +49,7 @@ export default function StudioTest(){
   function clearCustom(){if(customUrl.current)URL.revokeObjectURL(customUrl.current);customUrl.current=null;setCustom(undefined);}
   function choose(id:string){clear();clearCustom();setSelected(id);setRun(undefined);setBusy(false);}
   function chooseFile(file:File){clear();clearCustom();const url=URL.createObjectURL(file);customUrl.current=url;setCustom({file,url});setRun(undefined);setBusy(false);}
+  function chooseMode(next:LocalCoinMode){clear();setMode(next);setRun(undefined);setBusy(false);}
   async function go(){
     if(active.current)return;
     clear();setRun(undefined);setBusy(true);
@@ -62,15 +64,15 @@ export default function StudioTest(){
         original=await response.blob();
       }
       start=performance.now();
-      const result=await prepareLocalCoin(original,controller.signal);
+      const result=await prepareLocalCoin(original,controller.signal,mode);
       if(active.current!==controller||controller.signal.aborted){if(result.status==='ready')URL.revokeObjectURL(result.url);return;}
       const elapsed=performance.now()-start;
       if(result.status==='ready')output.current=result.url;
       const control=!custom&&selected===CONTROL_ID&&result.status==='ready'?await checkControl(result.url):undefined;
       if(active.current!==controller||controller.signal.aborted)return;
-      setRun({result,elapsed,control});
+      setRun({result,elapsed,control,mode});
     }catch(error){
-      if(active.current===controller&&!controller.signal.aborted)setRun({result:{status:'fallback',message:error instanceof Error?error.message:String(error)},elapsed:performance.now()-start});
+      if(active.current===controller&&!controller.signal.aborted)setRun({result:{status:'fallback',message:error instanceof Error?error.message:String(error)},elapsed:performance.now()-start,mode});
     }finally{if(active.current===controller){active.current=null;setBusy(false);}}
   }
   const ready=run?.result.status==='ready'?run.result:undefined;
@@ -80,6 +82,7 @@ export default function StudioTest(){
     <p className="np-studio-meta">Live engine: <code>{PHOTO_PIPELINE_VERSION}</code>{revision&&<> · Build <code>{revision.slice(0,10)}</code></>}</p>
     <section className="np-studio-controls">
       <label htmlFor="np-sample">Test coin</label><div className="np-studio-picker"><select id="np-sample" value={selected} onChange={e=>choose(e.target.value)}>{samples.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select><button type="button" onClick={()=>void go()} disabled={busy}>{busy?'Running…':'Go'}</button>{busy&&<button type="button" className="np-studio-secondary" onClick={()=>{clear();setBusy(false);setRun(undefined);}}>Cancel</button>}</div>
+      <div className="np-studio-custom"><label>Processing path <select aria-label="Processing path" value={mode} onChange={e=>chooseMode(e.target.value as LocalCoinMode)}><option value="direct">Direct browser — no worker</option><option value="worker">Worker only — no fallback</option></select></label></div>
       <div className="np-studio-custom"><label>Optional: test a private photograph <input type="file" accept="image/*" onChange={e=>{const file=e.target.files?.[0];if(file)chooseFile(file);e.target.value='';}}/></label>{custom&&<button type="button" className="np-studio-secondary" onClick={()=>choose(selected)}>Use preset instead</button>}</div>
       {custom&&<p className="np-studio-meta">Testing {custom.file.name} (on device only)</p>}
       {!custom&&selected===CONTROL_ID&&<p className="np-studio-meta">Basic control: 320 × 320 pixels, solid red background, black circle, exact 31,417 foreground pixels. Any missing, additional or recoloured pixel fails.</p>}
@@ -91,8 +94,9 @@ export default function StudioTest(){
     </div>
     <section className="np-studio-result" aria-live="polite">
       {run?<><div className="np-studio-result-line"><strong className={ready?'np-studio-success':'np-studio-failure'}>{ready?'Cutout returned — inspect edges':'No accepted cutout'}</strong><span>{(run.elapsed/1000).toFixed(2)} s</span>{ready&&<span>{ready.width} × {ready.height} px</span>}</div>
+      <p>Executed path: <strong>{run.mode==='direct'?'Direct browser (no worker)':'Worker only (no fallback)'}</strong></p>
       {!custom&&selected===CONTROL_ID&&run.control&&<p role="status"><strong>{run.control.pass?'PASS — exact circle boundary':'FAIL — incorrect circle boundary'}</strong> · {run.control.retained.toLocaleString()} / 31,417 circle pixels · {run.control.missing} missing · {run.control.extra} extra · {run.control.altered} altered</p>}
-      {!ready&&run.result.status==='fallback'&&<p role="alert">{run.result.message}</p>}{ready&&<a className="np-studio-download" href={ready.url} download={'numispath-test-'+(custom?'custom':selected)+'.png'}>Download actual PNG</a>}</>:<p>Every run uses the current shared photo-processing function. No identification, paid API calls or inventory changes.</p>}
+      {!ready&&run.result.status==='fallback'&&<p role="alert">{run.result.message}</p>}{ready&&<a className="np-studio-download" href={ready.url} download={'numispath-test-'+(custom?'custom':selected)+'.png'}>Download actual PNG</a>}</>:<p>Direct mode runs the same outline algorithm on the decoded canvas without creating a worker. Worker-only mode is a separate comparison; no fallback or paid API calls.</p>}
     </section>
     <p className="np-studio-meta">Initial fixtures: 150 × 150 real euro coin photos from <a href="/studio/samples/README.txt">coins-dataset (MIT)</a>. Use a private photo to test full-resolution or ancient coins.</p>
   </main>;

@@ -1,7 +1,8 @@
 import { isolateCoin, LOCAL_COIN_VERSION } from './localCoinMask.mjs';
 import type { CoinMaskResult, LocalCoinAttempt } from '@/types/localCoinPhoto';
 export type { LocalCoinAttempt } from '@/types/localCoinPhoto';
-export const PHOTO_PIPELINE_VERSION = LOCAL_COIN_VERSION + ' / browser-v4';
+export const PHOTO_PIPELINE_VERSION = LOCAL_COIN_VERSION + ' / browser-v5-direct-diagnostic';
+export type LocalCoinMode='auto'|'direct'|'worker';
 const MAX_PIXELS=2_100_000;
 const MAX_SIDE=1800;
 const cancelled=()=>new Error('Photo preparation cancelled.');
@@ -56,8 +57,8 @@ function png(result:Extract<CoinMaskResult,{ok:true}>,signal:AbortSignal):Promis
   canvas.toBlob(blob=>{canvas.width=1;canvas.height=1;if(signal.aborted)reject(cancelled());else if(blob)resolve(blob);else reject(new Error('PNG export failed.'));},'image/png');
  });
 }
-export async function prepareLocalCoin(file:Blob,signal:AbortSignal):Promise<LocalCoinAttempt>{
- let stage='Input',dimensions='',method='worker';
+export async function prepareLocalCoin(file:Blob,signal:AbortSignal,mode:LocalCoinMode='auto'):Promise<LocalCoinAttempt>{
+ let stage='Input',dimensions='',method=mode==='direct'?'direct canvas':'worker';
  const fallback=(reason:string):LocalCoinAttempt=>({status:'fallback',message:stage+(dimensions?' '+dimensions:'')+': '+reason+' Original retained.'});
  try{
   if(signal.aborted)throw cancelled();
@@ -66,16 +67,27 @@ export async function prepareLocalCoin(file:Blob,signal:AbortSignal):Promise<Loc
   stage='Decode';const raster=await decodeLocalRaster(file,signal);dimensions=raster.width+'×'+raster.height;
   stage='Outline';
   let result:CoinMaskResult;
-  try{result=await workerMask(raster,signal);}
-  catch{
-   if(signal.aborted)throw cancelled();method='canvas fallback';
-   // Yield for the status update, then use the exact same algorithm on the same raster.
+  const direct=async():Promise<CoinMaskResult>=>{
+   // Deliberately no Worker, transfer, message protocol or external provider. Use the
+   // original decoded raster exactly as returned by the DOM canvas.
    await new Promise<void>(resolve=>setTimeout(resolve,0));if(signal.aborted)throw cancelled();
-   result=isolateCoin(raster.data,raster.width,raster.height);
+   try{return isolateCoin(raster.data,raster.width,raster.height);}
+   catch(error){throw new Error('Direct outline algorithm threw: '+(error instanceof Error?error.message:String(error)));}
+  };
+  if(mode==='direct'){
+   result=await direct();
+  }else{
+   try{result=await workerMask(raster,signal);}
+   catch(error){
+    if(signal.aborted)throw cancelled();
+    // Worker-only is a diagnostic. Never silently route it through the direct path.
+    if(mode==='worker')throw new Error('Worker-only execution failed: '+(error instanceof Error?error.message:String(error)));
+    method='canvas fallback';result=await direct();
+   }
   }
   if(signal.aborted)throw cancelled();
   if(result.ok===false)return fallback(result.reason+' ('+method+')');
   stage='PNG';const blob=await png(result,signal);if(signal.aborted)throw cancelled();
   return {status:'ready',url:URL.createObjectURL(blob),width:result.width,height:result.height};
- }catch(e){return fallback(e instanceof Error?e.message:'Local preparation failed.');}
+ }catch(e){return fallback((e instanceof Error?e.message:'Local preparation failed.')+' ('+method+')');}
 }

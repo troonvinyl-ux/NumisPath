@@ -72,3 +72,18 @@ test('browser without Worker still creates local transparent cutout',async t=>{
  const s=browser(t);delete globalThis.Worker;const a=await prepareLocalCoin(file(),signal());
  assert.equal(a.status,'ready');assert.equal(s.started,0);assert.equal(s.bytes[3],0);assert.equal(s.urls,2);
 });
+
+test('direct diagnostic never constructs a Worker and emits the real core output',async t=>{
+ const s=browser(t,'pending'),a=await prepareLocalCoin(file(),signal(),'direct');
+ assert.equal(a.status,'ready');assert.equal(s.started,0);assert.equal(s.terminated,0);assert.equal(s.decoded,1);
+ assert.equal(s.bytes[3],0);assert.ok(s.bytes.some((value,index)=>index%4===3&&value===255));
+});
+test('worker-only diagnostic returns a worker failure without a silent direct retry',async t=>{
+ const s=browser(t,'error'),a=await prepareLocalCoin(file(),signal(),'worker');
+ assert.equal(a.status,'fallback');assert.match(a.message,/Worker-only execution failed/);assert.equal(s.started,1);assert.equal(s.terminated,1);assert.equal(s.urls,1);assert.equal(s.bytes,undefined);
+});
+test('direct diagnostic respects pre-cancellation and never starts a Worker',async t=>{
+ const s=browser(t),controller=new AbortController();controller.abort();
+ const a=await prepareLocalCoin(file(),controller.signal,'direct');
+ assert.equal(a.status,'fallback');assert.equal(s.started,0);assert.equal(s.decoded,0);
+});

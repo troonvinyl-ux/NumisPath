@@ -8,7 +8,8 @@ test('studio uses actual local engine and has no paid or inventory call',()=>{
  const code=read('src/pages/studio/StudioTest.tsx');
  const parsed=ts.createSourceFile('StudioTest.tsx',code,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
  assert.deepEqual(parsed.parseDiagnostics,[]);
- assert.match(code,/await prepareLocalCoin\(original,controller.signal\)/);
+ assert.match(code,/await prepareLocalCoin\(original,controller.signal,mode\)/);
+ assert.match(code,/useState<LocalCoinMode>\('direct'\)/);
  assert.match(code,/PHOTO_PIPELINE_VERSION/);
  assert.match(code,/URL.revokeObjectURL/);
  assert.doesNotMatch(code,/functions\.invoke|swish-coin-image-enhance|\.insert\(|supabase/);
