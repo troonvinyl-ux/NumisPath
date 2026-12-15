@@ -1,0 +1,3 @@
+import type { LabImage } from '@/types/numisedgeLab';
+interface Props { title:string; image?:LabImage; url?:string; zoom:number; checker?:boolean; empty?:string; pixelated?:boolean }
+export default function LabPreview({title,image,url,zoom,checker=false,empty='No image returned',pixelated=false}:Props){const src=image?.url??url;return <figure className="ne-preview"><figcaption>{title}</figcaption><div className={'ne-image-frame'+(checker?' ne-checker':'')}>{src?<img src={src} alt={title} draggable={false} style={{width:zoom*100+'%',height:zoom*100+'%',maxWidth:'none',imageRendering:pixelated?'pixelated':'auto'}}/>:<p>{empty}</p>}</div>{image&&<a href={image.url} download={'numisedge-'+image.id+'.png'}>Download PNG · {image.width} × {image.height}</a>}</figure>;}

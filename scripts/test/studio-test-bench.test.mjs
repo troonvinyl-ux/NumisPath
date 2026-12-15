@@ -4,14 +4,17 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import ts from 'typescript';
 const read=p=>readFileSync(new URL('../../'+p,import.meta.url),'utf8');
-test('studio uses actual local engine and has no paid or inventory call',()=>{
+test('comparative studio uses isolated NumisEdge workers and no paid or inventory call',()=>{
  const code=read('src/pages/studio/StudioTest.tsx');
  const parsed=ts.createSourceFile('StudioTest.tsx',code,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
  assert.deepEqual(parsed.parseDiagnostics,[]);
- assert.match(code,/await prepareLocalCoin\(original,controller.signal,mode\)/);
- assert.match(code,/useState<LocalCoinMode>\('direct'\)/);
- assert.match(code,/PHOTO_PIPELINE_VERSION/);
- assert.match(code,/URL.revokeObjectURL/);
+ assert.match(code,/useNumisEdgeLab\(\)/);
+ assert.match(code,/NUMISEDGE_VERSION/);
+ const adapter=read('src/lib/numisedgeBrowser.ts'),worker=read('src/lib/numisedge.worker.ts');
+ assert.match(adapter,/new Worker\(new URL\('\.\/numisedge.worker.ts'/);
+ assert.match(adapter,/URL.revokeObjectURL/);
+ assert.match(worker,/processImage\(data.id,data.processing/);
+ assert.doesNotMatch(worker,/prepareLocalCoin|functions\.invoke|supabase/);
  assert.doesNotMatch(code,/functions\.invoke|swish-coin-image-enhance|\.insert\(|supabase/);
 });
 test('the exact bench route and original listing route are both packaged',()=>{

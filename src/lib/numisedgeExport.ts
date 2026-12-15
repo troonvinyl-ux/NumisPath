@@ -1,0 +1,22 @@
+import type { LabResult, LabSource, LabSettings } from '@/types/numisedgeLab';
+const encoder=new TextEncoder();
+export function downloadBlob(blob:Blob,name:string):void {const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),10000);}
+export function experimentReport(source:LabSource|undefined,results:LabResult[],settings:LabSettings){return {schema:'numisedge-experiment-v1',createdAt:new Date().toISOString(),browser:navigator.userAgent,settings,source:source?{name:source.name,width:source.image.width,height:source.image.height,processingWidth:source.processing.width,processingHeight:source.processing.height,truthVerified:source.truthVerified,provenance:source.provenance}:null,results:results.map(record=>({...record,images:record.images.map(i=>({id:i.id,label:i.label,width:i.width,height:i.height,file:record.result.algorithmId+'/'+i.id+'.png'})),output:record.output?record.result.algorithmId+'/output.png':null,rawOutput:record.rawOutput?record.result.algorithmId+'/raw-output.png':null,result:{...record.result,diagnosticImages:record.result.diagnosticImages.map(i=>({id:i.id,label:i.label,width:i.width,height:i.height}))}}))};}
+export function exportJson(source:LabSource|undefined,results:LabResult[],settings:LabSettings):void {const text=JSON.stringify(experimentReport(source,results,settings),(_key,value)=>ArrayBuffer.isView(value)?Array.from(value as unknown as ArrayLike<number>):value,2);downloadBlob(new Blob([text],{type:'application/json'}),'numisedge-experiment.json');}
+interface ZipEntry { name:string; data:Uint8Array }
+function crc32(bytes:Uint8Array):number {let c=0xffffffff;for(const b of bytes){c^=b;for(let k=0;k<8;k++)c=(c>>>1)^((c&1)?0xedb88320:0);}return(c^0xffffffff)>>>0;}
+/** ZIP STORE writer: no compression dependency or third-party code. UTF-8 filenames. */
+export function zip(entries:ZipEntry[]):Blob {
+ const local:Uint8Array[]=[],central:Uint8Array[]=[];let offset=0,centralSize=0;
+ for(const entry of entries){const name=encoder.encode(entry.name),crc=crc32(entry.data),header=new Uint8Array(30+name.length),view=new DataView(header.buffer);view.setUint32(0,0x04034b50,true);view.setUint16(4,20,true);view.setUint16(6,0x800,true);view.setUint32(14,crc,true);view.setUint32(18,entry.data.length,true);view.setUint32(22,entry.data.length,true);view.setUint16(26,name.length,true);header.set(name,30);local.push(header,entry.data);
+  const directory=new Uint8Array(46+name.length),d=new DataView(directory.buffer);d.setUint32(0,0x02014b50,true);d.setUint16(4,20,true);d.setUint16(6,20,true);d.setUint16(8,0x800,true);d.setUint32(16,crc,true);d.setUint32(20,entry.data.length,true);d.setUint32(24,entry.data.length,true);d.setUint16(28,name.length,true);d.setUint32(42,offset,true);directory.set(name,46);central.push(directory);centralSize+=directory.length;offset+=header.length+entry.data.length;
+ }
+ const end=new Uint8Array(22),e=new DataView(end.buffer);e.setUint32(0,0x06054b50,true);e.setUint16(8,entries.length,true);e.setUint16(10,entries.length,true);e.setUint32(12,centralSize,true);e.setUint32(16,offset,true);return new Blob([...local,...central,end],{type:'application/zip'});
+}
+export async function exportDiagnostics(source:LabSource|undefined,results:LabResult[],settings:LabSettings):Promise<void> {
+ const entries:ZipEntry[]=[];
+ if(source){const response=await fetch(source.originalUrl);entries.push({name:'original.png',data:new Uint8Array(await response.arrayBuffer())});if(source.truth)entries.push({name:'ground-truth.json',data:encoder.encode(JSON.stringify({width:source.image.width,height:source.image.height,verified:source.truthVerified,mask:Array.from(source.truth)}))});}
+ for(const record of results)for(const image of [...record.images,record.output,record.rawOutput])if(image){const response=await fetch(image.url);entries.push({name:record.result.algorithmId+'/'+image.id+'.png',data:new Uint8Array(await response.arrayBuffer())});}
+ const report=experimentReport(source,results,settings);const original=entries.find(e=>e.name==='original.png');const hash=original?Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',original.data))).map(v=>v.toString(16).padStart(2,'0')).join(''):null;
+ entries.push({name:'experiment.json',data:encoder.encode(JSON.stringify({...report,inputPngSha256:hash},(_key,v)=>ArrayBuffer.isView(v)?Array.from(v as unknown as ArrayLike<number>):v,2))});downloadBlob(zip(entries),'numisedge-diagnostics.zip');
+}

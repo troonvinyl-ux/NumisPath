@@ -1,0 +1,36 @@
+name: NumisEdge experimental checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  independent-engine:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install existing project dependencies
+        run: |
+          if test -f package-lock.json; then npm ci; else npm install --no-audit --no-fund; fi
+      - name: All regression tests
+        run: node --test scripts/test/*.test.mjs
+      - name: Type check frontend and SDK
+        run: npx tsc --noEmit -p tsconfig.app.json
+      - name: Build local NumisPath frontend including laboratory
+        run: npx vite build
+      - name: Reproducible synthetic engine benchmark
+        run: node scripts/benchmark-numisedge.mjs --size=320 --runs=3
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: numisedge-experimental-evidence
+          path: |
+            numisedge-benchmark.json
+            dist
+          if-no-files-found: warn

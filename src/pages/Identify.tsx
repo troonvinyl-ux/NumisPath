@@ -42,7 +42,7 @@ export default function Identify(){
    if(controller.signal.aborted||attempt.current?.id!==a.id){if(result.status==='ready')URL.revokeObjectURL(result.url);return;}
    if(result.status==='ready')localUrls.current.push(result.url);results.push(result);setStudio([...results]);
   }
-  if(!controller.signal.aborted&&attempt.current?.id===a.id){setStudioBusy(false);setStudioLink(results.some(x=>x.status==='fallback')?results.map((x,i)=>x.status==='fallback'?(i===0?'Obverse: ':'Reverse: ')+x.message:'').filter(Boolean).join(' '):'Prepared locally · compare both faces with originals.');}
+  if(!controller.signal.aborted&&attempt.current?.id===a.id){setStudioBusy(false);setStudioLink(results.some(x=>x.status==='fallback')?'Unclear outline on one or both faces. Try contrasting paper and even lighting. Originals retained.':'Prepared locally · compare both faces with originals.');}
  };
  const identify=()=>run('Identifying both faces…',async()=>{if(!front||!back)return;reset();const w=positive(weight),d=positive(diameter);const files=await Promise.all([front,back].map(async p=>{const r=await fetch(p.original);if(!r.ok)throw new Error('Photo unavailable');return r.blob();}));const images=await Promise.all([front,back].map(compressed));const scope=await coinScope();const a={id:crypto.randomUUID(),scope,files,transport:images,originals:[front.original,back.original],weight:w,diameter:d};attempt.current=a;void preparePair(a);const identified=await identifyCoin(scope,images,w,d,islamic);setSelected(0);setResult(identified);
   if(canAutoValue(identified.candidates[0]))void requestValue(scope,identified.candidates[0],identified.specialistId);

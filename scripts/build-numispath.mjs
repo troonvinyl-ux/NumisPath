@@ -192,6 +192,10 @@ try {
   // Use the same local-only photo detector in the generated identification profile.
   for(const p of ['src/lib/localCoinMask.mjs','src/lib/localCoinMask.d.mts','src/lib/localCoinPhoto.worker.ts','src/lib/localCoinPhoto.ts','src/types/localCoinPhoto.ts','src/lib/coinResultPresentation.ts','src/components/features/CoinResult.tsx','src/components/features/coin-result.css']){mkdirSync(dirname(join(source,p)),{recursive:true});write(p,readFileSync(join(ROOT,p),'utf8'));}
   edit('src/pages/Identify.tsx',applyPhotoStudio);
+  // Experimental SDK/laboratory only; do not replace any production photo adapter.
+  cpSync(join(ROOT,'src/lib/numisedge'),join(source,'src/lib/numisedge'),{recursive:true});
+  cpSync(join(ROOT,'src/components/features/numisedge'),join(source,'src/components/features/numisedge'),{recursive:true});
+  for(const p of ['src/lib/numisedgeInput.ts','src/lib/numisedgeBrowser.ts','src/lib/numisedgeExport.ts','src/lib/numisedgeFailure.ts','src/lib/numisedge.worker.ts','src/hooks/useNumisEdgeLab.ts','src/types/numisedgeLab.ts']){mkdirSync(dirname(join(source,p)),{recursive:true});write(p,readFileSync(join(ROOT,p),'utf8'));}
   cpSync(join(ROOT,'src/pages/studio'),join(source,'src/pages/studio'),{recursive:true});
   cpSync(join(ROOT,'public/studio'),join(source,'public/studio'),{recursive:true});
   // Both the browser preview and release use the SWISH main native read path.

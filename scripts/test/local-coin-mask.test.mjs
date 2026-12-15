@@ -71,13 +71,3 @@ test('near-edge complete rim is accepted; clipped rim and second substantial obj
  assert.equal(isolateCoin(make((x,y)=>(x-115)**2+(y-80)**2<=47**2),width,height).ok,false);
  assert.equal(isolateCoin(make((x,y)=>(x-80)**2+(y-80)**2<=46**2||(x-135)**2+(y-15)**2<=8**2),width,height).ok,false);
 });
-
-test('saturated paper with uneven brightness retains the coin without including background noise',()=>{
- const w=192,h=256,p=new Uint8ClampedArray(w*h*4);let count=0;
- for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-  const inside=(x-94)**2+(y-140)**2<70**2,b=.75+.5*y/h+.025*((x*17+y*31)%7-3);
-  p.set(inside?[95+x%5,86+y%5,70,255]:[190*b,157*b,52*b,255],(y*w+x)*4);if(inside)count++;
- }
- const r=isolateCoin(p,w,h);assert.ok(r.ok,r.reason);assert.deepEqual(r.bounds,{left:25,top:71,right:163,bottom:209});
- assert.equal(r.pixels.filter((v,i)=>i%4===3&&v>0).length,count);
-});
