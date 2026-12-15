@@ -14,8 +14,8 @@ async function processPhoto(file: Blob): Promise<CoinMaskResult> {
     bitmap = await createImageBitmap(file);
     const { width, height } = bitmap;
     // Never resample the photograph just to pass segmentation: retain actual decoded pixels.
-    if (width < 64 || height < 64 || width * height > 1_600_000) {
-      return { ok: false, reason: 'Local cutouts require a photo of 64 pixels or more per side and at most 1.6 megapixels.' };
+    if (width < 64 || height < 64 || width * height > 2_100_000) {
+      return { ok: false, reason: 'Local cutouts require a photo of 64 pixels or more per side and at most 2.1 megapixels.' };
     }
     const canvas = new OffscreenCanvas(width, height);
     const context = canvas.getContext('2d', { willReadFrequently: true });
