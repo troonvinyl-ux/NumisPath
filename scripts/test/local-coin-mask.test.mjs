@@ -47,5 +47,27 @@ test('ambiguous, disconnected and unsupported photos fall back instead of invent
   assert.equal(isolateCoin(plain, f.width, f.height).ok, false);
   const disconnected = f.rgba.slice();
   disconnected.set([65, 57, 42, 255], (25 * f.width + 25) * 4);
-  assert.equal(isolateCoin(disconnected, f.width, f.height).ok, false);
+  const clean=isolateCoin(disconnected, f.width, f.height);
+  assert.equal(clean.ok, true, clean.reason);
+  assert.deepEqual(clean.bounds,isolateCoin(f.rgba,f.width,f.height).bounds);
+});
+
+test('Sobel-supported dark coin retains its rim and interior pixels while ignoring isolated dust',()=>{
+ const width=160,height=160,rgba=new Uint8ClampedArray(width*height*4);
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++)rgba.set((x-80)**2+(y-80)**2<=46**2?[59,54,49,255]:[45,40,35,255],(y*width+x)*4);
+ rgba.set([250,250,250,255],(15*width+12)*4);rgba.set([250,250,250,255],(23*width+120)*4);
+ const before=rgba.slice(),r=isolateCoin(rgba,width,height);
+ assert.ok(r.ok,r.reason);assert.deepEqual(r.bounds,{left:34,top:34,right:126,bottom:126});assert.deepEqual(rgba,before);
+ for(let y=r.bounds.top;y<=r.bounds.bottom;y++)for(let x=r.bounds.left;x<=r.bounds.right;x++){
+  const d=((r.offset.y+y-r.bounds.top)*r.width+r.offset.x+x-r.bounds.left)*4,s=(y*width+x)*4;
+  assert.equal(r.pixels[d+3],(x-80)**2+(y-80)**2<=46**2?255:0);
+  if(r.pixels[d+3])assert.deepEqual(r.pixels.slice(d,d+4),rgba.slice(s,s+4));
+ }
+});
+test('near-edge complete rim is accepted; clipped rim and second substantial object rejected',()=>{
+ const width=160,height=160;
+ const make=shape=>{const p=new Uint8ClampedArray(width*height*4);for(let y=0;y<height;y++)for(let x=0;x<width;x++)p.set(shape(x,y)?[130,130,130,255]:[190,150,100,255],(y*width+x)*4);return p;};
+ assert.ok(isolateCoin(make((x,y)=>(x-111)**2+(y-80)**2<=47**2),width,height).ok);
+ assert.equal(isolateCoin(make((x,y)=>(x-115)**2+(y-80)**2<=47**2),width,height).ok,false);
+ assert.equal(isolateCoin(make((x,y)=>(x-80)**2+(y-80)**2<=46**2||(x-135)**2+(y-15)**2<=8**2),width,height).ok,false);
 });
