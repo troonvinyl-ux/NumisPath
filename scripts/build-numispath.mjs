@@ -57,7 +57,6 @@ try {
       '    <Route path="/" element={<Navigate to={entryWorkspace} replace />} />',
       '    <Route path="/coins" element={<Navigate to={entryWorkspace} replace />} />',
       '    <Route path="/workspace/coins" element={<NicheWorkspace />} />',
-      '    <Route path="/studio" element={<Navigate to="/studio/coins" replace />} />',
       '    <Route path="/studio/:niche" element={<CoinRoute><Suspense fallback={<div role="status">Opening Listing Studio…</div>}><ListingStudio /></Suspense></CoinRoute>} />',
       '    <Route path="/quick-list/:niche" element={<CoinRoute><StudioReview /></CoinRoute>} />',
       '    <Route path="/identify" element={<Navigate to="/scan/coins" replace />} />',
@@ -79,6 +78,7 @@ try {
       "  const { connectionStatus, loading, user, isPlatformOwner, isPlatformOwnerLoading } = useAuth();\n"+
       "  const location = useLocation();\n"+
       "  const tenant=useCurrentTenantId();\n"+
+      "  if (/^\\/studio\\/?$/.test(location.pathname)) return <StudioTest />;\n"+
       "  const safeNiche = 'coins' as const;\n"+
       "  const entryWorkspace = !isPlatformOwner && !tenant.tenantId && !tenant.error && user?.user_metadata?.onboarding_status === 'started' ? '/onboarding' : '/workspace/coins';\n"+
       "  if (connectionStatus === 'initialising' || (loading && connectionStatus === 'connected')) return <div role=\"status\" className=\"flex min-h-screen items-center justify-center gap-3\"><Loader2 className=\"animate-spin\"/>Connecting to NumisPath…</div>;\n"+
@@ -89,7 +89,7 @@ try {
       "  const moduleRequired = !location.pathname.startsWith('/studio') && !['/','/login','/register','/app','/app/collection','/collection','/app/settings','/onboarding','/settings','/account'].includes(location.pathname);\n"+
       "  return <AppLayout key={user.id+':coins'}><ErrorBoundary name=\"router\"><AuthorizedModule nicheId={safeNiche} enabled={moduleRequired}><Routes>\n"+routes+"\n  </Routes></AuthorizedModule></ErrorBoundary></AppLayout>;\n}\n\n";
     s=s.slice(0,start)+appRoutes+s.slice(end);
-    return ("import { useCurrentTenantId } from '@/hooks/useCurrentTenantId';\n"+s).split('\n').filter(l=>!(/import (NicheEntry|NicheCapture|MasterAdmin|SwishFlipHome|NicheComingSoon) from/.test(l)||/import .* from '@\/lib\/(productContext|niche|homeRouting)'/.test(l)||l.startsWith('const TunesCapture =')||l.startsWith('const ENTRY_PATHS =')||l.startsWith('const currentHostname ='))).join('\n');
+    return ("import StudioTest from '@/pages/studio/StudioTest';\nimport { useCurrentTenantId } from '@/hooks/useCurrentTenantId';\n"+s).split('\n').filter(l=>!(/import (NicheEntry|NicheCapture|MasterAdmin|SwishFlipHome|NicheComingSoon) from/.test(l)||/import .* from '@\/lib\/(productContext|niche|homeRouting)'/.test(l)||l.startsWith('const TunesCapture =')||l.startsWith('const ENTRY_PATHS =')||l.startsWith('const currentHostname ='))).join('\n');
   });
   edit('src/lib/productContext.ts',s=>{
     const a=s.indexOf('export const PRODUCTS:'),b=s.indexOf('export function getProductForEntry',a);
@@ -192,6 +192,8 @@ try {
   // Use the same local-only photo detector in the generated identification profile.
   for(const p of ['src/lib/localCoinMask.mjs','src/lib/localCoinMask.d.mts','src/lib/localCoinPhoto.worker.ts','src/lib/localCoinPhoto.ts','src/types/localCoinPhoto.ts','src/lib/coinResultPresentation.ts','src/components/features/CoinResult.tsx','src/components/features/coin-result.css']){mkdirSync(dirname(join(source,p)),{recursive:true});write(p,readFileSync(join(ROOT,p),'utf8'));}
   edit('src/pages/Identify.tsx',applyPhotoStudio);
+  cpSync(join(ROOT,'src/pages/studio'),join(source,'src/pages/studio'),{recursive:true});
+  cpSync(join(ROOT,'public/studio'),join(source,'public/studio'),{recursive:true});
   // Both the browser preview and release use the SWISH main native read path.
   write('src/lib/nativeSwishInventory.ts',readFileSync(join(ROOT,'src/lib/nativeSwishInventory.ts'),'utf8'));
   write('src/lib/inventoryNativeRead.ts',"import type { SupabaseClient } from '@supabase/supabase-js';\nimport { activateModuleScope, verifyModuleScope } from '@/lib/moduleScope';\nimport { type CanonicalCounts, type InventoryEntry } from '@/lib/inventoryNative';\nimport { createNativeInventoryReader, NATIVE_COIN_SPECIALISTS } from '@/lib/nativeSwishInventory';\nconst readers=new WeakMap<SupabaseClient,ReturnType<typeof createNativeInventoryReader>>();\nexport async function readNativeInventory(client:SupabaseClient,userId:string,tenantId:string,nicheId:string,specialistIds:string[],signal?:AbortSignal):Promise<{entries:InventoryEntry[];counts:CanonicalCounts}>{\n if(nicheId!=='coins'||!userId||!tenantId||new Set(specialistIds).size!==NATIVE_COIN_SPECIALISTS.length||!NATIVE_COIN_SPECIALISTS.every(id=>specialistIds.includes(id)))throw new Error('Native coin scope does not match the SWISH main registry.');\n if(signal?.aborted)throw new Error('Inventory read cancelled.');\n await activateModuleScope(client,userId,tenantId,'coins');\n let reader=readers.get(client);if(!reader){reader=createNativeInventoryReader(()=>client);readers.set(client,reader);}\n const result=await reader.loadInventoryView(tenantId,'coins');\n if(result.error||!result.canonicalCounts)throw new Error(result.error||'Native inventory counts unavailable.');\n await verifyModuleScope(client,userId,tenantId,'coins');\n if(signal?.aborted)throw new Error('Inventory read cancelled.');\n const entries=result.items.map(row=>{if(!row.inventoryTab||row.item.tenant_id&&row.item.tenant_id!==tenantId||row.listing?.tenant_id&&row.listing.tenant_id!==tenantId)throw new Error('Canonical inventory scope mismatch.');return {id:row.id,tab:row.inventoryTab,item:row.item,listing:row.listing??null,sortAt:row.sortAt};});\n return {entries,counts:result.canonicalCounts};\n}\n");
