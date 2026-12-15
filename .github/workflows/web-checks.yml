@@ -15,6 +15,7 @@ jobs:
         with:
           node-version: 20
           cache: npm
+      - run: node --test scripts/test/local-coin-mask.test.mjs
       - run: npm ci
       - run: node --test scripts/test/*.test.mjs
       - run: npx tsc --noEmit -p tsconfig.app.json
