@@ -1,53 +1,81 @@
+import { isolateCoin, LOCAL_COIN_VERSION } from './localCoinMask.mjs';
 import type { CoinMaskResult, LocalCoinAttempt } from '@/types/localCoinPhoto';
 export type { LocalCoinAttempt } from '@/types/localCoinPhoto';
-
-// One private worker per attempt; no uploads, provider requests, persistence or retries.
-export function prepareLocalCoin(file: Blob, signal: AbortSignal): Promise<LocalCoinAttempt> {
-  const fallback = (reason: string): LocalCoinAttempt => ({ status: 'fallback', message: reason + ' Original retained.' });
-  if (signal.aborted) return Promise.resolve(fallback('Photo preparation cancelled.'));
-  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 20 * 1024 * 1024) {
-    return Promise.resolve(fallback('Choose a JPEG, PNG or WebP photograph up to 20 MB.'));
-  }
-  if (typeof Worker === 'undefined') return Promise.resolve(fallback('Local photo processing is unsupported in this browser.'));
-  return new Promise(resolve => {
-    let worker: Worker | undefined, timer: ReturnType<typeof setTimeout> | undefined;
-    let completed = false;
-    const finish = (result: LocalCoinAttempt) => {
-      if (completed) { if (result.status === 'ready') URL.revokeObjectURL(result.url); return; }
-      completed = true;
-      clearTimeout(timer);
-      signal.removeEventListener('abort', cancel);
-      worker?.terminate();
-      resolve(result);
-    };
-    const cancel = () => finish(fallback('Photo preparation cancelled.'));
-    signal.addEventListener('abort', cancel, { once: true });
-    try {
-      worker = new Worker(new URL('./localCoinPhoto.worker.ts', import.meta.url), { type: 'module' });
-      worker.onerror = () => finish(fallback('Local photo processing is unavailable.'));
-      worker.onmessageerror = () => finish(fallback('Local photo output could not be read.'));
-      worker.onmessage = ({ data }: MessageEvent<CoinMaskResult>) => {
-        if (completed) return;
-        if (data.ok === false) { finish(fallback(data.reason)); return; }
-        try {
-          const canvas = document.createElement('canvas');
-          canvas.width = data.width; canvas.height = data.height;
-          const context = canvas.getContext('2d');
-          if (!context) { finish(fallback('Local photo canvas is unavailable.')); return; }
-          const image = context.createImageData(data.width, data.height);
-          image.data.set(data.pixels);
-          context.putImageData(image, 0, 0);
-          // Native-size transparent PNG. No relighting, rim reconstruction or generated detail.
-          canvas.toBlob(blob => {
-            if (completed) return;
-            if (!blob || signal.aborted) { finish(fallback('Local PNG could not be prepared.')); return; }
-            finish({ status: 'ready', url: URL.createObjectURL(blob), width: data.width, height: data.height });
-          }, 'image/png');
-        } catch { finish(fallback('Local PNG could not be prepared.')); }
-      };
-      timer = setTimeout(() => finish(fallback('Local photo preparation timed out.')), 30_000);
-      if (signal.aborted) { cancel(); return; }
-      worker.postMessage({ file });
-    } catch { finish(fallback('Local photo processing is unavailable.')); }
+export const PHOTO_PIPELINE_VERSION = LOCAL_COIN_VERSION + ' / browser-v4';
+const MAX_PIXELS=2_100_000;
+const MAX_SIDE=1800;
+const cancelled=()=>new Error('Photo preparation cancelled.');
+/** Decode in a normal DOM canvas: works even without worker OffscreenCanvas or createImageBitmap. */
+export async function decodeLocalRaster(file:Blob,signal:AbortSignal):Promise<ImageData>{
+ if(signal.aborted)throw cancelled();
+ const url=URL.createObjectURL(file);
+ try{
+  const image=await new Promise<HTMLImageElement>((resolve,reject)=>{
+   const img=new Image();
+   const finish=()=>{clearTimeout(timer);signal.removeEventListener('abort',abort);img.onload=null;img.onerror=null;};
+   const abort=()=>{finish();img.src='';reject(cancelled());};
+   const timer=setTimeout(()=>{finish();img.src='';reject(new Error('Photograph decoding timed out.'));},15000);
+   img.onload=()=>{finish();resolve(img);};img.onerror=()=>{finish();reject(new Error('Browser could not decode this photograph.'));};
+   signal.addEventListener('abort',abort,{once:true});if(signal.aborted){abort();return;}img.src=url;
   });
+  if(signal.aborted)throw cancelled();
+  const w=image.naturalWidth,h=image.naturalHeight;
+  if(w<64||h<64)throw new Error('Photograph too small (minimum 64 pixels per side).');
+  const scale=Math.min(1,Math.sqrt(MAX_PIXELS/(w*h)),MAX_SIDE/Math.max(w,h));
+  const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.floor(w*scale));canvas.height=Math.max(1,Math.floor(h*scale));
+  const context=canvas.getContext('2d',{willReadFrequently:true});
+  if(!context)throw new Error('Browser image canvas unavailable.');
+  context.drawImage(image,0,0,canvas.width,canvas.height);
+  const raster=context.getImageData(0,0,canvas.width,canvas.height);canvas.width=1;canvas.height=1;return raster;
+ }finally{URL.revokeObjectURL(url);}
+}
+function workerMask(raster:ImageData,signal:AbortSignal):Promise<CoinMaskResult>{
+ return new Promise((resolve,reject)=>{
+  let worker:Worker|undefined,done=false,timer:ReturnType<typeof setTimeout>|undefined;
+  const finish=(result?:CoinMaskResult,error?:Error)=>{if(done)return;done=true;clearTimeout(timer);signal.removeEventListener('abort',abort);worker?.terminate();if(error)reject(error);else resolve(result!);};
+  const abort=()=>finish(undefined,cancelled());
+  signal.addEventListener('abort',abort,{once:true});
+  try{
+   if(signal.aborted){abort();return;}
+   worker=new Worker(new URL('./localCoinPhoto.worker.ts',import.meta.url),{type:'module'});
+   worker.onmessage=({data}:MessageEvent<CoinMaskResult>)=>finish(data);
+   worker.onerror=()=>finish(undefined,new Error('Worker could not start.'));
+   worker.onmessageerror=()=>finish(undefined,new Error('Worker output unreadable.'));
+   timer=setTimeout(()=>finish(undefined,new Error('Worker timed out.')),12000);
+   // Send a copy; keep the raster available for the no-worker fallback.
+   const pixels=raster.data.slice();worker.postMessage({pixels,width:raster.width,height:raster.height},[pixels.buffer]);
+  }catch{finish(undefined,new Error('Worker unavailable.'));}
+ });
+}
+function png(result:Extract<CoinMaskResult,{ok:true}>,signal:AbortSignal):Promise<Blob>{
+ return new Promise((resolve,reject)=>{
+  if(signal.aborted){reject(cancelled());return;}
+  const canvas=document.createElement('canvas');canvas.width=result.width;canvas.height=result.height;
+  const context=canvas.getContext('2d');if(!context){reject(new Error('PNG canvas unavailable.'));return;}
+  const image=context.createImageData(result.width,result.height);image.data.set(result.pixels);context.putImageData(image,0,0);
+  canvas.toBlob(blob=>{canvas.width=1;canvas.height=1;if(signal.aborted)reject(cancelled());else if(blob)resolve(blob);else reject(new Error('PNG export failed.'));},'image/png');
+ });
+}
+export async function prepareLocalCoin(file:Blob,signal:AbortSignal):Promise<LocalCoinAttempt>{
+ let stage='Input',dimensions='',method='worker';
+ const fallback=(reason:string):LocalCoinAttempt=>({status:'fallback',message:stage+(dimensions?' '+dimensions:'')+': '+reason+' Original retained.'});
+ try{
+  if(signal.aborted)throw cancelled();
+  if(!file.size||file.size>20*1024*1024)return fallback('Choose a photograph up to 20 MB.');
+  if(file.type&&!['image/jpeg','image/png','image/webp','image/heic','image/heif','application/octet-stream'].includes(file.type))return fallback('Unsupported photo format: '+file.type);
+  stage='Decode';const raster=await decodeLocalRaster(file,signal);dimensions=raster.width+'×'+raster.height;
+  stage='Outline';
+  let result:CoinMaskResult;
+  try{result=await workerMask(raster,signal);}
+  catch{
+   if(signal.aborted)throw cancelled();method='canvas fallback';
+   // Yield for the status update, then use the exact same algorithm on the same raster.
+   await new Promise<void>(resolve=>setTimeout(resolve,0));if(signal.aborted)throw cancelled();
+   result=isolateCoin(raster.data,raster.width,raster.height);
+  }
+  if(signal.aborted)throw cancelled();
+  if(result.ok===false)return fallback(result.reason+' ('+method+')');
+  stage='PNG';const blob=await png(result,signal);if(signal.aborted)throw cancelled();
+  return {status:'ready',url:URL.createObjectURL(blob),width:result.width,height:result.height};
+ }catch(e){return fallback(e instanceof Error?e.message:'Local preparation failed.');}
 }
