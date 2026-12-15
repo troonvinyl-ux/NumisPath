@@ -59,13 +59,13 @@ try {
       '    <Route path="/studio" element={<Navigate to="/studio/coins" replace />} />',
       '    <Route path="/studio/:niche" element={<CoinRoute><Suspense fallback={<div role="status">Opening Listing Studio…</div>}><ListingStudio /></Suspense></CoinRoute>} />',
       '    <Route path="/quick-list/:niche" element={<CoinRoute><StudioReview /></CoinRoute>} />',
-      '    <Route path="/identify" element={<Navigate to="/studio/coins" replace />} />',
+      '    <Route path="/identify" element={<Navigate to="/scan/coins" replace />} />',
       '    <Route path="/capture" element={<Navigate to="/studio/coins" replace />} />',
       '    <Route path="/app" element={<Navigate to="/workspace/coins" replace />} />',
       '    <Route path="/app/collection" element={<Navigate to={{pathname:"/inventory",search:location.search}} replace />} />',
       '    <Route path="/collection" element={<Navigate to={{pathname:"/inventory",search:location.search}} replace />} />',
       '    <Route path="/account" element={<Navigate to="/settings" replace />} />',
-      '    <Route path="/app/identify" element={<Navigate to="/studio/coins" replace />} />',
+      '    <Route path="/app/identify" element={<Navigate to="/scan/coins" replace />} />',
       '    <Route path="/app/sell" element={<Navigate to="/listings" replace />} />',
       '    <Route path="/app/settings" element={<Navigate to="/settings" replace />} />',
       '    <Route path="/login" element={<Navigate to={entryWorkspace} replace />} />',
@@ -218,6 +218,42 @@ export async function loadVerifiedNicheAccess(client:SupabaseClient,userId:strin
   });
   edit('src/contexts/AuthContext.tsx',s=>{
     return replaceOnce(s,'await sb.auth.signOut();',"await sb.auth.signOut({scope:'local'});",'local sign out');
+  });
+  // Share the approved result presentation, while retaining the native web
+  // capture, identification, source evidence and save implementation.
+  for(const file of ['src/lib/coinResultPresentation.ts','src/components/features/CoinResult.tsx','src/components/features/coin-result.css'])write(file,readFileSync(join(ROOT,file),'utf8'));
+  edit('src/pages/Identify.tsx',s=>{
+    s="import CoinResult from '@/components/features/CoinResult';\nimport { canAutoValue } from '@/lib/coinResultPresentation';\n"+s;
+    s=replaceOnce(s,'  const [valuationLoading, setValuationLoading] = useState(false);','  const [valuationLoading, setValuationLoading] = useState(false);\n  const valueRevision=useRef(0);','result valuation state');
+    s=replaceOnce(s,'    setValuationLoading(true);','    const revision=++valueRevision.current;\n    setValuation(null);\n    setValuationLoading(true);','result valuation start');
+    s=replaceOnce(s,'        setValuation(data as ValuationData);','        if(revision===valueRevision.current){const nested=asRecord((data as ValuationData).valuation);setValuation({...data,...nested,low:nested.valuationLow??data.low,median:nested.valuationMid??data.median,high:nested.valuationHigh??data.high} as ValuationData);}','result valuation normalization');
+    s=s.replaceAll('setValuation({ data_unavailable: true });','if(revision===valueRevision.current)setValuation({ data_unavailable: true });');
+    s=replaceOnce(s,'      setValuationLoading(false);','      if(revision===valueRevision.current)setValuationLoading(false);','result valuation finish');
+    s=s.replaceAll('    setResult(null);\n    setValuation(null);','    setResult(null);\n    valueRevision.current++;setValuationLoading(false);setValuation(null);');
+    s=replaceOnce(s,'    if (topCandidate && !identResult?.unable_to_identify && !numistaReview.reference) {','    if (topCandidate && !identResult?.unable_to_identify && !numistaReview.reference && canAutoValue(topCandidate)) {','auto valuation eligibility');
+    // Retain the original update-existing inventory selection and detailed fields.
+    const a=s.indexOf("  if (step === 'review') {"),b=s.indexOf("  // RENDER: Capture (default",a);
+    if(a<0||b<0)throw new Error('Identify review contract changed.');
+    const boundary=s.lastIndexOf('  // ─',b);
+    const old=s.slice(a,b),u=old.indexOf('{/* REQ-INV-002 — update existing coin panel */}'),v=old.indexOf('{/* Confidence warning',u);
+    if(u<0||v<0)throw new Error('Inventory update selection missing.');
+    const updatePanel=old.slice(u,v);
+    const review=[
+      "  if (step === 'review') {",
+      "    const selected=candidates[selectedIdx];",
+      "    const sellerReview=(result?.numista_review??{}) as {reference?:ReturnType<typeof numistaReference>;catalogueRetrieved?:boolean;visualConflict?:boolean};",
+      "    const back=()=>{valueRevision.current++;setValuation(null);setValuationLoading(false);setStep('capture');};",
+      "    const choose=(i:number)=>{if(i===selectedIdx)return;valueRevision.current++;setValuation(null);setValuationLoading(false);setSelectedIdx(i);if(!sellerReview.reference&&canAutoValue(candidates[i]))void fetchValuation(candidates[i]);};",
+      "    const reviewWarnings=[...(sellerReview.visualConflict?['Photographs may conflict with the seller-supplied Numista reference.']:[]),...(sellerReview.reference?['Seller-supplied catalogue reference requires physical verification.']:[])];",
+      "    return <CoinResult photos={[{label:'Obverse',src:obverse?.preview},{label:'Reverse',src:reverse?.preview}]} candidates={result?.unable_to_identify?[]:candidates} selected={selectedIdx} onSelect={choose} raw={{...result,warnings:reviewWarnings}} valuation={valuation??undefined} valuing={valuationLoading} onValue={selected&&!sellerReview.reference&&!result?.unable_to_identify?()=>void fetchValuation(selected):undefined} weight={metadata.weight} diameter={metadata.diameter} onBack={back} onSave={()=>void handleConfirm()} collectionHref=\"/inventory\" saveLabel={showUpdatePanel&&updateTargetId?'Update collection record':undefined} error={result?.unable_to_identify?result.reason||'Identification not established. Continue photographs to try again.':undefined}>",
+      "    {sellerReview.reference&&<p><a href={sellerReview.reference.url} target=\"_blank\" rel=\"noopener noreferrer\">{sellerReview.reference.numistaN} · View Numista catalogue</a></p>}",
+      "    {selected&&<IdentificationDetails candidate={selected}/>} ",
+      updatePanel,
+      "    </CoinResult>;",
+      "  }",
+      "",
+    ].join('\n');
+    return s.slice(0,a)+review+s.slice(boundary);
   });
   // Both the browser preview and release use the SWISH main native read path.
   write('src/lib/nativeSwishInventory.ts',readFileSync(join(ROOT,'src/lib/nativeSwishInventory.ts'),'utf8'));
