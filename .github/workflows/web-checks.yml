@@ -16,7 +16,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-audit --no-fund
-      - run: node --test scripts/test/native-swish-inventory.test.mjs scripts/test/collection-query-context.test.mjs
+      - run: node --test scripts/test/native-swish-inventory.test.mjs scripts/test/collection-query-context.test.mjs scripts/test/coin-result-presentation.test.mjs
       - run: npm run build:prototype
       - run: npx vite build
       - run: test -f dist/numispath-source.json && test ! -d dist/niche-apps
