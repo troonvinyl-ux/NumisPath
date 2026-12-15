@@ -1,8 +1,9 @@
 // NumisPath is a build profile of the pinned SWISH Web V2 frontend.
-import { readFileSync, writeFileSync, mkdtempSync, cpSync, rmSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync, cpSync, rmSync, existsSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { resolve, join } from 'node:path';
+import { resolve, join, dirname } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { applyPhotoStudio } from './apply-numispath-photo-studio.mjs';
 
 const ROOT = process.cwd();
 const pin = JSON.parse(readFileSync(join(ROOT,'config/swish-web-source.json'),'utf8'));
@@ -59,13 +60,13 @@ try {
       '    <Route path="/studio" element={<Navigate to="/studio/coins" replace />} />',
       '    <Route path="/studio/:niche" element={<CoinRoute><Suspense fallback={<div role="status">Opening Listing Studio…</div>}><ListingStudio /></Suspense></CoinRoute>} />',
       '    <Route path="/quick-list/:niche" element={<CoinRoute><StudioReview /></CoinRoute>} />',
-      '    <Route path="/identify" element={<Navigate to="/studio/coins" replace />} />',
+      '    <Route path="/identify" element={<Navigate to="/scan/coins" replace />} />',
       '    <Route path="/capture" element={<Navigate to="/studio/coins" replace />} />',
       '    <Route path="/app" element={<Navigate to="/workspace/coins" replace />} />',
       '    <Route path="/app/collection" element={<Navigate to={{pathname:"/inventory",search:location.search}} replace />} />',
       '    <Route path="/collection" element={<Navigate to={{pathname:"/inventory",search:location.search}} replace />} />',
       '    <Route path="/account" element={<Navigate to="/settings" replace />} />',
-      '    <Route path="/app/identify" element={<Navigate to="/studio/coins" replace />} />',
+      '    <Route path="/app/identify" element={<Navigate to="/scan/coins" replace />} />',
       '    <Route path="/app/sell" element={<Navigate to="/listings" replace />} />',
       '    <Route path="/app/settings" element={<Navigate to="/settings" replace />} />',
       '    <Route path="/login" element={<Navigate to={entryWorkspace} replace />} />',
@@ -188,6 +189,9 @@ try {
   const env={...process.env,VITE_SWISH_NICHE:'coins',VITE_SUPABASE_URL:backend.origin,VITE_ONSPACE_SUPABASE_URL:backend.origin};
   delete env.VITE_SUPABASE_ANON_KEY;
   delete env.VITE_ONSPACE_SUPABASE_ANON_KEY;
+  // Use the same local-only photo detector in the generated identification profile.
+  for(const p of ['src/lib/localCoinMask.mjs','src/lib/localCoinMask.d.mts','src/lib/localCoinPhoto.worker.ts','src/lib/localCoinPhoto.ts','src/types/localCoinPhoto.ts','src/lib/coinResultPresentation.ts','src/components/features/CoinResult.tsx','src/components/features/coin-result.css']){mkdirSync(dirname(join(source,p)),{recursive:true});write(p,readFileSync(join(ROOT,p),'utf8'));}
+  edit('src/pages/Identify.tsx',applyPhotoStudio);
   // Both the browser preview and release use the SWISH main native read path.
   write('src/lib/nativeSwishInventory.ts',readFileSync(join(ROOT,'src/lib/nativeSwishInventory.ts'),'utf8'));
   write('src/lib/inventoryNativeRead.ts',"import type { SupabaseClient } from '@supabase/supabase-js';\nimport { activateModuleScope, verifyModuleScope } from '@/lib/moduleScope';\nimport { type CanonicalCounts, type InventoryEntry } from '@/lib/inventoryNative';\nimport { createNativeInventoryReader, NATIVE_COIN_SPECIALISTS } from '@/lib/nativeSwishInventory';\nconst readers=new WeakMap<SupabaseClient,ReturnType<typeof createNativeInventoryReader>>();\nexport async function readNativeInventory(client:SupabaseClient,userId:string,tenantId:string,nicheId:string,specialistIds:string[],signal?:AbortSignal):Promise<{entries:InventoryEntry[];counts:CanonicalCounts}>{\n if(nicheId!=='coins'||!userId||!tenantId||new Set(specialistIds).size!==NATIVE_COIN_SPECIALISTS.length||!NATIVE_COIN_SPECIALISTS.every(id=>specialistIds.includes(id)))throw new Error('Native coin scope does not match the SWISH main registry.');\n if(signal?.aborted)throw new Error('Inventory read cancelled.');\n await activateModuleScope(client,userId,tenantId,'coins');\n let reader=readers.get(client);if(!reader){reader=createNativeInventoryReader(()=>client);readers.set(client,reader);}\n const result=await reader.loadInventoryView(tenantId,'coins');\n if(result.error||!result.canonicalCounts)throw new Error(result.error||'Native inventory counts unavailable.');\n await verifyModuleScope(client,userId,tenantId,'coins');\n if(signal?.aborted)throw new Error('Inventory read cancelled.');\n const entries=result.items.map(row=>{if(!row.inventoryTab||row.item.tenant_id&&row.item.tenant_id!==tenantId||row.listing?.tenant_id&&row.listing.tenant_id!==tenantId)throw new Error('Canonical inventory scope mismatch.');return {id:row.id,tab:row.inventoryTab,item:row.item,listing:row.listing??null,sortAt:row.sortAt};});\n return {entries,counts:result.canonicalCounts};\n}\n");
