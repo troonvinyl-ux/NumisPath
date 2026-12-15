@@ -41,7 +41,7 @@ try {
   // Never inherit unrelated backend env files from the source checkout.
   for(const name of ['.env','.env.local','.env.production','.env.production.local','.env.development','.env.development.local'])rmSync(join(source,name),{force:true});
   // Shared frontend clients are inherited unchanged from SWISH Web V2.
-  const canonicalFiles=['src/lib/supabase.ts','src/lib/inventoryNative.ts','src/lib/backendRequests.ts'];
+  const canonicalFiles=['src/contexts/AuthContext.tsx','src/lib/supabase.ts','src/hooks/useCurrentTenantId.ts','src/lib/inventoryNative.ts','src/lib/nicheAccess.ts','src/lib/backendRequests.ts'];
   const canonicalSources=new Map(canonicalFiles.map(p=>[p,read(p)]));
   if(!canonicalSources.get('src/lib/supabase.ts').includes("export const BACKEND_URL = '"+backend.origin+"'"))throw new Error('Inherited client does not target the direct SWISH main backend.');
   // Exact coin routes, no generic dynamic niche routes or platform-owner bypass.
@@ -59,13 +59,13 @@ try {
       '    <Route path="/studio" element={<Navigate to="/studio/coins" replace />} />',
       '    <Route path="/studio/:niche" element={<CoinRoute><Suspense fallback={<div role="status">Opening Listing Studio…</div>}><ListingStudio /></Suspense></CoinRoute>} />',
       '    <Route path="/quick-list/:niche" element={<CoinRoute><StudioReview /></CoinRoute>} />',
-      '    <Route path="/identify" element={<Navigate to="/scan/coins" replace />} />',
+      '    <Route path="/identify" element={<Navigate to="/studio/coins" replace />} />',
       '    <Route path="/capture" element={<Navigate to="/studio/coins" replace />} />',
       '    <Route path="/app" element={<Navigate to="/workspace/coins" replace />} />',
       '    <Route path="/app/collection" element={<Navigate to={{pathname:"/inventory",search:location.search}} replace />} />',
       '    <Route path="/collection" element={<Navigate to={{pathname:"/inventory",search:location.search}} replace />} />',
       '    <Route path="/account" element={<Navigate to="/settings" replace />} />',
-      '    <Route path="/app/identify" element={<Navigate to="/scan/coins" replace />} />',
+      '    <Route path="/app/identify" element={<Navigate to="/studio/coins" replace />} />',
       '    <Route path="/app/sell" element={<Navigate to="/listings" replace />} />',
       '    <Route path="/app/settings" element={<Navigate to="/settings" replace />} />',
       '    <Route path="/login" element={<Navigate to={entryWorkspace} replace />} />',
@@ -188,76 +188,9 @@ try {
   const env={...process.env,VITE_SWISH_NICHE:'coins',VITE_SUPABASE_URL:backend.origin,VITE_ONSPACE_SUPABASE_URL:backend.origin};
   delete env.VITE_SUPABASE_ANON_KEY;
   delete env.VITE_ONSPACE_SUPABASE_ANON_KEY;
-  edit('src/hooks/useCurrentTenantId.ts',s=>{
-    s="import { nativeSwishClient } from '@/lib/nativeSwishInventory';\n"+s;
-    const a=s.indexOf('      // Match the native app'),b=s.indexOf('\n    },',a);
-    if(a<0||b<0)throw Error('Primary tenant hook contract changed.');
-    return s.slice(0,a)+"      const tenant=await nativeSwishClient(sb).resolvePrimaryTenant(user.id);\n      return tenant.id;\n"+s.slice(b);
-  });
-  write('src/lib/nicheAccess.ts',`import type { SupabaseClient } from '@supabase/supabase-js';
-import type { VerifiedNicheAccess } from '@/lib/nicheEntitlements';
-import { nativeSwishClient } from '@/lib/nativeSwishInventory';
-export async function loadVerifiedNicheAccess(client:SupabaseClient,userId:string,tenantId:string,signal?:AbortSignal):Promise<VerifiedNicheAccess>{
- if(signal?.aborted)throw new Error('Membership verification cancelled.');
- const snapshot=await nativeSwishClient(client).verifyCoinMembership(userId,tenantId);
- if(signal?.aborted)throw new Error('Membership verification cancelled.');
- return {owner:snapshot.owner,nicheIds:['coins']};
-}
-`);
-  edit('src/lib/moduleScope.ts',s=>{
-    s="import { nativeSwishClient } from '@/lib/nativeSwishInventory';\n"+s;
-    return replaceOnce(s,"const opened = await Promise.resolve(client.rpc('swish_open_module', { p_tenant_id: tenantId, p_niche_id: nicheId }).abortSignal(controller.signal)).finally(() => clearTimeout(timer));\n        if (opened.error) throw new Error(opened.error.message);\n        if (opened.data !== true) throw new Error('Module selection was not confirmed. Refresh your memberships and retry.');","try { await nativeSwishClient(client).openCoinWorkspace(userId,tenantId); } finally { clearTimeout(timer); }",'native module authorization');
-  });
-  edit('src/components/features/AuthorizedModule.tsx',s=>{
-    s="import { useNicheAccess } from '@/hooks/useNicheAccess';\n"+s;
-    s=replaceOnce(s,'const tenant = useCurrentTenantId();','const tenant = useCurrentTenantId();\n  const membership=useNicheAccess();','membership gate');
-    s=replaceOnce(s,'enabled: mustAuthorize && Boolean(user && tenant.tenantId)','enabled: mustAuthorize && Boolean(user && tenant.tenantId && membership.nicheIds.includes(nicheId) && !membership.error)','membership gate');
-    s=replaceOnce(s,'const error = tenant.error || access.error;','const error = tenant.error || membership.error || access.error || (!membership.isLoading && !membership.nicheIds.includes(nicheId) && tenant.tenantId ? new Error("This account does not have verified Coins access.") : null);','membership gate');
-    s=replaceOnce(s,'if (tenant.isLoading || access.isPending || access.isFetching)','if (tenant.isLoading || membership.isLoading || access.isPending)','membership gate');
-    return replaceOnce(s,'onClick={() => void access.refetch()}','onClick={() => {void membership.refetch(); if(membership.nicheIds.includes(nicheId))void access.refetch();}}','membership retry');
-  });
-  edit('src/contexts/AuthContext.tsx',s=>{
-    return replaceOnce(s,'await sb.auth.signOut();',"await sb.auth.signOut({scope:'local'});",'local sign out');
-  });
-  // Share the approved result presentation, while retaining the native web
-  // capture, identification, source evidence and save implementation.
-  for(const file of ['src/lib/coinResultPresentation.ts','src/components/features/CoinResult.tsx','src/components/features/coin-result.css'])write(file,readFileSync(join(ROOT,file),'utf8'));
-  edit('src/pages/Identify.tsx',s=>{
-    s="import CoinResult from '@/components/features/CoinResult';\nimport { canAutoValue } from '@/lib/coinResultPresentation';\n"+s;
-    s=replaceOnce(s,'  const [valuationLoading, setValuationLoading] = useState(false);','  const [valuationLoading, setValuationLoading] = useState(false);\n  const valueRevision=useRef(0);','result valuation state');
-    s=replaceOnce(s,'    setValuationLoading(true);','    const revision=++valueRevision.current;\n    setValuation(null);\n    setValuationLoading(true);','result valuation start');
-    s=replaceOnce(s,'        setValuation(data as ValuationData);','        if(revision===valueRevision.current){const nested=asRecord((data as ValuationData).valuation);setValuation({...data,...nested,low:nested.valuationLow??data.low,median:nested.valuationMid??data.median,high:nested.valuationHigh??data.high} as ValuationData);}','result valuation normalization');
-    s=s.replaceAll('setValuation({ data_unavailable: true });','if(revision===valueRevision.current)setValuation({ data_unavailable: true });');
-    s=replaceOnce(s,'      setValuationLoading(false);','      if(revision===valueRevision.current)setValuationLoading(false);','result valuation finish');
-    s=s.replaceAll('    setResult(null);\n    setValuation(null);','    setResult(null);\n    valueRevision.current++;setValuationLoading(false);setValuation(null);');
-    s=replaceOnce(s,'    if (topCandidate && !identResult?.unable_to_identify && !numistaReview.reference) {','    if (topCandidate && !identResult?.unable_to_identify && !numistaReview.reference && canAutoValue(topCandidate)) {','auto valuation eligibility');
-    // Retain the original update-existing inventory selection and detailed fields.
-    const a=s.indexOf("  if (step === 'review') {"),b=s.indexOf("  // RENDER: Capture (default",a);
-    if(a<0||b<0)throw new Error('Identify review contract changed.');
-    const boundary=s.lastIndexOf('  // ─',b);
-    const old=s.slice(a,b),u=old.indexOf('{/* REQ-INV-002 — update existing coin panel */}'),v=old.indexOf('{/* Confidence warning',u);
-    if(u<0||v<0)throw new Error('Inventory update selection missing.');
-    const updatePanel=old.slice(u,v);
-    const review=[
-      "  if (step === 'review') {",
-      "    const selected=candidates[selectedIdx];",
-      "    const sellerReview=(result?.numista_review??{}) as {reference?:ReturnType<typeof numistaReference>;catalogueRetrieved?:boolean;visualConflict?:boolean};",
-      "    const back=()=>{valueRevision.current++;setValuation(null);setValuationLoading(false);setStep('capture');};",
-      "    const choose=(i:number)=>{if(i===selectedIdx)return;valueRevision.current++;setValuation(null);setValuationLoading(false);setSelectedIdx(i);if(!sellerReview.reference&&canAutoValue(candidates[i]))void fetchValuation(candidates[i]);};",
-      "    const reviewWarnings=[...(sellerReview.visualConflict?['Photographs may conflict with the seller-supplied Numista reference.']:[]),...(sellerReview.reference?['Seller-supplied catalogue reference requires physical verification.']:[])];",
-      "    return <CoinResult photos={[{label:'Obverse',src:obverse?.preview},{label:'Reverse',src:reverse?.preview}]} candidates={result?.unable_to_identify?[]:candidates} selected={selectedIdx} onSelect={choose} raw={{...result,warnings:reviewWarnings}} valuation={valuation??undefined} valuing={valuationLoading} onValue={selected&&!sellerReview.reference&&!result?.unable_to_identify?()=>void fetchValuation(selected):undefined} weight={metadata.weight} diameter={metadata.diameter} onBack={back} onSave={()=>void handleConfirm()} collectionHref=\"/inventory\" saveLabel={showUpdatePanel&&updateTargetId?'Update collection record':undefined} error={result?.unable_to_identify?result.reason||'Identification not established. Continue photographs to try again.':undefined}>",
-      "    {sellerReview.reference&&<p><a href={sellerReview.reference.url} target=\"_blank\" rel=\"noopener noreferrer\">{sellerReview.reference.numistaN} · View Numista catalogue</a></p>}",
-      "    {selected&&<IdentificationDetails candidate={selected}/>} ",
-      updatePanel,
-      "    </CoinResult>;",
-      "  }",
-      "",
-    ].join('\n');
-    return s.slice(0,a)+review+s.slice(boundary);
-  });
   // Both the browser preview and release use the SWISH main native read path.
   write('src/lib/nativeSwishInventory.ts',readFileSync(join(ROOT,'src/lib/nativeSwishInventory.ts'),'utf8'));
-  write('src/lib/inventoryNativeRead.ts',"import type { SupabaseClient } from '@supabase/supabase-js';\nimport { activateModuleScope, verifyModuleScope } from '@/lib/moduleScope';\nimport { type CanonicalCounts, type InventoryEntry } from '@/lib/inventoryNative';\nimport { nativeSwishClient, NATIVE_COIN_SPECIALISTS } from '@/lib/nativeSwishInventory';\nexport async function readNativeInventory(client:SupabaseClient,userId:string,tenantId:string,nicheId:string,specialistIds:string[],signal?:AbortSignal):Promise<{entries:InventoryEntry[];counts:CanonicalCounts}>{\n if(nicheId!=='coins'||!userId||!tenantId||new Set(specialistIds).size!==NATIVE_COIN_SPECIALISTS.length||!NATIVE_COIN_SPECIALISTS.every(id=>specialistIds.includes(id)))throw new Error('Native coin scope does not match the SWISH main registry.');\n if(signal?.aborted)throw new Error('Inventory read cancelled.');\n await activateModuleScope(client,userId,tenantId,'coins');\n const reader=nativeSwishClient(client);\n const result=await reader.loadInventoryView(tenantId,'coins');\n if(result.error||!result.canonicalCounts)throw new Error(result.error||'Native inventory counts unavailable.');\n await verifyModuleScope(client,userId,tenantId,'coins');\n if(signal?.aborted)throw new Error('Inventory read cancelled.');\n const entries=result.items.map(row=>{if(!row.inventoryTab||row.item.tenant_id&&row.item.tenant_id!==tenantId||row.listing?.tenant_id&&row.listing.tenant_id!==tenantId)throw new Error('Canonical inventory scope mismatch.');return {id:row.id,tab:row.inventoryTab,item:row.item,listing:row.listing??null,sortAt:row.sortAt};});\n return {entries,counts:result.canonicalCounts};\n}\n");
+  write('src/lib/inventoryNativeRead.ts',"import type { SupabaseClient } from '@supabase/supabase-js';\nimport { activateModuleScope, verifyModuleScope } from '@/lib/moduleScope';\nimport { type CanonicalCounts, type InventoryEntry } from '@/lib/inventoryNative';\nimport { createNativeInventoryReader, NATIVE_COIN_SPECIALISTS } from '@/lib/nativeSwishInventory';\nconst readers=new WeakMap<SupabaseClient,ReturnType<typeof createNativeInventoryReader>>();\nexport async function readNativeInventory(client:SupabaseClient,userId:string,tenantId:string,nicheId:string,specialistIds:string[],signal?:AbortSignal):Promise<{entries:InventoryEntry[];counts:CanonicalCounts}>{\n if(nicheId!=='coins'||!userId||!tenantId||new Set(specialistIds).size!==NATIVE_COIN_SPECIALISTS.length||!NATIVE_COIN_SPECIALISTS.every(id=>specialistIds.includes(id)))throw new Error('Native coin scope does not match the SWISH main registry.');\n if(signal?.aborted)throw new Error('Inventory read cancelled.');\n await activateModuleScope(client,userId,tenantId,'coins');\n let reader=readers.get(client);if(!reader){reader=createNativeInventoryReader(()=>client);readers.set(client,reader);}\n const result=await reader.loadInventoryView(tenantId,'coins');\n if(result.error||!result.canonicalCounts)throw new Error(result.error||'Native inventory counts unavailable.');\n await verifyModuleScope(client,userId,tenantId,'coins');\n if(signal?.aborted)throw new Error('Inventory read cancelled.');\n const entries=result.items.map(row=>{if(!row.inventoryTab||row.item.tenant_id&&row.item.tenant_id!==tenantId||row.listing?.tenant_id&&row.listing.tenant_id!==tenantId)throw new Error('Canonical inventory scope mismatch.');return {id:row.id,tab:row.inventoryTab,item:row.item,listing:row.listing??null,sortAt:row.sortAt};});\n return {entries,counts:result.canonicalCounts};\n}\n");
   for(const [p,original] of canonicalSources)if(read(p)!==original)throw new Error('Shared SWISH implementation must remain unchanged: '+p);
   const revision=spawnSync('git',['rev-parse','HEAD'],{cwd:ROOT,encoding:'utf8'}).stdout?.trim()||'unknown';
   const evidence={...pin,profile:'coins-only',frontendRevision:revision,sharedClients:canonicalFiles,runtimeBackend:backend,nativeInventoryRevision:backend.verifiedCommit};

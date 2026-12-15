@@ -1,27 +1,7 @@
-import { defineConfig, loadConfigFromFile, mergeConfig } from 'vite';
-import { spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
-import path from 'node:path';
-
-// OnSpace may invoke Vite directly rather than npm run dev/build.
-// Both must serve the exact same SWISH Web V2 coin profile, never src/App.tsx.
-export default defineConfig(async env => {
-  const root = __dirname;
-  if (env.isPreview) {
-    return {root,build:{outDir:path.join(root,'dist')},preview:{host:'0.0.0.0',port:8080}};
-  }
-  const prepared=spawnSync(process.execPath,[path.join(root,'scripts/build-numispath.mjs'),'--prepare-preview'],{cwd:root,stdio:'inherit'});
-  if(prepared.error||prepared.status!==0)throw new Error('NumisPath could not prepare the authoritative SWISH frontend. No legacy authentication fallback is allowed.');
-  const shared=path.join(root,'.numispath-source');
-  const configPath=path.join(shared,'vite.config.ts');
-  if(!existsSync(configPath))throw new Error('Shared SWISH frontend configuration is missing.');
-  const upstream=await loadConfigFromFile(env,configPath,shared);
-  if(!upstream)throw new Error('Shared SWISH Vite configuration could not be loaded.');
-  return mergeConfig(upstream.config,{
-    root:shared,
-    envDir:shared,
-    server:{host:'0.0.0.0',port:8080,fs:{allow:[shared,path.join(root,'node_modules')]}},
-    build:{outDir:path.join(root,'dist'),emptyOutDir:true},
-    resolve:{alias:{'@':path.join(shared,'src')}},
-  });
-});
+import { defineConfig, type Plugin } from 'vite';
+import react from '@vitejs/plugin-react-swc';
+import path from 'path';
+const icon='<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512"><rect width="512" height="512" rx="96" fill="#0D1823"/><circle cx="256" cy="256" r="173" stroke="#DFBE77" stroke-width="9" fill="none"/><path d="M200 321V191l112 130V191" fill="none" stroke="#DFBE77" stroke-width="20"/></svg>';
+const manifest=JSON.stringify({name:'NumisPath',short_name:'NumisPath',description:'Discover. Collect. Understand. Sell.',start_url:'/',scope:'/',display:'standalone',theme_color:'#0D1823',background_color:'#0D1823',icons:[{src:'/numispath-icon.svg',sizes:'any',type:'image/svg+xml',purpose:'any'}]});
+function numispathAssets():Plugin{return {name:'numispath-assets',transformIndexHtml(html){return html.replace('</head>','<link rel="manifest" href="/manifest.webmanifest"/><link rel="icon" href="/numispath-icon.svg" type="image/svg+xml"/></head>');},configureServer(server){server.middlewares.use((req,res,next)=>{if(req.url==='/manifest.webmanifest'){res.setHeader('Content-Type','application/manifest+json');res.end(manifest);}else if(req.url==='/numispath-icon.svg'){res.setHeader('Content-Type','image/svg+xml');res.end(icon);}else next();});},generateBundle(){this.emitFile({type:'asset',fileName:'manifest.webmanifest',source:manifest});this.emitFile({type:'asset',fileName:'numispath-icon.svg',source:icon});this.emitFile({type:'asset',fileName:'robots.txt',source:'User-agent: *\nDisallow: /app\nDisallow: /login\nDisallow: /register\n'});this.emitFile({type:'asset',fileName:'_redirects',source:'/* /index.html 200\n'});}};}
+export default defineConfig({server:{host:'::',port:8080},plugins:[react(),numispathAssets()],resolve:{alias:{'@':path.resolve(__dirname,'./src')}}});

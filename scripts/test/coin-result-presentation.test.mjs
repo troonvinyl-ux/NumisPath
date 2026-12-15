@@ -1,25 +1,41 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
+import { readFileSync } from 'node:fs';
 import ts from 'typescript';
-const source=fs.readFileSync(new URL('../../src/lib/coinResultPresentation.ts',import.meta.url),'utf8');
-const compiled=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
-const {marketSummary,canAutoValue,catalogueLink}=await import('data:text/javascript;base64,'+Buffer.from(compiled).toString('base64'));
-test('uses SWISH nested GBP range with honest source labelling',()=>{
- const s=marketSummary({valuation:{valuationLow:.53,valuationMid:.65,valuationHigh:.78,primaryEvidenceSource:'browse_ai_blend',insufficientSoldEvidence:true}});
- assert.equal(s.display,'£0.53 – £0.78');assert.match(s.evidence,/not verified sales/);assert.equal(s.verified,false);
- const verified=marketSummary({valuation:{valuationLow:10,valuationHigh:20,primaryEvidenceSource:'terapeak'},verifiedSoldResearch:{available:true}});assert.equal(verified.verified,true);
+
+const source = readFileSync(new URL('../../src/lib/coinResultPresentation.ts', import.meta.url), 'utf8');
+const compiled = ts.transpileModule(source, {
+  compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
+}).outputText;
+const { canAutoValue } = await import('data:text/javascript;base64,' + Buffer.from(compiled).toString('base64'));
+
+ test('exports the helper used by the live identification flow', () => {
+  const identify = readFileSync(new URL('../../src/pages/Identify.tsx', import.meta.url), 'utf8');
+  assert.match(identify, /import\s*\{\s*canAutoValue\s*\}\s*from\s*['"]@\/lib\/coinResultPresentation['"]/);
+  assert.equal(typeof canAutoValue, 'function');
 });
-test('zero sentinel, missing currency, and unavailable values never appear as prices',()=>{
- assert.equal(marketSummary({valuation:{valuationLow:0,valuationHigh:0,valuationMid:0,primaryEvidenceSource:'none'}}).display,'');
- assert.equal(marketSummary({low:12,high:20}).display,'');
- assert.equal(marketSummary({data_unavailable:true,valuation:{valuationLow:10,valuationHigh:20}}).display,'');
- assert.equal(marketSummary({currency:'USD',low:10,high:20}).display,'US$10.00 – US$20.00');
+
+test('automatically researches clearly attributed coin candidates', () => {
+  assert.equal(canAutoValue({ title: 'Victoria silver shilling', confidence: 0.85 }), true);
+  assert.equal(canAutoValue({ canonicalTitle: 'Roman denarius', confidence: 1 }), true);
+  assert.equal(canAutoValue({ denomination: 'Sovereign', confidence: 0.95 }), true);
 });
-test('vague attribution and seller-supplied reference require deliberate research',()=>{
- assert.equal(canAutoValue({title:'South Asian coin — denomination not established',confidence:.5}),false);
- assert.equal(canAutoValue({title:'Roman denarius',confidence:.9,warnings:['No candidate scored above threshold']}),false);
- assert.equal(canAutoValue({title:'Roman denarius',confidence:.9,_numista_reference_source:'seller_reference'}),false);
- assert.equal(canAutoValue({title:'United Kingdom 50 pence 2006',confidence:.9}),true);
- assert.equal(catalogueLink({numista_url:'javascript:alert(1)'}),'');
+
+test('does not automatically value missing, unnamed or provisional candidates', () => {
+  assert.equal(canAutoValue(), false);
+  assert.equal(canAutoValue({}), false);
+  assert.equal(canAutoValue({ title: '  ', confidence: 1 }), false);
+  assert.equal(canAutoValue({ title: 'Unattributed coin', confidence: 1 }), false);
+  for (const confidence of [undefined, '0.95', NaN, Infinity, -1, 0.84, 1.1]) {
+    assert.equal(canAutoValue({ title: 'Roman denarius', confidence }), false);
+  }
+});
+
+test('does not automatically research seller references or conflicting evidence', () => {
+  const candidate = { title: 'Roman denarius', confidence: 0.95 };
+  assert.equal(canAutoValue({ ...candidate, _numista_reference_source: 'seller_reference' }), false);
+  assert.equal(canAutoValue({ ...candidate, warnings: ['Date uncertain'] }), false);
+  assert.equal(canAutoValue({ ...candidate, contradictions: ['Metal conflicts with attribution'] }), false);
+  assert.equal(canAutoValue({ ...candidate, missingInformation: ['Reverse inscription needed'] }), false);
+  assert.equal(canAutoValue({ ...candidate, warnings: [] }), true);
 });

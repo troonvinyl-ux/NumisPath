@@ -5,6 +5,16 @@ export const resultText=(...values:unknown[]):string=>{for(const value of values
 export const resultLines=(value:unknown):string[]=>Array.isArray(value)?value.flatMap(resultLines):typeof value==='string'&&value.trim()?[value.trim()]:[];
 export const resultTitle=(c:ResultRecord)=>resultText(c.title,c.canonicalTitle,c.name,c.denomination)||'Unattributed coin';
 export const resultWarnings=(c:ResultRecord,raw?:ResultRecord)=>[...new Set([...resultLines(c.warnings),...resultLines(c.contradictions),...resultLines(c.missingInformation),...resultLines(raw?.warnings)])];
+// Automatic research is limited to non-provisional attributions. Manual research
+// and saving remain available independently of this presentation-only check.
+export function canAutoValue(candidate?:ResultRecord):boolean {
+ if(!candidate)return false;
+ const title=resultText(candidate.title,candidate.canonicalTitle,candidate.name,candidate.denomination);
+ const confidence=candidate.confidence;
+ return Boolean(title)&&! /^(?:unknown|unidentified|unattributed)(?:\s+coin)?$/i.test(title)
+  &&typeof confidence==='number'&&Number.isFinite(confidence)&&confidence>=0.85&&confidence<=1
+  &&!candidate._numista_reference_source&&resultWarnings(candidate).length===0;
+}
 export function marketSummary(raw?:ResultRecord){
  const nested=asResultRecord(raw?.valuation),v=Object.keys(nested).length?nested:raw||{};
  const unavailable=!raw||raw.data_unavailable===true||raw.success===false||v.data_unavailable===true||v.primaryEvidenceSource==='none'||v.valuationConfidence==='insufficient_data';
@@ -18,6 +28,3 @@ export function marketSummary(raw?:ResultRecord){
  return {display,evidence,warnings:resultLines(v.valuationWarnings??v.warnings),source,verified,format,currency,mid,low,high};
 }
 export function catalogueLink(c:ResultRecord){const value=resultText(c.numista_url,c.catalogue_url,c.numistaUrl,c.catalogueUrl);try{const url=new URL(value);return url.protocol==='https:'||url.protocol==='http:'?url.href:'';}catch{return '';}}
-
-// Avoid automatically researching a vague or contradicted identification.
-export function canAutoValue(c:ResultRecord|undefined):boolean{if(!c||c._numista_reference_source||typeof c.confidence!=='number'||c.confidence<0.5||c.confidence>1)return false;const warning=resultWarnings(c).join(' ');return !/no candidate scored|denomination not established|insufficient evidence|visual conflict/i.test(resultTitle(c)+' '+warning)&&resultLines(c.contradictions).length===0;}
