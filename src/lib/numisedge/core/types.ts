@@ -1,5 +1,5 @@
-export const NUMISEDGE_VERSION = '0.2.0-experimental';
-export type AlgorithmId = 'colour' | 'region' | 'gradient' | 'texture' | 'radial' | 'outline';
+export const NUMISEDGE_VERSION = '0.3.0-experimental';
+export type AlgorithmId = 'colour' | 'region' | 'gradient' | 'texture' | 'radial' | 'outline' | 'threshold';
 export interface Raster { width:number; height:number; data:Uint8ClampedArray }
 export interface Point { x:number; y:number }
 export interface Bounds { left:number; top:number; right:number; bottom:number }

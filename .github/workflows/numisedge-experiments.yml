@@ -16,8 +16,8 @@ jobs:
         with:
           node-version: 20
       - name: Install existing project dependencies
-        run: |
-          if test -f package-lock.json; then npm ci; else npm install --no-audit --no-fund; fi
+        # Match the previously working OnSpace-compatible dependency install.
+        run: npm install --no-audit --no-fund
       - name: All regression tests
         run: node --test scripts/test/*.test.mjs
       - name: Type check frontend and SDK

@@ -4,6 +4,7 @@ import { colourSegmentation } from './algorithms/colour-segmentation';
 import { backgroundRegionGrowing } from './algorithms/background-region-growing';
 import { gradientContour } from './algorithms/gradient-contour';
 import { textureSegmentation } from './algorithms/texture-segmentation';
+import { adaptiveThresholdContour } from './algorithms/adaptive-threshold-contour';
 import { outlineFill } from './algorithms/outline-fill';
 import { radialOpticalBoundary } from './algorithms/radial-optical-boundary';
 import { validateRaster, binary } from './core/image-data';
@@ -11,11 +12,11 @@ import { components, bounds, keepCentral } from './core/mask';
 import { contours, overlay } from './core/contour';
 import { validateParameters } from './parameters';
 export * from './core/types';
-export { defaults, allDefaults, ALGORITHM_LABELS, PARAMETER_DEFINITIONS } from './parameters';
+export { defaults, allDefaults, ALGORITHM_LABELS, PARAMETER_DEFINITIONS, FOCUSED_ALGORITHMS } from './parameters';
 export { validateParameters };
 export { accuracy } from './core/metrics';
 export { render, projectMask } from './core/renderer';
-export const ALGORITHMS:Record<AlgorithmId,Algorithm>={colour:colourSegmentation,region:backgroundRegionGrowing,gradient:gradientContour,texture:textureSegmentation,radial:radialOpticalBoundary,outline:outlineFill};
+export const ALGORITHMS:Record<AlgorithmId,Algorithm>={colour:colourSegmentation,region:backgroundRegionGrowing,gradient:gradientContour,texture:textureSegmentation,radial:radialOpticalBoundary,outline:outlineFill,threshold:adaptiveThresholdContour};
 export function processImage(id:AlgorithmId,image:Raster,parameters:Parameters={},cleanup=false):AlgorithmResult {
  validateRaster(image);if(!ALGORITHMS[id])throw new Error('Unknown NumisEdge algorithm.');const p=validateParameters(id,parameters),start=performance.now();
  // Each method receives only the original immutable raster and its own configuration.

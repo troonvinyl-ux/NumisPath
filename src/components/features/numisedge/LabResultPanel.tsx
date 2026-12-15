@@ -5,7 +5,7 @@ import LabPreview from '@/components/features/numisedge/LabPreview';
 import LabMetrics from '@/components/features/numisedge/LabMetrics';
 import RadialInspector from '@/components/features/numisedge/RadialInspector';
 interface Props { record:LabResult; source:LabSource; zoom:number; pixelated:boolean }
-export default function LabResultPanel({record,source,zoom,pixelated}:Props){const [diagnostic,setDiagnostic]=useState(record.images[0]?.id??''),[white,setWhite]=useState(record.result.algorithmId==='outline'),r=record.result,chosen=record.images.find(i=>i.id===diagnostic)??record.images[0],id=r.algorithmId;return <article className="ne-result-panel">
+export default function LabResultPanel({record,source,zoom,pixelated}:Props){const [diagnostic,setDiagnostic]=useState(record.images[0]?.id??''),[white,setWhite]=useState(record.result.algorithmId==='outline'||record.result.algorithmId==='threshold'),r=record.result,chosen=record.images.find(i=>i.id===diagnostic)??record.images[0],id=r.algorithmId;return <article className="ne-result-panel">
  <header><h2>{ALGORITHM_LABELS[id]}</h2><span className={r.success&&!record.error?'ne-success':'ne-warning'}>{record.error?'Execution / export failure':r.success?'Mask returned — inspect validity':'Failed / unreliable output'}</span><p>{r.imageWidth} × {r.imageHeight} processing pixels · {record.executionFailed?'Timing unavailable':r.processingTimeMs.toFixed(1)+' ms core processing'}</p></header>
  {record.error&&<p role="alert" className="ne-warning">{record.error}</p>}<div className="ne-result-images">
  <LabPreview title="1 · Original photograph" url={source.originalUrl} zoom={zoom} pixelated={pixelated}/>

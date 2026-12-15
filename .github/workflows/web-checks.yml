@@ -15,7 +15,9 @@ jobs:
         with:
           node-version: 20
           cache: npm
-      - run: npm ci
+      # OnSpace synchronises package.json independently of its lockfile.
+      # Restore the existing builder-compatible install policy (ab08a28).
+      - run: npm install --no-audit --no-fund
       - run: node --test scripts/test/*.test.mjs
       - run: npx tsc --noEmit -p tsconfig.app.json
       - run: npm run build

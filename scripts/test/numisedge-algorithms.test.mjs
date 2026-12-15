@@ -51,3 +51,41 @@ test('outline & fill is resilient to a separate coin-coloured object contaminati
  for(let y=0;y<17;y++)for(let x=0;x<35;x++)image.data.set([0,0,0,255],(y*160+x)*4);
  const r=engine.processImage('outline',image);assert.deepEqual(r.foregroundMask,truth);assert.equal(r.success,true);
 });
+
+for(const shape of ['circle','square','hexagon','octagon','hammered','similar','offcentre'])test('adaptive threshold detects exact exterior of '+shape,()=>{
+ const {image,truth}=fixtures.syntheticFixture(shape,320),result=engine.processImage('threshold',image),score=engine.accuracy(result.foregroundMask,truth,320,320);
+ assert.equal(result.success,true);assert.equal(score.iou,1);assert.equal(result.statistics.holes,0);
+});
+test('adaptive threshold tests both bright and dark polarity without choosing frame-connected background',()=>{
+ for(const invert of [false,true]){
+  const {image,truth}=fixtures.syntheticFixture('square',160);
+  for(let i=0;i<truth.length;i++)image.data.set((truth[i]!==Number(invert))?[240,240,240,255]:[25,25,25,255],i*4);
+  const r=engine.processImage('threshold',image);
+  assert.equal(r.success,true);assert.deepEqual(r.foregroundMask,truth);
+  assert.ok(r.warnings.some(w=>w.includes('Selected '+(invert?'dark':'bright')+' polarity')));
+ }
+});
+test('threshold contour fills internal details matching background; RGB is unchanged',()=>{
+ const {image,truth}=fixtures.syntheticFixture('square',160);
+ for(let y=45;y<65;y++)for(let x=45;x<100;x++)image.data.set([255,0,0,255],(y*160+x)*4);
+ const before=image.data.slice(),result=engine.processImage('threshold',image);
+ assert.equal(result.success,true);assert.deepEqual(result.foregroundMask,truth);assert.deepEqual(image.data,before);
+ const white=result.diagnosticImages.find(d=>d.id==='white-composite');
+ for(let i=0;i<truth.length;i++)assert.deepEqual([...white.data.subarray(i*4,i*4+4)],truth[i]?[...before.subarray(i*4,i*4+4)]:[255,255,255,255]);
+});
+test('threshold does not invent a fence on a featureless or frame-connected source',()=>{
+ const image={width:100,height:100,data:new Uint8ClampedArray(100*100*4)};
+ for(let i=0;i<10000;i++)image.data.set([120,120,120,255],i*4);
+ assert.equal(engine.processImage('threshold',image).success,false);
+ for(let y=0;y<100;y++)for(let x=0;x<100;x++)image.data.set(x<65&&y>=20&&y<80?[0,0,0,255]:[255,0,0,255],(y*100+x)*4);
+ assert.equal(engine.processImage('threshold',image).success,false);
+});
+test('threshold exposes explicit kernel, manual cutoff and polarity parameters',()=>{
+ const {image}=fixtures.syntheticFixture('circle',160),a=engine.processImage('threshold',image,{thresholdMode:'fixed',fixedThreshold:100,blurKernel:'11',polarity:'bright'});
+ assert.equal(a.success,false);assert.ok(a.warnings.some(w=>w.includes('11 × 11')&&w.includes('100')));
+ assert.throws(()=>engine.processImage('threshold',image,{blurKernel:'9'}));
+});
+test('focus contains only two leading methods plus optional radial comparator; all earlier methods still callable',()=>{
+ assert.deepEqual(engine.FOCUSED_ALGORITHMS,['outline','threshold','radial']);
+ assert.equal(Object.keys(engine.ALGORITHMS).length,7);
+});
