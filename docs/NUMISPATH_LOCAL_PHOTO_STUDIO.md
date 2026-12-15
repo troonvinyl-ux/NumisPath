@@ -16,3 +16,6 @@ Existing shared SWISH BackgroundErase and seller-photo provenance rules are unch
 
 ## Verification
 Synthetic fixtures cover silver/gold/bronze contrast, a seven-sided shape, interior patina, exact retained raster pixels, unchanged input, poor contrast, clipped coins and multiple objects. Actual real-photo quality and browser/device acceptance remain outstanding. CI must run the committed tests and both builds before publishing.
+
+## V3 real-photo acceptance (15 Dec 2026)
+Two product-owner JPEGs of a toned 1953 sixpence, each 1152 × 1536, exceeded the former 1.6 MP limit. V3 allows up to 2.1 MP native decoded pixels and learns normalized chromaticity for saturated paper to reduce brightness sensitivity. A local chromaticity gradient around the candidate rim supports gradual edges; existing stability, object and border checks remain. Both originals passed the revised JavaScript algorithm offline and produced 1124 × 1124 and 1114 × 1114 transparent PNGs. Retained RGBA pixels were verified identical to the source raster. No user photographs committed to GitHub. Actual iOS worker performance, larger photographs and additional real-world coin types remain unverified.
