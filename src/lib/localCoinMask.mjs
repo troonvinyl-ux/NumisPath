@@ -1,21 +1,26 @@
 // Dependency-free, non-generative coin segmentation. No provider or network.
-export const LOCAL_COIN_VERSION='numispath-local-alpha-v2';
+export const LOCAL_COIN_VERSION='numispath-local-alpha-v3';
 const median=a=>{a.sort((x,y)=>x-y);return a[Math.floor(a.length/2)];};
 const dist=(r,g,b,base)=>Math.hypot(r-base[0],g-base[1],b-base[2]);
 export function isolateCoin(rgba,w,h){
  const fail=reason=>({ok:false,reason});
- if(!Number.isInteger(w)||!Number.isInteger(h)||w<64||h<64||w*h>1600000||rgba.length!==w*h*4)return fail('Unsupported photo dimensions.');
+ if(!Number.isInteger(w)||!Number.isInteger(h)||w<64||h<64||w*h>2100000||rgba.length!==w*h*4)return fail('Unsupported photo dimensions.');
  const n=w*h,border=[];
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
   if(x>2&&x<w-3&&y>2&&y<h-3)continue;
   const p=(y*w+x)*4;if(rgba[p+3]!==255)return fail('Use an opaque original photograph.');
   border.push([rgba[p],rgba[p+1],rgba[p+2]]);
  }
+ // Saturated paper may vary in brightness while its chromaticity remains consistent.
+ const normalized=(r,g,b)=>{const sum=Math.max(1,r+g+b);return [255*r/sum,255*g/sum,255*b/sum];};
+ const rgbBase=[0,1,2].map(c=>median(border.map(p=>p[c])));
+ const chroma=Math.max(...rgbBase)-Math.min(...rgbBase)>50;
+ if(chroma)for(let j=0;j<border.length;j++)border[j]=normalized(...border[j]);
  const base=[0,1,2].map(c=>median(border.map(p=>p[c])));
  const spread=border.map(p=>dist(...p,base)).sort((a,b)=>a-b),noise=spread[Math.floor(spread.length*.95)];
  if(noise>36)return fail('Background is too varied; try plain contrasting paper.');
  const distance=new Float32Array(n),queue=new Int32Array(n);
- for(let i=0;i<n;i++){const p=i*4;if(rgba[p+3]!==255)return fail('Use an opaque original photograph.');distance[i]=dist(rgba[p],rgba[p+1],rgba[p+2],base);}
+ for(let i=0;i<n;i++){const p=i*4;if(rgba[p+3]!==255)return fail('Use an opaque original photograph.');distance[i]=chroma?dist(...normalized(rgba[p],rgba[p+1],rgba[p+2]),base):dist(rgba[p],rgba[p+1],rgba[p+2],base);}
  // Flood only from the exterior: interior patina resembling the backdrop is preserved.
  function foreground(t){
   const removed=new Uint8Array(n);let head=0,tail=0;
@@ -53,7 +58,7 @@ export function isolateCoin(rgba,w,h){
   if(!edges||strong/edges<.65)return fail('The rim is not clearly separated from the background.');
   return m;
  }
- let m=validated(Math.max(18,noise+12),5,(i,t)=>distance[i]>=t+7);
+ let m=validated(chroma?Math.max(20,noise+15):Math.max(18,noise+12),chroma?3:5,(i,t)=>{if(!chroma)return distance[i]>=t+7;const x=i%w,y=Math.floor(i/w);let lo=Infinity,hi=-Infinity;for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++){if(x+dx<0||x+dx>=w||y+dy<0||y+dy>=h)continue;const v=distance[i+dy*w+dx];lo=Math.min(lo,v);hi=Math.max(hi,v);}return hi-lo>=12;});
  if(!m.ok){
   // Secondary detector for toned coins: lower adaptive colour thresholds are
   // accepted only when a stable, connected outline has strong local Sobel support.
