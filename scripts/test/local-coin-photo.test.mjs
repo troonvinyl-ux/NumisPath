@@ -5,84 +5,70 @@ import ts from 'typescript';
 const read = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
 const source = read('src/lib/localCoinPhoto.ts');
 const compiled = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText
-  .replaceAll('import.meta.url', JSON.stringify(new URL('../../src/lib/localCoinPhoto.ts', import.meta.url).href));
+  .replaceAll('import.meta.url', JSON.stringify(new URL('../../src/lib/localCoinPhoto.ts', import.meta.url).href))
+  .replace(/(['"])\.\/localCoinMask\.mjs\1/,JSON.stringify(new URL('../../src/lib/localCoinMask.mjs',import.meta.url).href));
 const { prepareLocalCoin } = await import('data:text/javascript;base64,' + Buffer.from(compiled).toString('base64'));
 const file = () => new Blob(['original evidence'], { type: 'image/jpeg' });
 const signal = () => new AbortController().signal;
 
 function browser(t, mode = 'ready', encode) {
-  const previous = new Map(['Worker', 'document'].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  t.after(() => { for (const [key, descriptor] of previous) { if (descriptor) Object.defineProperty(globalThis, key, descriptor); else delete globalThis[key]; } });
-  const state = { started: 0, terminated: 0, urls: 0, bytes: undefined };
-  globalThis.Worker = class {
-    constructor(url, options) { assert.ok(url.pathname.endsWith('/localCoinPhoto.worker.ts')); assert.equal(options.type, 'module'); state.started++; }
-    postMessage(request) {
-      assert.ok(request.file instanceof Blob);
-      if (mode === 'pending') return;
-      queueMicrotask(() => {
-        if (mode === 'error') this.onerror();
-        else this.onmessage({ data: mode === 'fallback' ? { ok: false, reason: 'Ambiguous boundary.' }
-          : { ok: true, width: 1, height: 1, pixels: new Uint8ClampedArray([65, 57, 42, 255]) } });
-      });
-    }
-    terminate() { state.terminated++; }
-  };
-  globalThis.document = { createElement(name) {
-    assert.equal(name, 'canvas');
-    return { getContext: () => ({ createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData: image => { state.bytes = image.data; } }),
-      toBlob(callback, type) { assert.equal(type, 'image/png'); if (encode) encode(); callback(new Blob(['png'], { type })); } };
-  } };
-  t.mock.method(URL, 'createObjectURL', () => { state.urls++; return 'blob:local-cutout'; });
-  return state;
-}
-
-test('adds the missing typed adapter, worker and result controls without paid photo calls', () => {
-  for (const path of ['src/lib/localCoinPhoto.ts', 'src/lib/localCoinPhoto.worker.ts', 'src/components/features/CoinResult.tsx']) {
-    const code = read(path), parsed = ts.createSourceFile(path, code, ts.ScriptTarget.Latest, true);
-    assert.deepEqual(parsed.parseDiagnostics.map(d => ts.flattenDiagnosticMessageText(d.messageText, '\n')), []);
-    if (path.includes('localCoinPhoto')) assert.doesNotMatch(code, /\bfetch\s*\(|functions\.invoke|localStorage|swish-coin-image-enhance/);
+ const previous = new Map(['Worker','document','Image'].map(key=>[key,Object.getOwnPropertyDescriptor(globalThis,key)]));
+ t.after(()=>{for(const [key,descriptor] of previous){if(descriptor)Object.defineProperty(globalThis,key,descriptor);else delete globalThis[key];}});
+ const state={started:0,terminated:0,urls:0,revoked:[],bytes:undefined,decoded:0};
+ globalThis.Image=class{
+  naturalWidth=128; naturalHeight=128;
+  set src(value){if(value)queueMicrotask(()=>this.onload?.());}
+ };
+ const raster=new Uint8ClampedArray(128*128*4);
+ for(let y=0;y<128;y++)for(let x=0;x<128;x++)raster.set((x-64)**2+(y-64)**2<=34**2?[65,57,42,255]:[244,241,230,255],(y*128+x)*4);
+ globalThis.Worker=class{
+  constructor(url,options){assert.ok(url.pathname.endsWith('/localCoinPhoto.worker.ts'));assert.equal(options.type,'module');state.started++;}
+  postMessage(request,transfer){
+   assert.equal(request.width,128);assert.equal(request.height,128);assert.ok(request.pixels instanceof Uint8ClampedArray);assert.equal(transfer[0],request.pixels.buffer);
+   if(mode==='pending')return;
+   queueMicrotask(()=>{if(mode==='error')this.onerror();else this.onmessage({data:mode==='fallback'?{ok:false,reason:'Ambiguous boundary.'}:{ok:true,width:1,height:1,pixels:new Uint8ClampedArray([65,57,42,255])}});});
   }
-  const result = read('src/components/features/CoinResult.tsx');
-  assert.match(result, /prepared\?:string/);
-  assert.match(result, /View original/);
-  assert.match(result, /studioBusy\?:boolean/);
-  assert.match(source, /export type \{ LocalCoinAttempt \}/);
+  terminate(){state.terminated++;}
+ };
+ globalThis.document={createElement(name){assert.equal(name,'canvas');return {getContext:()=>({
+  drawImage(){},getImageData:(x,y,w,h)=>{state.decoded++;return {width:w,height:h,data:raster.slice()};},
+  createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData:image=>{state.bytes=image.data;}
+ }),toBlob(callback,type){assert.equal(type,'image/png');if(encode)encode();callback(new Blob(['png'],{type}));}};}};
+ t.mock.method(URL,'createObjectURL',()=>{state.urls++;return 'blob:local-'+state.urls;});
+ t.mock.method(URL,'revokeObjectURL',url=>state.revoked.push(url));
+ return state;
+}
+test('typed adapter and result controls use no paid photo calls',()=>{
+ for(const path of ['src/lib/localCoinPhoto.ts','src/lib/localCoinPhoto.worker.ts','src/components/features/CoinResult.tsx']){
+  const code=read(path),parsed=ts.createSourceFile(path,code,ts.ScriptTarget.Latest,true);
+  assert.deepEqual(parsed.parseDiagnostics.map(d=>ts.flattenDiagnosticMessageText(d.messageText,'\n')),[]);
+  if(path.includes('localCoinPhoto'))assert.doesNotMatch(code,/\bfetch\s*\(|functions\.invoke|localStorage|swish-coin-image-enhance/);
+ }
+ const result=read('src/components/features/CoinResult.tsx');
+ assert.match(result,/prepared\?:string/);assert.match(result,/View original/);assert.match(result,/studioBusy\?:boolean/);assert.match(source,/export type \{ LocalCoinAttempt \}/);
+ assert.match(result,/PHOTO_PIPELINE_VERSION/);
 });
-
-test('encodes a private cutout as PNG and terminates its worker', async t => {
-  const state = browser(t), attempt = await prepareLocalCoin(file(), signal());
-  assert.equal(attempt.status, 'ready'); assert.equal(attempt.url, 'blob:local-cutout');
-  assert.deepEqual(state.bytes, new Uint8ClampedArray([65, 57, 42, 255]));
-  assert.equal(state.terminated, 1); assert.equal(state.urls, 1);
+test('decodes an original and encodes a cutout; terminates worker and releases decode URL',async t=>{
+ const s=browser(t),a=await prepareLocalCoin(file(),signal());
+ assert.equal(a.status,'ready');assert.equal(a.url,'blob:local-2');assert.deepEqual(s.bytes,new Uint8ClampedArray([65,57,42,255]));assert.equal(s.decoded,1);assert.equal(s.terminated,1);assert.deepEqual(s.revoked,['blob:local-1']);
 });
-
-test('unclear boundaries return a fallback without a fabricated image', async t => {
-  const state = browser(t, 'fallback'), attempt = await prepareLocalCoin(file(), signal());
-  assert.equal(attempt.status, 'fallback'); assert.match(attempt.message, /Original retained/);
-  assert.equal(state.urls, 0); assert.equal(state.terminated, 1);
+test('unclear boundary returns a fallback, not fabricated image',async t=>{
+ const s=browser(t,'fallback'),a=await prepareLocalCoin(file(),signal());
+ assert.equal(a.status,'fallback');assert.match(a.message,/Ambiguous boundary/);assert.equal(s.urls,1);assert.equal(s.terminated,1);
 });
-
-test('worker errors preserve originals and never retry automatically', async t => {
-  const state = browser(t, 'error');
-  assert.equal((await prepareLocalCoin(file(), signal())).status, 'fallback');
-  assert.equal(state.started, 1); assert.equal(state.terminated, 1);
+test('worker errors use the same raster locally without any paid retry',async t=>{
+ const s=browser(t,'error'),a=await prepareLocalCoin(file(),signal());
+ assert.equal(a.status,'ready');assert.equal(s.started,1);assert.equal(s.terminated,1);assert.equal(s.bytes[3],0);assert.equal(s.decoded,1);
 });
-
-test('cancellation terminates pending work and prevents late PNG URLs', async t => {
-  const controller = new AbortController(), state = browser(t, 'ready', () => controller.abort());
-  assert.equal((await prepareLocalCoin(file(), controller.signal)).status, 'fallback');
-  assert.equal(state.urls, 0); assert.equal(state.terminated, 1);
+test('cancellation at PNG export prevents late output URL',async t=>{
+ const controller=new AbortController(),s=browser(t,'ready',()=>controller.abort());
+ assert.equal((await prepareLocalCoin(file(),controller.signal)).status,'fallback');assert.equal(s.urls,1);assert.equal(s.terminated,1);
 });
-
-test('pre-cancelled or unsupported input does not start a worker', async t => {
-  const state = browser(t), controller = new AbortController(); controller.abort();
-  assert.equal((await prepareLocalCoin(file(), controller.signal)).status, 'fallback');
-  assert.equal((await prepareLocalCoin(new Blob(['bad'], { type: 'text/plain' }), signal())).status, 'fallback');
-  assert.equal(state.started, 0);
+test('pre-cancelled or unsupported input never starts a worker',async t=>{
+ const s=browser(t),controller=new AbortController();controller.abort();
+ assert.equal((await prepareLocalCoin(file(),controller.signal)).status,'fallback');assert.equal((await prepareLocalCoin(new Blob(['bad'],{type:'text/plain'}),signal())).status,'fallback');assert.equal(s.started,0);assert.equal(s.urls,0);
 });
-
-test('unsupported browsers retain originals', async t => {
-  browser(t); delete globalThis.Worker;
-  const attempt = await prepareLocalCoin(file(), signal());
-  assert.equal(attempt.status, 'fallback'); assert.match(attempt.message, /unsupported/);
+test('browser without Worker still creates local transparent cutout',async t=>{
+ const s=browser(t);delete globalThis.Worker;const a=await prepareLocalCoin(file(),signal());
+ assert.equal(a.status,'ready');assert.equal(s.started,0);assert.equal(s.bytes[3],0);assert.equal(s.urls,2);
 });
