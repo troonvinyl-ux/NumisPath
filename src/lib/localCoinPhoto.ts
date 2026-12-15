@@ -18,7 +18,7 @@ export async function prepareLocalCoin(file:Blob,signal:AbortSignal):Promise<Loc
   const bitmap=await createImageBitmap(file);let pixels:ImageData;
   try{const scale=Math.min(1,1200/Math.max(bitmap.width,bitmap.height));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(bitmap.width*scale));c.height=Math.max(1,Math.round(bitmap.height*scale));const ctx=c.getContext('2d',{willReadFrequently:true});if(!ctx)throw new Error('Image canvas unavailable.');ctx.drawImage(bitmap,0,0,c.width,c.height);pixels=ctx.getImageData(0,0,c.width,c.height);}finally{bitmap.close();}
   const result=await masked(pixels,signal);
-  if(!result.ok)return {status:'fallback',message:result.reason};
+  if(result.ok===false)return {status:'fallback',message:result.reason};
   if(signal.aborted)throw new Error('Photo preparation cancelled.');
   const c=document.createElement('canvas');c.width=result.width;c.height=result.height;const ctx=c.getContext('2d');if(!ctx)throw new Error('PNG export unavailable.');
   const image=ctx.createImageData(result.width,result.height);image.data.set(result.pixels);ctx.putImageData(image,0,0);
