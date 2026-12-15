@@ -8,7 +8,7 @@ export type StudioAttempt={status:'ready';photo:StudioPhoto}|{status:'fallback';
 const obj=(x:unknown):StudioRecord=>x&&typeof x==='object'&&!Array.isArray(x)?x as StudioRecord:{};
 const version='backgrounderase-3.0.0';
 const checks=['validPng','dimensionsUnchanged','foregroundPresent','transparencyPresent'];
-const hash=async(bytes:Uint8Array<ArrayBuffer>)=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+const hash=async(bytes:Uint8Array)=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new Uint8Array(bytes).buffer)),b=>b.toString(16).padStart(2,'0')).join('');
 export async function sourceHash(data:string){const match=/^data:image\/(?:jpeg|jpg|png);base64,([A-Za-z0-9+/=]+)$/i.exec(data);if(!match||data.length>3_000_000)throw new Error('Unsupported photo processing copy.');return hash(Uint8Array.from(atob(match[1]),c=>c.charCodeAt(0)));}
 export function validStudio(raw:unknown,scope:StudioScope,expectedHash:string,originalUri:string):StudioPhoto|null{
  const r=obj(raw),q=obj(r.quality),c=obj(q.checks);
@@ -43,7 +43,7 @@ export async function prepareStudioPhoto(client:SupabaseClient,scope:StudioScope
     finally{clearTimeout(timer);}
    })();
    cache.set(key,work);
-   if(cache.size>32)cache.delete(cache.keys().next().value!);
+   // Failed attempts remain cached for this browser session; retry requires an explicit tap.
   }
   const result=await work;if(signal.aborted)return fallback('Photo preparation cancelled.');await verify();
   return result.status==='ready'?{status:'ready',photo:{...result.photo,originalUri}}:result;
