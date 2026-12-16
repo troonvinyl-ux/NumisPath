@@ -3,12 +3,36 @@ import type { LocalCoinAttempt } from '@/types/localCoinPhoto';
 const obj=(value:unknown):Record<string,unknown>=>value&&typeof value==='object'&&!Array.isArray(value)?value as Record<string,unknown>:{};
 const digest=async(value:ArrayBuffer)=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',value)),b=>b.toString(16).padStart(2,'0')).join('');
 export type HooverLinkSlot={originalUri:string;original:Blob;photo:Extract<LocalCoinAttempt,{status:'ready'}>};
-export function localHooverPresentation(original:string,value:unknown):string|undefined {
+function transparentPresentation(original:string,value:unknown):string|undefined {
  const x=obj(value);if(x.status!=='ready'||x.originalUri!==original||x.method!=='pixel-hoover'||x.background!=='transparent'||!/^pixel-hoover-quad-\d+\.\d+\.\d+$/.test(String(x.version))||typeof x.enhancedUri!=='string'||!/^[a-f0-9]{64}$/.test(String(x.sourceHash)))return;
  try{
   const src=new URL(original),dst=new URL(x.enhancedUri),base=decodeURIComponent(src.pathname).slice(0,decodeURIComponent(src.pathname).lastIndexOf('/')+1);
   if(src.protocol==='https:'&&dst.origin===src.origin&&!dst.search&&!dst.hash&&base.includes('/storage/v1/object/public/item-images/')&&decodeURIComponent(dst.pathname).startsWith(base)&&/\/(?:obverse_|reverse_)?hoover_[a-f0-9]{20}_pixel-hoover-quad-\d+\.\d+\.\d+\.png$/.test(dst.pathname))return x.enhancedUri;
  }catch{return;}
+}
+/** The transparent derivative remains compatible with the existing web studio.
+ * Only use a white derivative alongside its verified same-source transparent PNG. */
+export function localHooverPresentation(original:string,value:unknown):string|undefined {
+ const transparent=transparentPresentation(original,value);if(!transparent)return;
+ const x=obj(value);
+ if(x.whiteCanvasVersion==='white-square-v1'&&typeof x.whiteUri==='string'){
+  try{const src=new URL(transparent),dst=new URL(x.whiteUri);
+   if(src.origin===dst.origin&&dst.pathname===src.pathname.replace(/\.png$/,'_white.png')&&!dst.search&&!dst.hash&&!dst.username&&!dst.password)return dst.href;
+  }catch{/* fall back to the verified transparent presentation */}
+ }
+ return transparent;
+}
+/** Composite the isolated alpha into pure white without resampling/recolouring opaque coin pixels. */
+async function whiteCanvasPng(photo:Extract<LocalCoinAttempt,{status:'ready'}>):Promise<Blob>{
+ const bitmap=await createImageBitmap(photo.blob);
+ const canvas=document.createElement('canvas');
+ try{
+  if(bitmap.width!==photo.width||bitmap.height!==photo.height||bitmap.width!==bitmap.height)throw new Error('Prepared coin canvas dimensions changed.');
+  canvas.width=bitmap.width;canvas.height=bitmap.height;
+  const ctx=canvas.getContext('2d');if(!ctx)throw new Error('White canvas unavailable.');
+  ctx.fillStyle='#ffffff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,0,0);
+  return await new Promise<Blob>((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('White canvas PNG export failed.')),'image/png'));
+ }finally{bitmap.close();canvas.width=1;canvas.height=1;}
 }
 /** Only verified original-linked metadata; existing media stays untouched. */
 export async function persistLocalHoover(client:SupabaseClient,tenantId:string,itemId:string,slots:readonly HooverLinkSlot[],verify:()=>Promise<void>):Promise<Record<string,unknown>> {
@@ -24,14 +48,17 @@ export async function persistLocalHoover(client:SupabaseClient,tenantId:string,i
   const path=itemId+'/hoover_'+hash.slice(0,20)+'_'+photo.version+'.png';
   await verify();const uploaded=await client.storage.from('item-images').upload(path,photo.blob,{contentType:'image/png',upsert:true});if(uploaded.error)throw new Error(uploaded.error.message);
   const enhancedUri=client.storage.from('item-images').getPublicUrl(path).data.publicUrl;
-  const metadata={status:'ready',version:photo.version,originalUri,enhancedUri,sourceHash:hash,width:photo.width,height:photo.height,warnings:photo.warnings,background:'transparent',method:'pixel-hoover'};
-  if(!localHooverPresentation(originalUri,metadata))throw new Error('Local presentation URL could not be verified.');
+  const whitePath=path.replace(/\.png$/,'_white.png'),white=await whiteCanvasPng(photo);
+  await verify();const whiteUpload=await client.storage.from('item-images').upload(whitePath,white,{contentType:'image/png',upsert:true});if(whiteUpload.error)throw new Error(whiteUpload.error.message);
+  const whiteUri=client.storage.from('item-images').getPublicUrl(whitePath).data.publicUrl;
+  const metadata={status:'ready',version:photo.version,originalUri,enhancedUri,sourceHash:hash,width:photo.width,height:photo.height,warnings:photo.warnings,background:'transparent',method:'pixel-hoover',whiteCanvasVersion:'white-square-v1',whiteUri};
+  if(localHooverPresentation(originalUri,metadata)!==whiteUri)throw new Error('Local presentation URL could not be verified.');
   entries[key]=metadata;expected[key]=metadata;
  }
  await verify();const saved=await client.from('items').update({attributes:{...attrs,_numispath_pixel_hoover:entries}}).eq('id',itemId).eq('tenant_id',tenantId).eq('updated_at',initial.data.updated_at).select('id').maybeSingle();
  if(saved.error||!saved.data)throw new Error(saved.error?.message||'Originals saved; item changed before studio association.');
  await verify();const verified=await read();if(verified.error||!verified.data||JSON.stringify(verified.data.media)!==JSON.stringify(media))throw new Error('Original-photo readback changed.');
  const linked=obj(obj(verified.data.attributes)._numispath_pixel_hoover);
- for(const [key,value] of Object.entries(expected)){const actual=obj(linked[key]);if(actual.originalUri!==value.originalUri||actual.enhancedUri!==value.enhancedUri||actual.sourceHash!==value.sourceHash)throw new Error('Studio association readback failed.');}
+ for(const [key,value] of Object.entries(expected)){const actual=obj(linked[key]);if(actual.originalUri!==value.originalUri||actual.enhancedUri!==value.enhancedUri||actual.sourceHash!==value.sourceHash||actual.whiteUri!==value.whiteUri)throw new Error('Studio association readback failed.');}
  return verified.data;
 }

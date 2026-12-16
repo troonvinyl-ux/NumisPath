@@ -1,0 +1,69 @@
+name: NumisPath isolated Android APK
+on:
+  push:
+    branches: [build/numispath-isolated-android]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Validate photo and source contracts
+        run: |
+          npm install --no-audit --no-fund
+          node --test scripts/test/*.test.mjs
+      - name: Build the pinned coin-only SWISH application
+        run: |
+          npm run build -- --android
+          test -f dist/index.html
+          test -f dist/photo-engine.json
+          test -f dist/numispath-source.json
+          test ! -d dist/niche-apps
+          mkdir -p android/app/src/main/assets/www
+          cp -a dist/. android/app/src/main/assets/www/
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install required Android SDK
+        run: |
+          set -e
+          SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -d "${ANDROID_HOME}/platforms/android-35" ] || [ ! -d "${ANDROID_HOME}/build-tools/35.0.0" ]; then
+            yes | "$SDKMANAGER" --licenses >/dev/null || true
+            "$SDKMANAGER" --install 'platforms;android-35' 'build-tools;35.0.0'
+          fi
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Assemble isolated debug APK
+        working-directory: android
+        run: gradle :app:assembleDebug --no-daemon --stacktrace
+      - name: Verify installable package and packaged image engine
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          APK=artifacts/NumisPath-isolated-1.8.0-test.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk "$APK"
+          TOOLS="${ANDROID_HOME}/build-tools/35.0.0"
+          "$TOOLS/apksigner" verify --verbose "$APK"
+          "$TOOLS/aapt" dump badging "$APK" | grep "package: name='com.numispath.android'"
+          unzip -p "$APK" assets/www/photo-engine.json | tee artifacts/photo-engine.json
+          grep 'pixel-hoover-quad-1.8.0' artifacts/photo-engine.json
+          unzip -p "$APK" assets/www/numispath-source.json > artifacts/numispath-source.json
+          (cd artifacts && sha256sum NumisPath-isolated-1.8.0-test.apk > SHA256SUMS)
+          echo '### NumisPath isolated Android test APK' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Download the artifact below, unzip and install the APK. Separate package from SWISH; debug-signed, not a Play Store release.' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NumisPath-isolated-Android
+          path: artifacts/
+          retention-days: 30
+          if-no-files-found: error

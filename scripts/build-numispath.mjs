@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { resolve, join, dirname } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { applyPhotoStudio } from './apply-numispath-photo-studio.mjs';
+import { applyAndroidStudio } from './apply-android-studio.mjs';
 
 const ROOT = process.cwd();
 const pin = JSON.parse(readFileSync(join(ROOT,'config/swish-web-source.json'),'utf8'));
@@ -214,6 +215,8 @@ try {
     return replaceOnce(s,'photos={photos} selected={activeSlot.id}','photos={studioPreviews} selected={activeSlot.id}','quick capture thumbnails');
   });
   edit('src/lib/quickCaptureFlow.ts',s=>replaceOnce(s,'prepareSavedCoinPhotos(scope.userId, scope.tenantId, checkpoint.itemId!, urls)','prepareSavedCoinPhotos(scope.userId, scope.tenantId, checkpoint.itemId!, urls, new Map(photos.map((photo,index)=>[allUrls[index],{file:photo.file,slotId:photo.slotId}])))','reuse original file for local image studio'));
+
+  if(process.argv.includes('--android'))applyAndroidStudio(edit,replaceOnce);
 
   // Experimental SDK/laboratory only; do not replace any production photo adapter.
   cpSync(join(ROOT,'src/lib/numisedge'),join(source,'src/lib/numisedge'),{recursive:true});

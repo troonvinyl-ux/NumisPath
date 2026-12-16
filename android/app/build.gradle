@@ -1,0 +1,24 @@
+plugins {
+    id 'com.android.application'
+}
+android {
+    namespace 'com.numispath.android'
+    compileSdk 35
+
+    defaultConfig {
+        // Dedicated NumisPath test identity; install alongside SWISH.
+        applicationId 'com.numispath.android'
+        minSdk 26
+        targetSdk 34
+        versionCode 10800
+        versionName '1.8.0-test'
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+dependencies {
+    implementation 'androidx.core:core:1.15.0'
+}
