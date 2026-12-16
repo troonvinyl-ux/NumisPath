@@ -19,7 +19,7 @@ test('phone camera has its own valid viewport overlay and safe-area styles', () 
  const root = postcss.parse(source, { from: 'studio-camera.css' });
  const rules = new Map();
  root.walkRules(rule => rules.set(rule.selector, rule));
- const overlay = rules.get('.studio-camera');
+ const overlay = root.nodes.find(node=>node.type==='rule'&&node.selector==='.studio-camera');
  assert.ok(overlay);
  assert.ok(overlay.nodes.some(node => node.prop === 'position' && node.value === 'fixed'));
  assert.ok(overlay.nodes.some(node => node.prop === 'height' && node.value === '100dvh'));
