@@ -163,3 +163,17 @@ test('visible clipped coin can be exported at each photograph edge with diagnost
  }
  assert.deepEqual(sdk.detect.detectHooverCoin(fixture(),true).detection.edgeContacts,[],'A fully visible coin does not receive an edge-contact warning');
 });
+
+test('chromatic cast shadow refines only a supported outer band without losing copper or genuine irregularity',()=>{
+ const w=320,h=320,cx=160,cy=160,count=360;
+ const truth=Array.from({length:count},(_,i)=>{const a=i*Math.PI*2/count,r=100+6*Math.sin(a*3)+3*Math.cos(a*7);return {x:cx+r*Math.cos(a),y:cy+r*Math.sin(a)}});
+ const coarse=truth.map((p,i)=>{const a=i*Math.PI*2/count,d=Math.max(0,1-Math.abs(i-135)/58)*30;return {x:p.x+d*Math.cos(a),y:p.y+d*Math.sin(a)}});
+ const m=sdk.polygon.polygonMask(truth,w,h),c=sdk.polygon.polygonMask(coarse,w,h),data=new Uint8ClampedArray(w*h*4);
+ for(let p=0;p<m.length;p++)data.set([...(m[p]?[75,38,23]:c[p]?[110,100,78]:[220,200,156]),255],p*4);
+ const shadow=sdk.shadow.refineChromaticShadow({width:w,height:h,data},w,h,coarse);
+ assert.ok(shadow,'paper-matching shadow is detected');
+ const result=sdk.polygon.polygonMask(shadow.outline,w,h);let attached=0,removed=0,lost=0;for(let p=0;p<m.length;p++){if(c[p]&&!m[p]){attached++;if(!result[p])removed++;}if(m[p]&&!result[p])lost++;}
+ assert.equal(lost,0,'every copper pixel remains inside closed mask');
+ assert.ok(removed/attached>.55,'most of the supported shadow is trimmed');
+ assert.equal(sdk.shadow.refineChromaticShadow({width:w,height:h,data},w,h,truth),undefined,'clean rim untouched');
+});

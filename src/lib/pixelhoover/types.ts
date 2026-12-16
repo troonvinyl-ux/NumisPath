@@ -2,7 +2,7 @@ export interface HooverRaster { width:number; height:number; data:Uint8ClampedAr
 export interface HooverPoint { x:number; y:number }
 export interface HooverOptions { saturation:number; brightness:number; brush:number; rimCleanup?:boolean; mode?:'contour'|'protected'|'hsv' }
 export const DEFAULT_HOOVER_OPTIONS:HooverOptions={saturation:38,brightness:45,brush:8,mode:'protected',rimCleanup:true};
-export const PIXEL_HOOVER_VERSION='pixel-hoover-quad-1.7.0';
+export const PIXEL_HOOVER_VERSION='pixel-hoover-quad-1.8.0';
 export interface HooverRegion { left:number; top:number; right:number; bottom:number }
 export type HooverPhotoEdge='left'|'right'|'top'|'bottom';
 export interface HooverDetection {
@@ -12,6 +12,7 @@ export interface HooverDetection {
  bridgeRadius?:number; bridgedAnalysisPixels?:number; bridgedAreaFraction?:number;
  darkRimSupport?:number; darkRimRemovedArea?:number;
  paperRimSupport?:number; paperRimRemovedArea?:number;
+ shadowRimSupport?:number; shadowRimRemovedArea?:number;
  textureRimSupport?:number; textureRimRemovedArea?:number;
  smoothedFringePixels?:number; shavedHaloPixels?:number; guardedRimPixels?:number; restoredRimPixels?:number;
  edgeSupportedAnalysisPixels?:number; shadowSuppressedAnalysisPixels?:number;

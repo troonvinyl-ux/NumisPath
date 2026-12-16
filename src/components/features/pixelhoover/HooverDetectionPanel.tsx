@@ -11,6 +11,7 @@ export default function HooverDetectionPanel({detection:d}:{detection:HooverDete
  {d.darkRimSupport!==undefined&&<><dt>Independent luminance rim support</dt><dd>{(d.darkRimSupport*100).toFixed(0)}%</dd><dt>Dark-background attachment removed (analysis)</dt><dd>{d.darkRimRemovedArea?.toLocaleString()}</dd></>}
  {d.paperRimSupport!==undefined&&<><dt>Paper-shadow rim support</dt><dd>{(d.paperRimSupport*100).toFixed(0)}%</dd><dt>Paper-shadow fringe removed (analysis)</dt><dd>{d.paperRimRemovedArea?.toLocaleString()}</dd></>}
  {d.textureRimSupport!==undefined&&<><dt>Texture-aware rim support</dt><dd>{(d.textureRimSupport*100).toFixed(0)}%</dd><dt>Texture fringe area removed (analysis)</dt><dd>{d.textureRimRemovedArea?.toLocaleString()}</dd></>}
+ {d.shadowRimSupport!==undefined&&<><dt>Chromatic shadow rim support</dt><dd>{(d.shadowRimSupport*100).toFixed(0)}%</dd><dt>Shadow fringe removed (analysis)</dt><dd>{d.shadowRimRemovedArea?.toLocaleString()}</dd></>}
  {d.smoothedFringePixels!==undefined&&<><dt>Smoothed fringe pixels (analysis)</dt><dd data-testid="ph-smoothed">{d.smoothedFringePixels.toLocaleString()}</dd><dt>Shaved halo pixels (analysis)</dt><dd>{d.shavedHaloPixels?.toLocaleString()??'0'}</dd><dt>Rim pixels protected from trimming</dt><dd>{d.guardedRimPixels?.toLocaleString()??'0'}</dd><dt>Strong rim pixels restored</dt><dd>{d.restoredRimPixels?.toLocaleString()??'0'}</dd></>}
  </dl>{d.warnings.map(warning=><p className="ph-caption" key={warning}>{warning}</p>)}</section>;
 }
