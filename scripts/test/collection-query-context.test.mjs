@@ -10,7 +10,7 @@ const code=ts.transpileModule(source.replace(/^import .* from ['"]@\/lib\/backen
 test('React Query context is not treated as a user or tenant; real scope is still checked',async()=>{
  let userId='user-a',tenantId='tenant-a',resolved=0,reads=0;
  const backend={auth:{getSession:async()=>({data:{session:{user:{id:userId}}},error:null})},rpc:()=>({abortSignal:async()=>({data:{tenant_id:tenantId,niche_id:'coins'},error:null})})};
- const service={resolvePrimaryTenant:async()=>{resolved++;return {id:tenantId}},openCoinWorkspace:async()=>({owner:true,nicheIds:['coins'],verifiedAt:Date.now()}),loadInventoryView:async()=>{reads++;return {canonicalCounts:{total:1},items:[{id:'coin-a',inventoryTab:'live',item:{id:'coin-a',tenant_id:tenantId},sortAt:''}],error:null}}};
+ const service={resolvePrimaryTenant:async()=>{resolved++;return {id:tenantId}},openCoinWorkspace:async()=>({owner:true,nicheIds:['coins'],verifiedAt:Date.now()}),loadInventoryView:async()=>{reads++;return {canonicalCounts:{total:1},items:[{id:'coin-a',inventoryTab:'live',item:{id:'coin-a',tenant_id:tenantId,specialist_id:'coins'},sortAt:''}],error:null}}};
  globalThis.__inventoryFixture={getBackend:()=>backend,nativeSwishClient:()=>service,NATIVE_COIN_SPECIALISTS:['coins']};
  const {readCoins,readCoinsForScope}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
  const qc=new QueryClient({defaultOptions:{queries:{retry:false,gcTime:0}}});

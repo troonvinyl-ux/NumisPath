@@ -1,4 +1,3 @@
-import { persistLocalHoover } from '@/lib/localHooverPersistence';
 import { getBackend } from '@/lib/backend';
 import { nativeSwishClient, NATIVE_COIN_SPECIALISTS } from '@/lib/nativeSwishInventory';
 export type RecordData = Record<string, unknown>;
@@ -87,5 +86,6 @@ export async function saveHooverStudio(scope:Scope,id:string,slots:readonly {ind
  const fresh=await sb.from('items').select('id,media').eq('tenant_id',scope.tenantId).eq('id',id).maybeSingle();fail(fresh.error);
  const media=fresh.data?.media;if(!Array.isArray(media)||media.length!==2)throw new Error('Saved original pair unavailable.');
  const mapped=slots.map(({index,photo,original})=>{const originalUri=media[index];if((index!==0&&index!==1)||typeof originalUri!=='string')throw new Error('Original photo association unavailable.');return {originalUri,photo,original};});
+ const {persistLocalHoover}=await import('@/lib/localHooverPersistence');
  await persistLocalHoover(sb,scope.tenantId,id,mapped,()=>verifyScope(scope));
 }
