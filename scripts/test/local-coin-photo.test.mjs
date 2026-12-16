@@ -1,4 +1,6 @@
-import test from 'node:test';
+import test,{after} from 'node:test';
+import { loadPixelHoover } from './support/pixelhoover-loader.mjs';
+const sdk=await loadPixelHoover();after(sdk.dispose);
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
@@ -6,7 +8,7 @@ const read = path => readFileSync(new URL('../../' + path, import.meta.url), 'ut
 const source = read('src/lib/localCoinPhoto.ts');
 const compiled = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText
   .replaceAll('import.meta.url', JSON.stringify(new URL('../../src/lib/localCoinPhoto.ts', import.meta.url).href))
-  .replace(/(['"])\.\/localCoinMask\.mjs\1/,JSON.stringify(new URL('../../src/lib/localCoinMask.mjs',import.meta.url).href));
+  .replace(/(['"])\.\/pixelhoover\/studio\1/,JSON.stringify(sdk.url('studio')));
 const { prepareLocalCoin } = await import('data:text/javascript;base64,' + Buffer.from(compiled).toString('base64'));
 const file = () => new Blob(['original evidence'], { type: 'image/jpeg' });
 const signal = () => new AbortController().signal;
@@ -46,7 +48,7 @@ test('typed adapter and result controls use no paid photo calls',()=>{
  }
  const result=read('src/components/features/CoinResult.tsx');
  assert.match(result,/prepared\?:string/);assert.match(result,/View original/);assert.match(result,/studioBusy\?:boolean/);assert.match(source,/export type \{ LocalCoinAttempt \}/);
- assert.match(result,/PHOTO_PIPELINE_VERSION/);
+ assert.match(result,/PHOTO_PIPELINE_VERSION/);assert.match(read('src/lib/localCoinPhoto.worker.ts'),/prepareHooverRaster\(data.pixels,data.width,data.height\)/);assert.match(read('src/pages/Identify.tsx'),/useCoinStudio\(front\?\.original\)/);assert.match(read('src/pages/Identify.tsx'),/saveHooverStudio/);
 });
 test('decodes an original and encodes a cutout; terminates worker and releases decode URL',async t=>{
  const s=browser(t),a=await prepareLocalCoin(file(),signal());

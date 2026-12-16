@@ -1,10 +1,9 @@
-import { isolateCoin, LOCAL_COIN_VERSION } from './localCoinMask.mjs';
+import { prepareHooverRaster, HOOVER_STUDIO_VERSION } from './pixelhoover/studio';
 import type { CoinMaskResult, LocalCoinAttempt } from '@/types/localCoinPhoto';
 export type { LocalCoinAttempt } from '@/types/localCoinPhoto';
-export const PHOTO_PIPELINE_VERSION = LOCAL_COIN_VERSION + ' / browser-v5-direct-diagnostic';
+export const PHOTO_PIPELINE_VERSION = HOOVER_STUDIO_VERSION + ' / studio-auto';
 export type LocalCoinMode='auto'|'direct'|'worker';
-const MAX_PIXELS=2_100_000;
-const MAX_SIDE=1800;
+const MAX_PIXELS=12_000_000;
 const cancelled=()=>new Error('Photo preparation cancelled.');
 /** Decode in a normal DOM canvas: works even without worker OffscreenCanvas or createImageBitmap. */
 export async function decodeLocalRaster(file:Blob,signal:AbortSignal):Promise<ImageData>{
@@ -22,8 +21,8 @@ export async function decodeLocalRaster(file:Blob,signal:AbortSignal):Promise<Im
   if(signal.aborted)throw cancelled();
   const w=image.naturalWidth,h=image.naturalHeight;
   if(w<64||h<64)throw new Error('Photograph too small (minimum 64 pixels per side).');
-  const scale=Math.min(1,Math.sqrt(MAX_PIXELS/(w*h)),MAX_SIDE/Math.max(w,h));
-  const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.floor(w*scale));canvas.height=Math.max(1,Math.floor(h*scale));
+  if(w*h>MAX_PIXELS)throw new Error('Choose an original photograph up to 12 megapixels.');
+  const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
   const context=canvas.getContext('2d',{willReadFrequently:true});
   if(!context)throw new Error('Browser image canvas unavailable.');
   context.drawImage(image,0,0,canvas.width,canvas.height);
@@ -42,7 +41,7 @@ function workerMask(raster:ImageData,signal:AbortSignal):Promise<CoinMaskResult>
    worker.onmessage=({data}:MessageEvent<CoinMaskResult>)=>finish(data);
    worker.onerror=()=>finish(undefined,new Error('Worker could not start.'));
    worker.onmessageerror=()=>finish(undefined,new Error('Worker output unreadable.'));
-   timer=setTimeout(()=>finish(undefined,new Error('Worker timed out.')),12000);
+   timer=setTimeout(()=>finish(undefined,new Error('Worker timed out.')),25000);
    // Send a copy; keep the raster available for the no-worker fallback.
    const pixels=raster.data.slice();worker.postMessage({pixels,width:raster.width,height:raster.height},[pixels.buffer]);
   }catch{finish(undefined,new Error('Worker unavailable.'));}
@@ -71,7 +70,7 @@ export async function prepareLocalCoin(file:Blob,signal:AbortSignal,mode:LocalCo
    // Deliberately no Worker, transfer, message protocol or external provider. Use the
    // original decoded raster exactly as returned by the DOM canvas.
    await new Promise<void>(resolve=>setTimeout(resolve,0));if(signal.aborted)throw cancelled();
-   try{return isolateCoin(raster.data,raster.width,raster.height);}
+   try{return prepareHooverRaster(raster.data,raster.width,raster.height);}
    catch(error){throw new Error('Direct outline algorithm threw: '+(error instanceof Error?error.message:String(error)));}
   };
   if(mode==='direct'){
@@ -88,6 +87,6 @@ export async function prepareLocalCoin(file:Blob,signal:AbortSignal,mode:LocalCo
   if(signal.aborted)throw cancelled();
   if(result.ok===false)return fallback(result.reason+' ('+method+')');
   stage='PNG';const blob=await png(result,signal);if(signal.aborted)throw cancelled();
-  return {status:'ready',url:URL.createObjectURL(blob),width:result.width,height:result.height};
+  return {status:'ready',url:URL.createObjectURL(blob),blob,width:result.width,height:result.height,version:result.version??HOOVER_STUDIO_VERSION,warnings:result.warnings??[]};
  }catch(e){return fallback((e instanceof Error?e.message:'Local preparation failed.')+' ('+method+')');}
 }
