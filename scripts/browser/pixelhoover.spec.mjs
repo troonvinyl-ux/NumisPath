@@ -8,8 +8,7 @@ test('threshold rules and overlay visibility are editable without modifying the 
 test('original yellow photograph contour acceptance requires the actual local file and human rim inspection',async({page},info)=>{test.skip(!original||!existsSync(original),'Original yellow-background photograph was not supplied; do not substitute the synthetic fixture.');await open(page);await page.getByLabel('Upload original coin photograph').setInputFiles(original);await expect(page.getByRole('button',{name:'Start cleaning',exact:true})).toBeEnabled();await page.getByLabel('Fast mode').check();await page.getByLabel('Automatically download finished PNG').uncheck();await page.getByRole('button',{name:'Start cleaning',exact:true}).click();await expect(page.getByTestId('ph-status')).toContainText('Automatically stopped',{timeout:60000});await expect(page.getByTestId('ph-remaining')).toHaveText('0');await page.screenshot({path:info.outputPath('original-yellow-photo.png'),fullPage:true});await info.attach('Acceptance scope',{body:'Coverage and exports checked. Actual rim retention, attached background and physical mobile device operation require human inspection.',contentType:'text/plain'});});
 
 test('protected perimeter option can be selected and exports with bridge telemetry',async({page})=>{
- await open(page);await page.getByLabel('Detection method').selectOption('protected');
- await page.getByRole('button',{name:'Apply cleaning rules',exact:true}).click();
+ await open(page);await expect(page.getByLabel('Detection method')).toHaveValue('protected');
  await page.getByLabel('Fast mode').check();await page.getByLabel('Automatically download finished PNG').uncheck();
  await page.getByRole('button',{name:'Start cleaning',exact:true}).click();
  await expect(page.getByTestId('ph-status')).toContainText('Automatically stopped',{timeout:60000});

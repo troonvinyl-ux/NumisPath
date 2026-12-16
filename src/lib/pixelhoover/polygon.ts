@@ -13,3 +13,16 @@ export function simplePolygon(points:HooverPoint[]):boolean {
  const cross=(a:HooverPoint,b:HooverPoint,c:HooverPoint)=>(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x),between=(a:number,b:number,v:number)=>v>=Math.min(a,b)&&v<=Math.max(a,b);
  for(let i=0;i<points.length;i++)for(let j=i+2;j<points.length;j++){if(i===0&&j===points.length-1)continue;const a=points[i],b=points[(i+1)%points.length],c=points[j],d=points[(j+1)%points.length];if(Math.max(a.x,b.x)<Math.min(c.x,d.x)||Math.max(c.x,d.x)<Math.min(a.x,b.x)||Math.max(a.y,b.y)<Math.min(c.y,d.y)||Math.max(c.y,d.y)<Math.min(a.y,b.y))continue;const p=cross(a,b,c),q=cross(a,b,d),r=cross(c,d,a),s=cross(c,d,b);if(p*q<0&&r*s<0||p===0&&between(a.x,b.x,c.x)&&between(a.y,b.y,c.y)||q===0&&between(a.x,b.x,d.x)&&between(a.y,b.y,d.y)||r===0&&between(c.x,d.x,a.x)&&between(c.y,d.y,a.y)||s===0&&between(c.x,d.x,b.x)&&between(c.y,d.y,b.y))return false;}return points.length>=3&&Math.abs(polygonArea(points))>1;
 }
+
+/** Earliest intersection of a proposed motion with the closed polygon.
+ * The normal is that of the struck segment, not a circular approximation. */
+export function firstPerimeterHit(start:HooverPoint,end:HooverPoint,points:HooverPoint[]):{t:number;normal:HooverPoint}|undefined {
+ const dx=end.x-start.x,dy=end.y-start.y;let hit:{t:number;normal:HooverPoint}|undefined;
+ for(let i=0;i<points.length;i++){
+  const a=points[i],b=points[(i+1)%points.length],ex=b.x-a.x,ey=b.y-a.y,den=dx*ey-dy*ex;
+  if(Math.abs(den)<1e-9)continue;
+  const ax=a.x-start.x,ay=a.y-start.y,t=(ax*ey-ay*ex)/den,u=(ax*dy-ay*dx)/den;
+  if(t>1e-8&&t<=1&&u>=-1e-8&&u<=1+1e-8&&(!hit||t<hit.t)){const length=Math.hypot(ex,ey);hit={t,normal:{x:-ey/length,y:ex/length}};}
+ }
+ return hit;
+}

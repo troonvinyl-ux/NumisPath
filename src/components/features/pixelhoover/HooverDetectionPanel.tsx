@@ -5,5 +5,6 @@ export default function HooverDetectionPanel({detection:d}:{detection:HooverDete
  <dt>Analysis resolution</dt><dd>{d.analysisWidth} × {d.analysisHeight}</dd>
  <dt>Removed background pixels</dt><dd>{d.backgroundRemoved.toLocaleString()}</dd>
  {d.bridgeRadius!==undefined&&<><dt>Bridge radius (analysis)</dt><dd>{d.bridgeRadius} px</dd><dt>Additional protected pixels (analysis)</dt><dd data-testid="ph-bridged">{d.bridgedAnalysisPixels?.toLocaleString()??'0'}</dd></>}
+ {d.edgeSupportedAnalysisPixels!==undefined&&<><dt>Edge-supported signal pixels</dt><dd>{d.edgeSupportedAnalysisPixels.toLocaleString()}</dd><dt>Neutral shadow candidates suppressed</dt><dd>{d.shadowSuppressedAnalysisPixels?.toLocaleString()??'0'}</dd></>}
  </dl>{d.warnings.map(warning=><p className="ph-caption" key={warning}>{warning}</p>)}</section>;
 }

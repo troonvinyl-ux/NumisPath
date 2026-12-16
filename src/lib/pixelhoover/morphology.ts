@@ -22,34 +22,43 @@ export function fillEnclosed(mask:Uint8Array,w:number,h:number):Uint8Array {
  for(let x=0;x<w;x++){add(x);add((h-1)*w+x);}for(let y=0;y<h;y++){add(y*w);add(y*w+w-1);}while(head<tail){const p=queue[head++],x=p%w,y=Math.floor(p/w);if(x)add(p-1);if(x+1<w)add(p+1);if(y)add(p-w);if(y+1<h)add(p+w);}return Uint8Array.from(seen,v=>v?0:1);
 }
 
-/** Bounded, additive closing of a provisional foreground mask. A square kernel
- * bridges narrow breaks without imposing a circle or spanning wider notches.
- * Each separable pass is O(width * height), including for large radii. */
-export function bridgePerimeter(mask:Uint8Array,w:number,h:number):{mask:Uint8Array;radius:number;added:number} {
+/** Elliptical (disk) morphology using row prefix sums, not a fitted coin
+ * shape. A 25px kernel costs at most 25 row checks per analytical pixel. */
+function diskPass(mask:Uint8Array,w:number,h:number,r:number,dilate:boolean):Uint8Array {
+ const stride=w+1,prefix=new Int32Array(stride*h),out=new Uint8Array(mask.length);
+ const extents=Array.from({length:2*r+1},(_,i)=>Math.floor(Math.sqrt(r*r-(i-r)**2)));
+ for(let y=0;y<h;y++){let sum=0;for(let x=0;x<w;x++){sum+=mask[y*w+x];prefix[y*stride+x+1]=sum;}}
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  let value=dilate?0:1;
+  for(let dy=-r;dy<=r;dy++){
+   const row=y+dy,dx=extents[dy+r],left=x-dx,right=x+dx+1;
+   if(row<0||row>=h){if(!dilate){value=0;break;}continue;}
+   if(!dilate&&(left<0||right>w)){value=0;break;}
+   const count=prefix[row*stride+Math.min(w,right)]-prefix[row*stride+Math.max(0,left)];
+   if(dilate?count>0:count!==right-left){value=dilate?1:0;break;}
+  }
+  out[y*w+x]=value;
+ }
+ return out;
+}
+/** Strong, bounded additive MORPH_CLOSE with an elliptical kernel.
+ * Nearby independently detected edge pixels can join the principal contour;
+ * distant objects never seed it. Retain only the seed-connected component. */
+export function bridgePerimeter(mask:Uint8Array,w:number,h:number,candidates=mask):{mask:Uint8Array;radius:number;added:number} {
  let left=w,right=-1,top=h,bottom=-1,area=0;
  for(let p=0;p<mask.length;p++)if(mask[p]){const x=p%w,y=Math.floor(p/w);left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);area++;}
  if(!area)return {mask:mask.slice(),radius:0,added:0};
- const radius=Math.max(1,Math.min(32,Math.round(Math.min(right-left+1,bottom-top+1)*.04)));
- const window=2*radius+1;
- function pass(input:Uint8Array,vertical:boolean,dilate:boolean):Uint8Array {
-  const output=new Uint8Array(input.length),length=vertical?h:w,lines=vertical?w:h,step=vertical?w:1;
-  for(let line=0;line<lines;line++){
-   const base=vertical?line:line*w;
-   let count=0;
-   for(let i=-radius;i<=radius;i++)if(i>=0&&i<length)count+=input[base+i*step];
-   for(let i=0;i<length;i++){
-    output[base+i*step]=dilate?(count>0?1:0):(count===window?1:0);
-    const leaving=i-radius,entering=i+radius+1;
-    if(leaving>=0)count-=input[base+leaving*step];
-    if(entering<length)count+=input[base+entering*step];
-   }
-  }
-  return output;
- }
- const repaired=pass(pass(pass(pass(mask,false,true),true,true),false,false),true,false);
- // Never discard a pixel of the selected component, including near image edges.
- for(let p=0;p<mask.length;p++)repaired[p]|=mask[p];
- const filled=fillEnclosed(repaired,w,h);
+ // Scale small fixtures down; normal 110–1024px coins use 15–25px kernels.
+ const radius=Math.max(2,Math.min(12,Math.round(Math.min(right-left+1,bottom-top+1)*.065)));
+ const vicinity=diskPass(mask,w,h,radius*2,true),seed=Uint8Array.from(mask,(v,p)=>v||(vicinity[p]&&candidates[p])?1:0);
+ const repaired=diskPass(diskPass(seed,w,h,radius,true),w,h,radius,false);
+ for(let p=0;p<seed.length;p++)repaired[p]|=seed[p];
+ // Only components connected to the selected principal contour can be retained.
+ const connected=new Uint8Array(mask.length),queue=new Int32Array(mask.length);let head=0,tail=0;
+ for(let p=0;p<mask.length;p++)if(mask[p]){connected[p]=1;queue[tail++]=p;}
+ const add=(p:number)=>{if(repaired[p]&&!connected[p]){connected[p]=1;queue[tail++]=p;}};
+ while(head<tail){const p=queue[head++],x=p%w,y=Math.floor(p/w);if(x)add(p-1);if(x+1<w)add(p+1);if(y)add(p-w);if(y+1<h)add(p+w);}
+ const filled=fillEnclosed(connected,w,h);
  let added=0;for(let p=0;p<mask.length;p++)if(filled[p]&&!mask[p])added++;
  if(added>area*.15)throw new Error('Perimeter bridging would add over 15% of the provisional coin area. Try the original contour method or a clearer photograph.');
  return {mask:filled,radius,added};
