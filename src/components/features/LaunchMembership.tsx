@@ -1,0 +1,4 @@
+import { LAUNCH } from '@/constants/launch';
+export default function LaunchMembership(){
+ return <section className="panel space-y-4 p-6"><p className="eyebrow">Membership</p><h2 className="font-serif text-3xl">Free collection</h2><p>Planned capacity: up to {LAUNCH.freeCapacity} physical coins, with identification, photography, importing and basic references.</p><p className="text-muted-foreground">Free NumisPath-only membership is awaiting shared-backend verification. Existing SWISH entitlements remain unchanged.</p><div className="border-t border-border pt-4"><h3 className="font-serif text-2xl">Premium add-on · Coming soon</h3><p className="mt-2 text-muted-foreground">Optional eBay selling and advanced tools. Proposed price: £{LAUNCH.proposedPremiumGBP.toFixed(2)} / month, subject to approval. Payments are not enabled.</p></div></section>;
+}

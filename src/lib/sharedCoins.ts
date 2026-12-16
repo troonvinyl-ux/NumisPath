@@ -3,6 +3,8 @@ import { nativeSwishClient, NATIVE_COIN_SPECIALISTS } from '@/lib/nativeSwishInv
 export type RecordData = Record<string, unknown>;
 export const record = (v: unknown): RecordData => v && typeof v === 'object' && !Array.isArray(v) ? v as RecordData : {};
 export const specialists = NATIVE_COIN_SPECIALISTS;
+/** Broad native module counts include adjacent specialists; the NumisPath cabinet is strictly coins. */
+export const NUMISPATH_COIN_SPECIALISTS = ['coins','islamic_silver','coins_uk','coins_world','coins_currency','numismatic'] as const;
 export type CoinEntry = {id:string; tab:string; item:RecordData; listing:RecordData; sortAt:string};
 export type Scope = {userId:string; tenantId:string; owner?:boolean; nicheIds?:string[]; verifiedAt?:number};
 const fail = (error: unknown) => {if(error) throw new Error(String(record(error).message || error));};
@@ -38,7 +40,7 @@ export async function readCoinsForScope(scope:Scope):Promise<CoinEntry[]> {
  const result=await nativeSwishClient(getBackend()).loadInventoryView(scope.tenantId,'coins');
  if(result.error||!result.canonicalCounts)throw new Error(result.error||'Native inventory counts unavailable.');
  await verifyScope(scope);
- return result.items.map(row=>{if(!row.inventoryTab||row.item.tenant_id&&row.item.tenant_id!==scope.tenantId||row.listing?.tenant_id&&row.listing.tenant_id!==scope.tenantId)throw new Error('Canonical inventory scope mismatch.');return {id:row.id,tab:row.inventoryTab,item:row.item,listing:row.listing||{},sortAt:row.sortAt};});
+ return result.items.filter(row=>(NUMISPATH_COIN_SPECIALISTS as readonly string[]).includes(String(row.item.specialist_id))).map(row=>{if(!row.inventoryTab||row.item.tenant_id&&row.item.tenant_id!==scope.tenantId||row.listing?.tenant_id&&row.listing.tenant_id!==scope.tenantId)throw new Error('Canonical inventory scope mismatch.');return {id:row.id,tab:row.inventoryTab,item:row.item,listing:row.listing||{},sortAt:row.sortAt};});
 }
 
 export async function identifyCoin(scope:Scope, images:string[], weight?:number, diameter?:number, islamic=false, suppliedReference=''){

@@ -5,6 +5,12 @@ import { Toaster } from 'sonner';
 import ErrorBoundary from '@/components/features/ErrorBoundary';
 import AppLayout from '@/components/layout/AppLayout';
 import { AccountProvider } from '@/contexts/AccountContext';
+import RouteMetadata from '@/components/layout/RouteMetadata';
+const Transfer=lazy(()=>import('@/pages/Transfer'));
+const Welcome=lazy(()=>import('@/pages/Welcome'));
+const CoinDetail=lazy(()=>import('@/pages/CoinDetail'));
+const Legal=lazy(()=>import('@/pages/Legal'));
+const Support=lazy(()=>import('@/pages/Support'));
 const StudioTest=lazy(()=>import('@/pages/studio/StudioTest'));
 const FenceTrace=lazy(()=>import('@/pages/studio/FenceTrace'));
 const PixelHooverQuad=lazy(()=>import('@/pages/studio/PixelHooverQuad'));
@@ -12,11 +18,11 @@ const Index=lazy(()=>import('@/pages/Index'));
 const Overview=lazy(()=>import('@/pages/Overview'));
 const Identify=lazy(()=>import('@/pages/Identify'));
 const Collection=lazy(()=>import('@/pages/Collection'));
-const Workspace=lazy(()=>import('@/pages/Workspace'));
+const ComingSoon=lazy(()=>import('@/pages/ComingSoon'));
 const Tools=lazy(()=>import('@/pages/Tools'));
 const Auth=lazy(()=>import('@/pages/Auth'));
 const Account=lazy(()=>import('@/pages/Account'));
 const Status=lazy(()=>import('@/pages/Status'));
 const NotFound=lazy(()=>import('@/pages/NotFound'));
 const client=new QueryClient();
-export default function App(){return <QueryClientProvider client={client}><BrowserRouter><AccountProvider><ErrorBoundary><Suspense fallback={<div className="flex min-h-screen items-center justify-center font-serif text-2xl text-primary">Opening NumisPath…</div>}><Routes><Route path="/studio" element={<StudioTest/>}/><Route path="/studio/fence" element={<FenceTrace/>}/><Route path="/studio/pixel-hoover" element={<PixelHooverQuad/>}/><Route path="/" element={<Index/>}/><Route path="/login" element={<Auth/>}/><Route path="/register" element={<Auth/>}/><Route path="/tools" element={<Tools/>}/><Route path="/tools/:slug" element={<Tools/>}/><Route path="/about" element={<Status/>}/><Route path="/status" element={<Status/>}/><Route path="/collection" element={<Navigate to="/app/collection" replace/>}/><Route path="/app" element={<AppLayout/>}><Route index element={<Overview/>}/><Route path="identify" element={<Identify/>}/><Route path="collection" element={<Collection/>}/><Route path="settings" element={<Account/>}/>{['intelligent','research','valuations','sell','orders','messages','reports','supplies'].map(path=><Route key={path} path={path} element={<Workspace key={path}/>}/>)}</Route><Route path="*" element={<NotFound/>}/></Routes></Suspense></ErrorBoundary></AccountProvider><Toaster theme="dark" position="bottom-right" richColors/></BrowserRouter></QueryClientProvider>}
+export default function App(){return <QueryClientProvider client={client}><BrowserRouter><RouteMetadata/><AccountProvider><ErrorBoundary><Suspense fallback={<div className="flex min-h-screen items-center justify-center font-serif text-2xl text-primary">Opening NumisPath…</div>}><Routes><Route path="/studio" element={<StudioTest/>}/><Route path="/studio/fence" element={<FenceTrace/>}/><Route path="/studio/pixel-hoover" element={<PixelHooverQuad/>}/><Route path="/" element={<Index/>}/><Route path="/login" element={<Auth/>}/><Route path="/register" element={<Auth/>}/><Route path="/forgot-password" element={<Auth/>}/><Route path="/reset-password" element={<Auth/>}/><Route path="/transfer" element={<Transfer/>}/><Route path="/privacy" element={<Legal/>}/><Route path="/terms" element={<Legal/>}/><Route path="/support" element={<Support/>}/><Route path="/tools" element={<Tools/>}/><Route path="/tools/:slug" element={<Tools/>}/><Route path="/about" element={<Navigate to="/" replace/>}/> <Route path="/status" element={<Status/>}/><Route path="/collection" element={<Navigate to="/app/collection" replace/>}/><Route path="/app" element={<AppLayout/>}><Route index element={<Overview/>}/><Route path="identify" element={<Identify/>}/><Route path="collection" element={<Collection/>}/><Route path="collection/:id" element={<CoinDetail/>}/><Route path="welcome" element={<Welcome/>}/><Route path="transfer" element={<Navigate to="/transfer" replace/>}/><Route path="settings" element={<Account/>}/>{['intelligent','research','valuations','sell','orders','messages','reports','supplies','photoqueue'].map(path=><Route key={path} path={path} element={<ComingSoon key={path}/>}/>)}</Route><Route path="*" element={<NotFound/>}/></Routes></Suspense></ErrorBoundary></AccountProvider><Toaster theme="dark" position="bottom-right" richColors/></BrowserRouter></QueryClientProvider>}

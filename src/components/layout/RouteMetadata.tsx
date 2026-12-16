@@ -1,0 +1,13 @@
+import { useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
+const TITLES:Record<string,string>={'/':'Your collection. Beautifully organised.','/register':'Register','/login':'Log in','/forgot-password':'Password recovery','/reset-password':'Reset password','/transfer':'Collection Transfer','/privacy':'Privacy information','/terms':'Terms of use','/support':'Support','/tools':'Free coin collecting tools'};
+export default function RouteMetadata(){
+ const {pathname}=useLocation();
+ useEffect(()=>{
+  document.title='NumisPath — '+(TITLES[pathname]||'Your coin collecting companion');
+  const canonical=document.querySelector<HTMLLinkElement>('link[rel="canonical"]');if(canonical)canonical.href='https://numispath.com'+pathname;
+  const robots=document.createElement('meta');robots.name='robots';robots.content=/^\/(?:app|studio|register|login|forgot-password|reset-password|transfer|status)(?:\/|$)/.test(pathname)?'noindex,nofollow':'index,follow';document.head.append(robots);
+  return()=>robots.remove();
+ },[pathname]);
+ return null;
+}

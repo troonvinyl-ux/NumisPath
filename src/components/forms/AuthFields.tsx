@@ -1,0 +1,7 @@
+import type { UseFormReturn } from 'react-hook-form';
+export interface AuthValues { name:string; email:string; password:string; consent:boolean }
+interface AuthFieldsProps { form:UseFormReturn<AuthValues>; registering:boolean; reset:boolean; forgot:boolean }
+export default function AuthFields({form,registering,reset,forgot}:AuthFieldsProps){
+ const {register,formState:{errors}}=form;
+ return <>{registering&&<label className="block">Full name<input className="field" autoComplete="name" {...register('name')}/>{errors.name&&<span className="mt-2 block text-destructive">{errors.name.message}</span>}</label>}{!reset&&<label className="block">Email<input className="field" type="email" autoComplete="email" {...register('email')}/>{errors.email&&<span className="mt-2 block text-destructive">{errors.email.message}</span>}</label>}{!forgot&&<label className="block">{reset?'New password':'Password'}<input className="field" type="password" autoComplete={registering||reset?'new-password':'current-password'} {...register('password')}/>{errors.password&&<span className="mt-2 block text-destructive">{errors.password.message}</span>}</label>}{registering&&<label className="flex items-start gap-3 leading-6"><input className="mt-1 h-5 w-5 shrink-0" type="checkbox" {...register('consent')}/><span>I accept the terms of use and have read the privacy information.</span>{errors.consent&&<span className="text-destructive">{errors.consent.message}</span>}</label>}</>;
+}

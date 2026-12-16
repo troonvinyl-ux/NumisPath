@@ -1,4 +1,10 @@
-import { LayoutDashboard, ScanLine, Library, Layers, BookOpen, ChartNoAxesCombined, Tag, Package, Mail, ChartPie, ShoppingBag, Calculator, Settings } from 'lucide-react';
-export const NAVIGATION = [
-{label:'Overview',path:'/app',icon:LayoutDashboard}, {label:'Identify',path:'/app/identify',icon:ScanLine}, {label:'My Collection',path:'/app/collection',icon:Library}, {label:'Intelligent Collections',path:'/app/intelligent',icon:Layers}, {label:'Research',path:'/app/research',icon:BookOpen}, {label:'Valuations',path:'/app/valuations',icon:ChartNoAxesCombined}, {label:'Sell',path:'/app/sell',icon:Tag}, {label:'Orders',path:'/app/orders',icon:Package}, {label:'Messages',path:'/app/messages',icon:Mail}, {label:'Reports',path:'/app/reports',icon:ChartPie}, {label:'Supplies',path:'/app/supplies',icon:ShoppingBag}, {label:'Free Tools',path:'/tools',icon:Calculator}, {label:'Settings',path:'/app/settings',icon:Settings}
+import { LayoutDashboard,ScanLine,Library,FileSpreadsheet,Calculator,Settings } from 'lucide-react';
+/** Launch navigation exposes real core routes only; optional workspaces stay explicitly unavailable. */
+export const NAVIGATION=[
+ {label:'Overview',path:'/app',icon:LayoutDashboard},
+ {label:'Identify a coin',path:'/app/identify',icon:ScanLine},
+ {label:'My collection',path:'/app/collection',icon:Library},
+ {label:'Collection transfer',path:'/transfer',icon:FileSpreadsheet},
+ {label:'Free tools',path:'/tools',icon:Calculator},
+ {label:'Account & membership',path:'/app/settings',icon:Settings},
 ];

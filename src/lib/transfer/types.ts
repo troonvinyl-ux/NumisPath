@@ -1,0 +1,7 @@
+export type TransferField='ignore'|'country'|'issuer'|'currency'|'faceValue'|'catalogue'|'numista'|'title'|'type'|'year'|'gregorianYear'|'composition'|'catalogueWeight'|'personalWeight'|'catalogueDiameter'|'personalDiameter'|'catalogueThickness'|'personalThickness'|'mintmark'|'marks'|'quantity'|'grade'|'purchasePrice'|'estimatedValue'|'privateNotes'|'publicNotes'|'internalReference';
+export interface TransferColumn { id:string; index:number; name:string; label:string; occurrence:number; field:TransferField }
+export interface TransferRow { row:number; cells:string[] }
+export interface TransferSheet { name:string; columns:TransferColumn[]; rows:TransferRow[] }
+export interface TransferSpecimen { row:number; key:string; title:string; numista:string; quantity:number; fields:Partial<Record<TransferField,string>>; sourceCells:{column:string;value:string}[]; errors:string[]; identicalOccurrence:number }
+export interface TransferPreview { specimens:TransferSpecimen[]; distinctTypes:number; units:number; repeatTypeRecords:number; identicalRows:number; invalidRows:number; fingerprint:string }
+export const TRANSFER_FIELDS:TransferField[]=['ignore','country','issuer','currency','faceValue','catalogue','numista','title','type','year','gregorianYear','composition','catalogueWeight','personalWeight','catalogueDiameter','personalDiameter','catalogueThickness','personalThickness','mintmark','marks','quantity','grade','purchasePrice','estimatedValue','privateNotes','publicNotes','internalReference'];
