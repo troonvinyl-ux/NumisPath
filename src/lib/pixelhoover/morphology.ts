@@ -44,10 +44,10 @@ function diskPass(mask:Uint8Array,w:number,h:number,r:number,dilate:boolean):Uin
 /** Strong, bounded additive MORPH_CLOSE with an elliptical kernel.
  * Nearby independently detected edge pixels can join the principal contour;
  * distant objects never seed it. Retain only the seed-connected component. */
-export function bridgePerimeter(mask:Uint8Array,w:number,h:number,candidates=mask):{mask:Uint8Array;radius:number;added:number} {
+export function bridgePerimeter(mask:Uint8Array,w:number,h:number,candidates=mask):{mask:Uint8Array;radius:number;added:number;addedFraction:number} {
  let left=w,right=-1,top=h,bottom=-1,area=0;
  for(let p=0;p<mask.length;p++)if(mask[p]){const x=p%w,y=Math.floor(p/w);left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);area++;}
- if(!area)return {mask:mask.slice(),radius:0,added:0};
+ if(!area)return {mask:mask.slice(),radius:0,added:0,addedFraction:0};
  // Scale small fixtures down; normal 110–1024px coins use 15–25px kernels.
  const radius=Math.max(2,Math.min(12,Math.round(Math.min(right-left+1,bottom-top+1)*.065)));
  const vicinity=diskPass(mask,w,h,radius*2,true),seed=Uint8Array.from(mask,(v,p)=>v||(vicinity[p]&&candidates[p])?1:0);
@@ -60,6 +60,7 @@ export function bridgePerimeter(mask:Uint8Array,w:number,h:number,candidates=mas
  while(head<tail){const p=queue[head++],x=p%w,y=Math.floor(p/w);if(x)add(p-1);if(x+1<w)add(p+1);if(y)add(p-w);if(y+1<h)add(p+w);}
  const filled=fillEnclosed(connected,w,h);
  let added=0;for(let p=0;p<mask.length;p++)if(filled[p]&&!mask[p])added++;
- if(added>area*.15)throw new Error('Perimeter bridging would add over 15% of the provisional coin area. Try the original contour method or a clearer photograph.');
- return {mask:filled,radius,added};
+ // A small repair of the rim can close a large interior region. Its area
+ // relative to the incomplete seed is diagnostic, not a reason to discard it.
+ return {mask:filled,radius,added,addedFraction:added/area};
 }

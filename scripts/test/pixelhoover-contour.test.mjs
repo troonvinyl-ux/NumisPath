@@ -95,3 +95,26 @@ test('protected perimeter sweep finishes without changing the immutable binary e
  assert.equal(engine.done,true);assert.equal(engine.stats().remaining,0);assert.deepEqual(engine.mask,initial);assert.deepEqual(engine.world.image.data,photograph);assert.deepEqual(image.data,original);
  assert.ok(engine.robots.some(b=>b.boundaryBounces>0));
 });
+
+test('large perimeter repair completes with a warning rather than rejecting recovered interior',()=>{
+ const width=240,height=240,data=new Uint8ClampedArray(width*height*4);
+ const outline=[{x:45,y:45},{x:130,y:34},{x:195,y:63},{x:205,y:122},{x:186,y:178},{x:135,y:204},{x:59,y:193},{x:34,y:123}];
+ const truth=sdk.polygon.polygonMask(outline,width,height);
+ // A large paper-coloured highlight is connected to the exterior by a narrow
+ // opening. Sealing only the opening restores a large enclosed region.
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  const p=y*width+x,burnout=(x>=65&&x<=170&&y>=70&&y<=170)||(x>=170&&y>=112&&y<=125);
+  data.set(truth[p]&&!burnout?[100,105,110,255]:[232,232,232,255],p*4);
+ }
+ const before=data.slice(),image={width,height,data},result=sdk.detect.detectHooverCoin(image,true),d=result.detection;
+ assert.ok(d.bridgedAreaFraction>.15,'This would have triggered the previous hard limit');
+ assert.match(d.warnings.join(' '),/Large perimeter repair/);
+ assert.equal(result.removal[120*width+120],0,'Restore the enclosed bright interior');
+ assert.equal(result.removal[118*width+194],0,'Restore the broken rim opening');
+ assert.equal(result.removal[10*width+10],1,'Outside background remains transparent');
+ assert.ok(d.bridgeRadius<=12&&sdk.polygon.simplePolygon(d.fullPolygon));
+ const mask=sdk.polygon.polygonMask(d.fullPolygon,width,height),exported=sdk.render.isolateHoover(image,result.removal);
+ for(let p=0;p<mask.length;p++){assert.equal(result.removal[p],1-mask[p]);assert.equal(exported.data[p*4+3],mask[p]?255:0);if(mask[p])assert.deepEqual(exported.data.subarray(p*4,p*4+4),before.subarray(p*4,p*4+4));}
+ const engine=new sdk.contour.ContourHooverQuad(image,sdk.types.DEFAULT_HOOVER_OPTIONS),saved=engine.mask.slice();finish(engine);
+ assert.deepEqual(engine.mask,saved);assert.equal(engine.stats().remaining,0);assert.deepEqual(data,before);
+});

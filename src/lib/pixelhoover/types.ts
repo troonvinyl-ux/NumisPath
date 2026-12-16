@@ -2,13 +2,13 @@ export interface HooverRaster { width:number; height:number; data:Uint8ClampedAr
 export interface HooverPoint { x:number; y:number }
 export interface HooverOptions { saturation:number; brightness:number; brush:number; mode?:'contour'|'protected'|'hsv' }
 export const DEFAULT_HOOVER_OPTIONS:HooverOptions={saturation:38,brightness:45,brush:8,mode:'protected'};
-export const PIXEL_HOOVER_VERSION='pixel-hoover-quad-1.3.0';
+export const PIXEL_HOOVER_VERSION='pixel-hoover-quad-1.3.1';
 export interface HooverRegion { left:number; top:number; right:number; bottom:number }
 export interface HooverDetection {
  polygon:HooverPoint[]; fullPolygon:HooverPoint[]; bounds:HooverRegion; crop:HooverRegion;
  centroid:HooverPoint; originalCentroid:HooverPoint; trimTop:number; trimBottom:number;
  backgroundLab:{l:number;a:number;b:number}; threshold:number; separation:number;
- bridgeRadius?:number; bridgedAnalysisPixels?:number;
+ bridgeRadius?:number; bridgedAnalysisPixels?:number; bridgedAreaFraction?:number;
  edgeSupportedAnalysisPixels?:number; shadowSuppressedAnalysisPixels?:number;
  analysisWidth:number; analysisHeight:number; detectionMs:number; backgroundRemoved:number; warnings:string[];
 }
