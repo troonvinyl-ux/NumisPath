@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync, mkdtempSync, cpSync, rmSync, existsSync, m
 import { tmpdir } from 'node:os';
 import { resolve, join, dirname } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { applyAndroidStudio } from './apply-android-studio.mjs';
 import { applyPhotoStudio } from './apply-numispath-photo-studio.mjs';
 
 const ROOT = process.cwd();
@@ -194,6 +195,7 @@ try {
   // Use the same local-only photo detector in the generated identification profile.
   for(const p of ['src/lib/localCoinMask.mjs','src/lib/localCoinMask.d.mts','src/lib/localCoinPhoto.worker.ts','src/lib/localCoinPhoto.ts','src/lib/localHooverPersistence.ts','src/hooks/useCoinStudio.ts','src/types/localCoinPhoto.ts','src/lib/coinResultPresentation.ts','src/components/features/CoinResult.tsx','src/components/features/coin-result.css']){mkdirSync(dirname(join(source,p)),{recursive:true});write(p,readFileSync(join(ROOT,p),'utf8'));}
   edit('src/pages/Identify.tsx',applyPhotoStudio);
+  applyAndroidStudio(edit,replaceOnce);
 
   // Use the protected local engine in the production item and listing studio.
   write('src/lib/itemStudio.ts',readFileSync(join(ROOT,'scripts/overlays/itemStudio.ts'),'utf8'));

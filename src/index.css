@@ -26,3 +26,5 @@ button:disabled { opacity:.45; cursor:not-allowed; }
 .panel { @apply rounded-lg border border-border bg-secondary; }
 }
 
+
+.skip-link{position:fixed;top:8px;left:8px;z-index:1100;padding:10px 15px;background:hsl(var(--background));color:hsl(var(--foreground));transform:translateY(-200%)}.skip-link:focus{transform:none}.coin-photo-surface{background:#fff}

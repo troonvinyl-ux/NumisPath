@@ -1,0 +1,29 @@
+import {useEffect,useRef,useState} from 'react';
+import {getBackend} from '@/lib/backend';
+import {coinScope,verifyScope} from '@/lib/sharedCoins';
+import {localHooverPresentation,persistLocalHoover} from '@/lib/localHooverPersistence';
+import {prepareLocalCoin} from '@/lib/localCoinPhoto';
+interface Props {id:string;original:string;attributes:Record<string,unknown>;label:string;onSaved:()=>Promise<unknown>}
+export default function ExistingCoinPhoto({id,original,attributes,label,onSaved}:Props){
+ const entries=attributes._numispath_pixel_hoover,stored=entries&&typeof entries==='object'?Object.values(entries).map(v=>localHooverPresentation(original,v)).find(Boolean):undefined;
+ const [preview,setPreview]=useState<string>(),[showOriginal,setShowOriginal]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
+ const active=useRef<AbortController>(),url=useRef<string>();
+ useEffect(()=>()=>{active.current?.abort();if(url.current)URL.revokeObjectURL(url.current);},[]);
+ const apply=async()=>{
+  if(active.current)return;const controller=new AbortController();active.current=controller;setBusy(true);setMessage('');
+  try{const scope=await coinScope(),sb=getBackend();await verifyScope(scope);
+   const read=await sb.from('items').select('media').eq('id',id).eq('tenant_id',scope.tenantId).maybeSingle();
+   if(read.error||!Array.isArray(read.data?.media)||!read.data.media.includes(original))throw new Error('Original photograph association could not be verified.');
+   const path=decodeURIComponent(new URL(original).pathname).split('/storage/v1/object/public/item-images/')[1];
+   if(!path?.startsWith(id+'/')||sb.storage.from('item-images').getPublicUrl(path).data.publicUrl!==original)throw new Error('This photo is not a verified original in the shared item image bucket.');
+   const response=await fetch(original,{signal:controller.signal});if(!response.ok)throw new Error('Original photograph unavailable.');
+   const file=await response.blob(),photo=await prepareLocalCoin(file,controller.signal);if(photo.status!=='ready')throw new Error(photo.message);
+   if(controller.signal.aborted){URL.revokeObjectURL(photo.url);return;}
+   if(url.current)URL.revokeObjectURL(url.current);url.current=photo.url;setPreview(photo.url);setShowOriginal(false);
+   await persistLocalHoover(sb,scope.tenantId,id,[{originalUri:original,original:file,photo}],async()=>{controller.signal.throwIfAborted();await verifyScope(scope);});
+   await onSaved();if(!controller.signal.aborted)setMessage('NumisEdge saved. Original retained.');
+  }catch(error){if(!controller.signal.aborted)setMessage(error instanceof Error?error.message:'Photo adjustment unavailable. Original retained.');}
+  finally{active.current=undefined;if(!controller.signal.aborted)setBusy(false);}
+ };
+ return <figure><img className="aspect-square w-full rounded border border-border bg-white object-contain" src={showOriginal?original:preview??stored??original} alt={label}/><figcaption className="mt-2 text-sm text-muted-foreground">{label}</figcaption><div className="mt-2 flex flex-wrap gap-2"><button className="secondary-button" disabled={busy} onClick={()=>void apply()}>{busy?'Applying NumisEdge…':'Apply NumisEdge'}</button>{(preview||stored)&&<button className="secondary-button" onClick={()=>setShowOriginal(v=>!v)}>{showOriginal?'View prepared':'View original'}</button>}</div>{message&&<p role="status" className="mt-2 text-sm">{message}</p>}</figure>;
+}

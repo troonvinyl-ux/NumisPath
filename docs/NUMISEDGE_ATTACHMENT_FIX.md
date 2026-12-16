@@ -1,0 +1,9 @@
+# NumisEdge protected attachment refinement (Pixel Hoover 1.8.1)
+
+The baseline is the protected Pixel Hoover Quad 1.8.0 segmentation. It still protects the interior, retains genuine irregular edges, fills enclosed regions and uses the existing dark, paper, texture and chromatic shadow refinements. The colour-gated 11×11 elliptical opening occurs before the existing closing stage; enclosed holes are filled from the image border. For distinctly coloured backgrounds the final exterior-connected cleanup uses source chromaticity, morphological proposals, and (for circularity > 0.82) a robust fitted ellipse as a proposal only. It never replaces the outline with a fitted ellipse or applies unconditional inward erosion. Unconfirmed rim pixels stay as in the baseline. Neutral and similar-colour backgrounds continue through the baseline algorithm; results must be inspected against original photos.
+
+Mobile Studio is an independent body-portal viewport with manual shutter, rear camera, library fallback, retake, torch where supported, and hardware or digital zoom. The generated SWISH web profile uses the same full-screen shared Studio capture overlay directly on Identify Coin.
+
+Original images and catalogue attribution remain intact. New transparent and white presentation derivatives are linked in the existing _numispath_pixel_hoover metadata. Existing record photo adjustment requires an authorised, verified original in the existing item-scoped image bucket. No new database, API, paid image endpoint or live eBay update.
+
+Regression acceptance: run node --test scripts/test/*.test.mjs, TypeScript check and build. Before rollout, re-test the real 1912 penny from original photographs on a phone (not its screenshot) and several hammered, chipped, square and dark-patina coins. Check the original/white image comparison and confirm only background pixels were removed. Simulated camera fixtures do not establish real-device acceptance.

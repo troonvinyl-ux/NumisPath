@@ -1,3 +1,4 @@
+import { persistLocalHoover } from '@/lib/localHooverPersistence';
 import { getBackend } from '@/lib/backend';
 import { nativeSwishClient, NATIVE_COIN_SPECIALISTS } from '@/lib/nativeSwishInventory';
 export type RecordData = Record<string, unknown>;
@@ -83,23 +84,8 @@ export async function saveCoin(scope:Scope,id:string,candidate:RecordData,raw:Re
  * never replace media, attribution, eBay selections or tenant ownership. */
 export async function saveHooverStudio(scope:Scope,id:string,slots:readonly {index:number;photo:Extract<import('@/types/localCoinPhoto').LocalCoinAttempt,{status:'ready'}>;original:Blob}[]){
  const sb=getBackend();await verifyScope(scope);
- const read=()=>sb.from('items').select('id,tenant_id,media,attributes,updated_at').eq('tenant_id',scope.tenantId).eq('id',id).maybeSingle();
- const fresh=await read();fail(fresh.error);const row=fresh.data;
- if(!row||!row.updated_at||!Array.isArray(row.media)||row.media.length!==2)throw new Error('Saved original pair unavailable.');
- const media=[...row.media],attrs=record(row.attributes),entries={...record(attrs._numispath_pixel_hoover)};
- for(const {index,photo,original} of slots){
-  if((index!==0&&index!==1)||photo.blob.type!=='image/png'||!/^pixel-hoover-quad-\d+\.\d+\.\d+$/.test(photo.version))throw new Error('Invalid local studio presentation.');
-  const face=index===0?'obverse':'reverse',originalUri=media[index];if(typeof originalUri!=='string')throw new Error('Original photo association unavailable.');
-  const base=new URL(originalUri);const prefix='/storage/v1/object/public/item-images/'+id+'/';
-  if(base.protocol!=='https:'||!decodeURIComponent(base.pathname).startsWith(prefix+(index+1)+'_'+face+'.'))throw new Error('Original photo association changed.');
-  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await original.arrayBuffer())),v=>v.toString(16).padStart(2,'0')).join('');
-  const path=id+'/'+face+'_hoover_'+hash.slice(0,20)+'_'+photo.version+'.png';
-  await verifyScope(scope);const uploaded=await sb.storage.from('item-images').upload(path,photo.blob,{contentType:'image/png',upsert:true});fail(uploaded.error);
-  const enhancedUri=sb.storage.from('item-images').getPublicUrl(path).data.publicUrl;
-  entries[face]={status:'ready',version:photo.version,originalUri,enhancedUri,sourceHash:hash,width:photo.width,height:photo.height,warnings:photo.warnings,background:'transparent',method:'pixel-hoover'};
- }
- await verifyScope(scope);const updated=await sb.from('items').update({attributes:{...attrs,_numispath_pixel_hoover:entries}}).eq('tenant_id',scope.tenantId).eq('id',id).eq('updated_at',row.updated_at).select('id').maybeSingle();fail(updated.error);if(!updated.data)throw new Error('Originals saved; record changed before studio linking.');
- const verified=await read();fail(verified.error);if(JSON.stringify(verified.data?.media)!==JSON.stringify(media))throw new Error('Original pair changed during studio linking.');
- const linked=record(record(verified.data?.attributes)._numispath_pixel_hoover);
- for(const {index} of slots){const face=index===0?'obverse':'reverse';if(record(linked[face]).enhancedUri!==record(entries[face]).enhancedUri)throw new Error('Studio link readback failed.');}
+ const fresh=await sb.from('items').select('id,media').eq('tenant_id',scope.tenantId).eq('id',id).maybeSingle();fail(fresh.error);
+ const media=fresh.data?.media;if(!Array.isArray(media)||media.length!==2)throw new Error('Saved original pair unavailable.');
+ const mapped=slots.map(({index,photo,original})=>{const originalUri=media[index];if((index!==0&&index!==1)||typeof originalUri!=='string')throw new Error('Original photo association unavailable.');return {originalUri,photo,original};});
+ await persistLocalHoover(sb,scope.tenantId,id,mapped,()=>verifyScope(scope));
 }
