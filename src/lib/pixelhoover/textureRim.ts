@@ -52,6 +52,17 @@ export function refineTextureRim(image:HooverRaster,w:number,h:number,outline:Ho
   let sum=0;for(let k=-2;k<=2;k++)sum+=tmp[Math.min(h-1,Math.max(0,y+k))*w+x];
   rough[y*w+x]=sum/5;
  }
+ // Verify that texture is a property of the photograph's background, not
+ // merely a strong intensity edge or fine detail inside the coin. Smooth
+ // paper, gentle grain, and genuinely clipped solid-background coins must
+ // keep the original protected contour.
+ const border:number[]=[];
+ const inset=Math.min(8,Math.floor(Math.min(w,h)/12));
+ for(let x=inset;x<w-inset;x+=4){border.push(rough[inset*w+x],rough[(h-1-inset)*w+x]);}
+ for(let y=inset;y<h-inset;y+=4){border.push(rough[y*w+inset],rough[y*w+w-1-inset]);}
+ border.sort((a,b)=>a-b);
+ const backgroundTexture=border[Math.floor(border.length*.5)]??0;
+ if(backgroundTexture<7||(border[Math.floor(border.length*.25)]??0)<4)return;
  const stride=Math.ceil(maxR)+12,band=Math.min(35,Math.max(8,Math.round(radius*.13))),sample=new Float32Array(count*stride),signal=new Float32Array(count*stride),scores=new Float32Array(count*stride).fill(-1e6);
  const sampleAt=(x:number,y:number)=>{
   x=Math.min(w-1,Math.max(0,x-.5));y=Math.min(h-1,Math.max(0,y-.5));
@@ -73,7 +84,7 @@ export function refineTextureRim(image:HooverRaster,w:number,h:number,outline:Ho
    for(let k=2;k<=8;k++){outside+=signal[row+r+k];inside+=signal[row+r-k];}
    outside/=7;inside/=7;
    const contrast=outside-inside,score=1.2*contrast+3*Math.log((outside+2)/(inside+2))-.035*(outer[i]-r);
-   if(outside>=4&&contrast>=1.5&&outside>=inside*1.25){
+   if(outside>=Math.max(4,backgroundTexture*.4)&&contrast>=1.5&&outside>=inside*1.25){
     scores[row+r]=score;best=Math.max(best,score);
    }else scores[row+r]=-1-.025*Math.abs(outer[i]-r);
   }
@@ -114,11 +125,32 @@ export function refineTextureRim(image:HooverRaster,w:number,h:number,outline:Ho
  let selected=0;
  for(let i=0;i<count;i++)if(scores[i*stride+bestPath[i]]>=3)selected++;
  if(selected/count<.55)return;
- const radii=Float32Array.from(bestPath,(r,i)=>Math.min(outer[i],r+2));
- // Smooth narrow inward notches conservatively without shaving the selected rim.
+ const supported=new Uint8Array(count);
+ const radii=Float32Array.from(bestPath,(r,i)=>{
+  const row=i*stride;
+  let inside=0,outside=0;
+  for(let k=4;k<=8;k++){inside+=signal[row+r-k];outside+=signal[row+r+k];}
+  inside/=5;outside/=5;
+  // Refine only when rough substrate persists outward and the adjacent
+  // inner strip is substantially smoother. Keep a margin on uncertain
+  // arcs, especially bright highlights and genuinely irregular chips.
+  if(scores[row+r]<3||outside<Math.max(5,backgroundTexture*.45)||outside-inside<3||outside<inside*1.45)return Math.min(outer[i],r+2);
+  supported[i]=1;
+  const cut=inside+.55*(outside-inside);
+  let edge=r+2;
+  while(edge>r-3&&(signal[row+edge-1]+signal[row+edge]+signal[row+edge+1])/3>=cut)edge--;
+  return Math.min(outer[i],Math.max(r-2,Math.min(r+2,edge+1)));
+ });
+ // Locally remove narrow outward spikes only where the texture transition
+ // is credible. Broad changes in flan radius are not constrained to a circle.
+ // Weak arcs get outward-only smoothing to avoid cutting uncertain metal.
  const result:HooverPoint[]=Array.from(radii,(r,i)=>{
-  const a=radii[(i+count-2)%count],b=radii[(i+count-1)%count],c=radii[(i+1)%count],d=radii[(i+2)%count];
-  const safe=Math.min(outer[i]+2,Math.max(r,(a+2*b+3*r+2*c+d)/9));
+  const at=(k:number)=>radii[(i+count+k)%count];
+  const neighbourhood=[at(-3),at(-2),at(-1),r,at(1),at(2),at(3)].sort((a,b)=>a-b);
+  const median=neighbourhood[3],mean=(at(-3)+2*at(-2)+3*at(-1)+4*r+3*at(1)+2*at(2)+at(3))/16;
+  const nearbySupport=supported[(i+count-1)%count]+supported[i]+supported[(i+1)%count];
+  const smoothed=nearbySupport===3?Math.max(r-2,Math.min(r+2,(median+mean)/2)):Math.max(r,Math.min(r+2,mean));
+  const safe=Math.min(outer[i]+2,smoothed);
   return {x:Math.max(0,Math.min(w,centre.x+cos[i]*safe)),y:Math.max(0,Math.min(h,centre.y+sin[i]*safe))};
  });
  const removedArea=area-Math.abs(polygonArea(result));

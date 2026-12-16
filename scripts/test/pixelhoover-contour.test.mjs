@@ -62,7 +62,7 @@ test('default protected segmentation recovers blown-out metallic rim and removes
  assert.ok(d.edgeSupportedAnalysisPixels>0&&d.shadowSuppressedAnalysisPixels>0&&d.bridgeRadius>=7&&d.bridgeRadius<=12);
  let beforeLost=0,afterLost=0,beforeExtra=0,afterExtra=0;
  for(let p=0;p<truth.length;p++){if(truth[p]){beforeLost+=base.removal[p];afterLost+=result.removal[p];}else{beforeExtra+=1-base.removal[p];afterExtra+=1-result.removal[p];}}
- assert.ok(beforeLost>0);assert.equal(afterLost,0,'All known coin pixels retained in this synthetic fixture');assert.ok(afterExtra<beforeExtra,'Attached background reduced');
+ assert.ok(beforeLost>0);assert.equal(afterLost,0,'All known coin pixels retained in this synthetic fixture');assert.equal(d.textureRimSupport,undefined,'Smooth substrate cannot trigger texture trimming');assert.ok(afterExtra<beforeExtra,'Attached background reduced');
  const mask=sdk.polygon.polygonMask(d.fullPolygon,w,h),output=sdk.render.isolateHoover(image,result.removal);
  for(let p=0;p<mask.length;p++){assert.equal(result.removal[p],1-mask[p]);assert.equal(output.data[p*4+3],mask[p]?255:0);if(mask[p])assert.deepEqual(output.data.subarray(p*4,p*4+4),before.subarray(p*4,p*4+4));}
  assert.deepEqual(image.data,before);
@@ -133,7 +133,7 @@ test('median texture filtering, binary smoothing and guarded halo erosion remove
  assert.equal(spikes.filter(p=>!newMask.removal[p]).length,0,'All seven attached grey streaks are transparent');
  let extraOld=0,extraNew=0,lost=0;
  for(let p=0;p<truth.length;p++){if(truth[p])lost+=newMask.removal[p];else{extraOld+=1-oldMask.removal[p];extraNew+=1-newMask.removal[p];}}
- assert.equal(lost,0,'No known coin pixels lost');assert.ok(extraNew<extraOld*.03,'Background fringe reduced by more than 97%');
+ assert.equal(lost,0,'No known coin pixels lost');assert.equal(newMask.detection.textureRimSupport,undefined,'Fine paper grain alone is insufficient evidence for texture trimming');assert.ok(extraNew<extraOld*.03,'Background fringe reduced by more than 97%');
  assert.ok(newMask.detection.smoothedFringePixels>0&&newMask.detection.shavedHaloPixels>0&&newMask.detection.guardedRimPixels>0);
  const binary=sdk.polygon.polygonMask(newMask.detection.fullPolygon,width,height),isolated=sdk.render.isolateHoover(image,newMask.removal);
  for(let p=0;p<binary.length;p++){assert.equal(isolated.data[p*4+3],binary[p]?255:0);if(binary[p])assert.deepEqual(isolated.data.subarray(p*4,p*4+4),original.subarray(p*4,p*4+4));}
@@ -149,7 +149,7 @@ test('visible clipped coin can be exported at each photograph edge with diagnost
   const truth=sdk.polygon.polygonMask(rotated,width,height),data=new Uint8ClampedArray(width*height*4);
   for(let p=0;p<truth.length;p++)data.set(truth[p]?[125,115,105,255]:[230,230,230,255],p*4);
   const original=data.slice(),image={width,height,data},result=sdk.detect.detectHooverCoin(image,true,true),d=result.detection;
-  assert.deepEqual(d.edgeContacts,[expected[turn]]);
+  assert.deepEqual(d.edgeContacts,[expected[turn]]);assert.equal(d.textureRimSupport,undefined,'An intensity step alone is not textured substrate');
   assert.match(d.warnings.join(' '),/visible portion can be exported/);
   assert.ok(d.fullPolygon.every(p=>p.x>=0&&p.x<=width&&p.y>=0&&p.y<=height));
   const binary=sdk.polygon.polygonMask(d.fullPolygon,width,height),exported=sdk.render.isolateHoover(image,result.removal);
