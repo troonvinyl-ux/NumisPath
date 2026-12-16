@@ -1,6 +1,6 @@
 # Pixel Hoover Quad — independent Studio experiment
 
-Route: `/studio/pixel-hoover`. Version: `pixel-hoover-quad-1.3.1`.
+Route: `/studio/pixel-hoover`. Version: `pixel-hoover-quad-1.4.0`.
 
 ## Irregular contour + separate foreground sweep
 
@@ -28,6 +28,17 @@ LAB/Otsu cannot guarantee separation of all patina, shadows and similar-coloured
 5. Keep the four robots on a separate dust mask. During the bounce phase, detect the first polygon-segment intersection or actual centroid-divider collision, reflect the velocity vector using the struck edge normal, and reject unsafe reflected paths. The existing directed-coverage and counted reseed phases preserve deterministic completion inside owned, opaque mask cells. Robots can never write the export alpha mask.
 
 Telemetry identifies edge-supported signal pixels, neutral shadow candidates suppressed, the closing radius and additional protected analytical pixels and percentage of provisional area. These are diagnostic counts, not an accuracy score. The exact physical perimeter cannot be guaranteed where rim and background are visually indistinguishable; false retention of background is possible, particularly around genuine chips or attached shadows.
+
+## Default rim cleanup (switchable comparison)
+
+**Remove paper texture and halo (conservative)** is enabled by default in Protected Perimeter mode. Switch it off and apply the cleaning rules to compare the preceding protected-mask method on the unchanged source.
+
+- Sample the original photo into LAB analysis channels and apply a true 5×5 median filter before background differences and Sobel gradients. Keep unfiltered source evidence separately, including coherent bright specular rim steps; never filter photographic output pixels.
+- After additive closing and hole filling, apply a separable 15×15 binomial Gaussian to the binary mask and threshold at greater than 128/255, producing only binary values. Propose a two-analysis-pixel elliptical erosion of the result to shave thin halo. High-confidence source-supported boundary pixels veto smoothing and erosion, rather than blindly shaving the physical rim; restore strongly supported median-filtered corners within two adjacent analysis pixels and fill any enclosed holes again.
+- Re-extract the validated irregular polygon from the cleaned mask. The final full-resolution photo is cut using only this filled polygon, with no change to interior RGBA and exactly zero exterior alpha. Robots remain separate and use the updated polygon for collision.
+- Telemetry separately reports smoothed fringe, shaved halo, evidence-protected rim and restored rim pixels. These are analytical operations, not proof of physical accuracy. Pixel widths refer to the capped analysis resolution, not necessarily the original photograph.
+
+A known-mask synthetic noisy-paper control with seven grey streaks retains 49 unwanted streak pixels with cleanup off and zero with it on; total retained background drops from 729 to 10 pixels, with no known coin pixels removed in this control. This does not guarantee every physical rim or paper texture is correctly separated. A narrow real metal projection and a similar-coloured background streak can be indistinguishable.
 
 ## Preserved HSV comparison foundation
 
@@ -62,7 +73,7 @@ No AI, external processing API, paid service, server upload, authentication, dat
 
 The original yellow-background coin photograph is NOT present in this repository. The initial demo is synthetic and must not be reported as a successful real-photo test. The remaining real photographs are the existing `/studio/samples/01.jpg`–`10.jpg` collection, with no verified reference masks for this algorithm.
 
-The two Pixel Hoover unit suites were executed locally on the pinned GitHub sources using Node 24 native TypeScript stripping in place of the normal TypeScript loader: 35 tests passed. The added large-repair fixture closes a narrow opening into an extensive background-coloured interior; the 92.0% expansion is warned about but completes with an immutable binary export mask. A generated irregular metallic control with known ground truth lost 644 true material pixels in the LAB-only comparison and zero in protected mode; outside-mask retained pixels decreased from 356 to 95. This is a synthetic control, not a real-coin benchmark. The default bundled yellow synthetic control also completed with zero unswept dust. Full production builds, browser automation and the original real photograph remain unverified.
+The two Pixel Hoover unit suites were executed locally on the pinned GitHub sources using Node 24 native TypeScript stripping in place of the normal TypeScript loader: 36 tests passed. The added large-repair fixture closes a narrow opening into an extensive background-coloured interior; the 92.0% expansion is warned about but completes with an immutable binary export mask. A generated irregular metallic control with known ground truth lost 644 true material pixels in the LAB-only comparison and zero in protected mode; outside-mask retained pixels decreased from 356 to 95. This is a synthetic control, not a real-coin benchmark. The default bundled yellow synthetic control also completed with zero unswept dust. Full production builds, browser automation and the original real photograph remain unverified.
 
 ### Run locally / CI
 

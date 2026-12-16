@@ -20,13 +20,14 @@ export function labDifference(image:HooverRaster,background:LabColour):LabDiffer
 
 export interface ProtectedSignal extends LabDifference {
  colour:Float32Array; edge:Float32Array; shadowSuppressed:number;
+ rawDifference:Float32Array; rimEvidence:Uint8Array;
 }
 /** LAB absolute background difference plus Sobel rim evidence. All operations
  * are on analysis buffers, never on the photograph. Edge evidence only helps
  * pixels with some original contrast, avoiding a symmetric exterior halo. */
-export function protectedForegroundSignal(image:HooverRaster,background:LabColour):ProtectedSignal {
+export function protectedForegroundSignal(image:HooverRaster,background:LabColour,filterTexture=true):ProtectedSignal {
  const scale=Math.min(1,1024/Math.max(image.width,image.height)),width=Math.max(1,Math.round(image.width*scale)),height=Math.max(1,Math.round(image.height*scale)),n=width*height;
- const light=new Float32Array(n),a=new Float32Array(n),b=new Float32Array(n),raw=new Float32Array(n),opaque=new Uint8Array(n);
+ let light=new Float32Array(n),a=new Float32Array(n),b=new Float32Array(n);const raw=new Float32Array(n),opaque=new Uint8Array(n);
  let peak=0;
  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
   const sx=Math.min(image.width-1,Math.floor((x+.5)*image.width/width)),sy=Math.min(image.height-1,Math.floor((y+.5)*image.height/height)),i=(sy*image.width+sx)*4,p=y*width+x;
@@ -34,7 +35,22 @@ export function protectedForegroundSignal(image:HooverRaster,background:LabColou
   light[p]=c.l;a[p]=c.a;b[p]=c.b;opaque[p]=image.data[i+3]?1:0;
   raw[p]=Math.hypot(c.l-background.l,c.a-background.a,c.b-background.b);peak=Math.max(peak,raw[p]);
  }
- const colour=new Float32Array(n),edge=new Float32Array(n);
+ const rawDifference=raw.slice(),originalLight=light,originalA=a,originalB=b;
+ // 5x5 median on LAB analysis channels, retaining source evidence separately.
+ if(filterTexture){
+  const l2=new Float32Array(n),a2=new Float32Array(n),b2=new Float32Array(n),lv=new Float32Array(25),av=new Float32Array(25),bv=new Float32Array(25);
+  // In-place order selection avoids fully sorting 25 samples for each channel.
+  function median25(v:Float32Array):number{let lo=0,hi=24;while(lo<hi){const pivot=v[(lo+hi)>>1];let i=lo,j=hi;while(i<=j){while(v[i]<pivot)i++;while(v[j]>pivot)j--;if(i<=j){const t=v[i];v[i++]=v[j];v[j--]=t;}}if(12<=j)hi=j;else if(12>=i)lo=i;else break;}return v[12];}
+  peak=0;
+  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+   const p=y*width+x;let k=0;
+   for(let dy=-2;dy<=2;dy++){const row=Math.max(0,Math.min(height-1,y+dy))*width;for(let dx=-2;dx<=2;dx++){const q=row+Math.max(0,Math.min(width-1,x+dx));lv[k]=light[q];av[k]=a[q];bv[k++]=b[q];}}
+   l2[p]=median25(lv);a2[p]=median25(av);b2[p]=median25(bv);
+   raw[p]=Math.hypot(l2[p]-background.l,a2[p]-background.a,b2[p]-background.b);peak=Math.max(peak,raw[p]);
+  }
+  light=l2;a=a2;b=b2;
+ }
+ const colour=new Float32Array(n),edge=new Float32Array(n),rimEvidence=new Uint8Array(n);
  let shadowSuppressed=0;
  // Normalise Sobel to the magnitude of a one-pixel step. Use LAB gradients
  // rather than luminance alone, so coloured patina also supplies rim evidence.
@@ -52,16 +68,20 @@ export function protectedForegroundSignal(image:HooverRaster,background:LabColou
   // Retain sharp steps, chromatic detail and deep darkening as evidence.
   const shadow=chroma<=4.5&&darkening>1.5&&darkening<=28&&gradient<5.5;
   if(shadow)shadowSuppressed++;
+  // Raw coherent material is an independent veto against shaving a real rim.
+  // Require local support, not a single noisy or isolated textured pixel.
+  if(filterTexture&&!shadow&&rawDifference[p]>=3.5){let support=0,contrastSupport=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const nx=x+dx,ny=y+dy;if(nx<0||nx>=width||ny<0||ny>=height)continue;const q=ny*width+nx;if(rawDifference[q]>=Math.max(5,rawDifference[p]*.15))contrastSupport++;if(rawDifference[q]>=3.5&&Math.hypot(originalLight[q]-originalLight[p],originalA[q]-originalA[p],originalB[q]-originalB[p])<=8)support++;}if(support>=4||rawDifference[p]>=25&&support>=3&&contrastSupport>=4){rimEvidence[p]=rawDifference[p]>=Math.max(12,peak*.78)&&support>=3&&contrastSupport>=4?2:1;}}
   colour[p]=shadow?raw[p]*.12:raw[p];
   edge[p]=!shadow&&raw[p]>=2?Math.min(peak,gradient*2.6):0;
+  if(filterTexture&&rimEvidence[p]&&originalLight[p]-background.l>=3){const originalGradient=Math.sqrt(sobel(originalLight,x,y)+sobel(originalA,x,y)+sobel(originalB,x,y));edge[p]=Math.max(edge[p],Math.min(peak,originalGradient*2.6));}
  }
  const smoothed=gaussian(colour,width,height),values=new Float32Array(n);
  let range=0;
  for(let p=0;p<n;p++){
   // Keep exactly background-coloured exterior pixels out of the Sobel halo.
   // An actual identical-colour gap must be repaired by the closed perimeter.
-  values[p]=opaque[p]&&raw[p]>=2?Math.max(smoothed[p],edge[p]):0;
+  values[p]=opaque[p]&&rawDifference[p]>=2?Math.max(smoothed[p],edge[p]):0;
   range=Math.max(range,values[p]);
  }
- return {width,height,values,scaleX:image.width/width,scaleY:image.height/height,range,colour:smoothed,edge,shadowSuppressed};
+ return {width,height,values,scaleX:image.width/width,scaleY:image.height/height,range,colour:smoothed,edge,shadowSuppressed,rawDifference,rimEvidence};
 }

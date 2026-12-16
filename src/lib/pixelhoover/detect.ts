@@ -1,16 +1,17 @@
 import { trimScreenshot } from '@/lib/pixelhoover/screenshot';
 import { borderLab, labDifference, protectedForegroundSignal } from '@/lib/pixelhoover/lab';
-import { bridgePerimeter, closeMask, gaussian, otsu } from '@/lib/pixelhoover/morphology';
+import { bridgePerimeter, cleanPerimeter, closeMask, gaussian, otsu } from '@/lib/pixelhoover/morphology';
 import { approximateContour, centralComponent, externalContour } from '@/lib/pixelhoover/contours';
 import { polygonCentroid, polygonMask } from '@/lib/pixelhoover/polygon';
 import type { HooverDetection, HooverRaster } from '@/lib/pixelhoover/types';
 export interface PreparedCoin { image:HooverRaster; foreground:Uint8Array; removal:Uint8Array; detection:HooverDetection }
-export function detectHooverCoin(original:HooverRaster,protectRim=false):PreparedCoin {
+export function detectHooverCoin(original:HooverRaster,protectRim=false,rimCleanup=true):PreparedCoin {
  const start=performance.now(),{width:w,height:h,data}=original;if(!Number.isInteger(w)||!Number.isInteger(h)||w<16||h<16||w*h>12_000_000||data.length!==w*h*4)throw new Error('Use a photograph of at least 16 pixels per side and at most 12 megapixels.');
- const trim=trimScreenshot(original),background=borderLab(trim.image),protectedSignal=protectRim?protectedForegroundSignal(trim.image,background):undefined,difference=protectedSignal??labDifference(trim.image,background);if(difference.range<5)throw new Error('Coin and background have insufficient LAB contrast. Use a contrasting background.');
+ const trim=trimScreenshot(original),background=borderLab(trim.image),protectedSignal=protectRim?protectedForegroundSignal(trim.image,background,rimCleanup):undefined,difference=protectedSignal??labDifference(trim.image,background);if(difference.range<5)throw new Error('Coin and background have insufficient LAB contrast. Use a contrasting background.');
  const threshold=otsu(protectedSignal?difference.values:gaussian(difference.values,difference.width,difference.height),difference.range),candidates=closeMask(threshold.mask,difference.width,difference.height),selected=centralComponent(candidates,difference.width,difference.height);
  const bridge=protectRim?bridgePerimeter(selected.mask,difference.width,difference.height,candidates):undefined;
- const outline=approximateContour(externalContour(bridge?.mask??selected.mask,difference.width,difference.height));
+ const cleanup=bridge&&protectedSignal&&rimCleanup?cleanPerimeter(bridge.mask,difference.width,difference.height,protectedSignal.rimEvidence):undefined;
+ const outline=approximateContour(externalContour(cleanup?.mask??bridge?.mask??selected.mask,difference.width,difference.height));
  const fullPolygon=outline.map(p=>({x:p.x*difference.scaleX,y:p.y*difference.scaleY+trim.top})),xs=fullPolygon.map(p=>p.x),ys=fullPolygon.map(p=>p.y),bounds={left:Math.floor(Math.min(...xs)),top:Math.floor(Math.min(...ys)),right:Math.ceil(Math.max(...xs)),bottom:Math.ceil(Math.max(...ys))},centroid=polygonCentroid(fullPolygon),warnings:string[]=[];
  if(bounds.left<=0||bounds.right>=w||bounds.top<=trim.top||bounds.bottom>=h-trim.bottom)throw new Error('The contour touches the photograph edge. Include the entire coin with some background around every edge.');
  if(bridge?.added)warnings.push('Protected perimeter retained '+bridge.added+' additional analytical pixels. Narrow genuine chips may also be bridged; inspect against the original.');
@@ -21,6 +22,6 @@ export function detectHooverCoin(original:HooverRaster,protectRim=false):Prepare
  if(!kept)throw new Error('No opaque coin material lies inside the detected contour.');
  let edgeSupported=0;if(protectedSignal)for(let p=0;p<protectedSignal.values.length;p++)if(protectedSignal.edge[p]>protectedSignal.colour[p]&&protectedSignal.values[p]>threshold.threshold)edgeSupported++;
  let originalOpaque=0;for(let p=0;p<w*h;p++)if(data[p*4+3])originalOpaque++;
- const detection:HooverDetection={polygon,fullPolygon,bounds,crop,centroid:{x:centroid.x-crop.left,y:centroid.y-crop.top},originalCentroid:centroid,trimTop:trim.top,trimBottom:trim.bottom,backgroundLab:background,threshold:threshold.threshold,separation:threshold.separation,analysisWidth:difference.width,analysisHeight:difference.height,detectionMs:performance.now()-start,backgroundRemoved:originalOpaque-kept,warnings,bridgeRadius:bridge?.radius,bridgedAnalysisPixels:bridge?.added,bridgedAreaFraction:bridge?.addedFraction,edgeSupportedAnalysisPixels:protectedSignal?edgeSupported:undefined,shadowSuppressedAnalysisPixels:protectedSignal?.shadowSuppressed};
+ const detection:HooverDetection={polygon,fullPolygon,bounds,crop,centroid:{x:centroid.x-crop.left,y:centroid.y-crop.top},originalCentroid:centroid,trimTop:trim.top,trimBottom:trim.bottom,backgroundLab:background,threshold:threshold.threshold,separation:threshold.separation,analysisWidth:difference.width,analysisHeight:difference.height,detectionMs:performance.now()-start,backgroundRemoved:originalOpaque-kept,warnings,bridgeRadius:bridge?.radius,bridgedAnalysisPixels:bridge?.added,bridgedAreaFraction:bridge?.addedFraction,smoothedFringePixels:cleanup?.smoothedAway,shavedHaloPixels:cleanup?.shavedAway,guardedRimPixels:cleanup?.protectedRim,restoredRimPixels:cleanup?.restoredRim,edgeSupportedAnalysisPixels:protectedSignal?edgeSupported:undefined,shadowSuppressedAnalysisPixels:protectedSignal?.shadowSuppressed};
  return {image:{width,height,data:output},foreground,removal,detection};
 }

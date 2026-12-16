@@ -64,3 +64,32 @@ export function bridgePerimeter(mask:Uint8Array,w:number,h:number,candidates=mas
  // relative to the incomplete seed is diagnostic, not a reason to discard it.
  return {mask:filled,radius,added,addedFraction:added/area};
 }
+
+/** Smooth the already-filled protective mask, then propose a two-analysis-pixel
+ * halo erosion. Source-supported rim material can veto either operation.
+ * The final mask remains strictly binary, with all enclosed interior filled. */
+export function cleanPerimeter(mask:Uint8Array,w:number,h:number,evidence:Uint8Array,shave=2):{mask:Uint8Array;smoothedAway:number;shavedAway:number;protectedRim:number;restoredRim:number} {
+ const kernel=[1,14,91,364,1001,2002,3003,3432,3003,2002,1001,364,91,14,1],sum=16384;
+ const tmp=new Float32Array(mask.length),smooth=new Uint8Array(mask.length);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){let v=0;for(let k=-7;k<=7;k++)if(x+k>=0&&x+k<w)v+=mask[y*w+x+k]*kernel[k+7];tmp[y*w+x]=v/sum;}
+ // The binary mask is represented as 0/1, so this is exactly 128/255.
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){let v=0;for(let k=-7;k<=7;k++)if(y+k>=0&&y+k<h)v+=tmp[(y+k)*w+x]*kernel[k+7];smooth[y*w+x]=v/sum>128/255?1:0;}
+ const eroded=shave?diskPass(smooth,w,h,shave,false):smooth;
+ const result=new Uint8Array(mask.length);let protectedRim=0;
+ for(let p=0;p<mask.length;p++){
+  if(!mask[p])continue; // Cleanup proposals initially only shrink the closed contour.
+  if(eroded[p]){result[p]=1;continue;}
+  if(evidence[p]){result[p]=1;protectedRim++;continue;}
+ }
+ // The median filter can remove a genuine corner before the provisional
+ // mask is formed. Restore only strongly supported raw rim pixels touching
+ // the cleaned shape, in at most two single-pixel passes.
+ let restoredRim=0;
+ for(let pass=0;pass<2;pass++){
+  const add=new Uint8Array(mask.length);
+  for(let p=0;p<result.length;p++)if(!result[p]&&evidence[p]===2){const x=p%w,y=Math.floor(p/w);if(x&&result[p-1]||x+1<w&&result[p+1]||y&&result[p-w]||y+1<h&&result[p+w])add[p]=1;}
+  for(let p=0;p<result.length;p++)if(add[p]){result[p]=1;restoredRim++;}
+ }
+ const filled=fillEnclosed(result,w,h);let smoothedAway=0,shavedAway=0;for(let p=0;p<mask.length;p++)if(mask[p]&&!filled[p]){if(smooth[p])shavedAway++;else smoothedAway++;}
+ return {mask:filled,smoothedAway,shavedAway,protectedRim,restoredRim};
+}

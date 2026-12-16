@@ -118,3 +118,25 @@ test('large perimeter repair completes with a warning rather than rejecting reco
  const engine=new sdk.contour.ContourHooverQuad(image,sdk.types.DEFAULT_HOOVER_OPTIONS),saved=engine.mask.slice();finish(engine);
  assert.deepEqual(engine.mask,saved);assert.equal(engine.stats().remaining,0);assert.deepEqual(data,before);
 });
+
+test('median texture filtering, binary smoothing and guarded halo erosion remove noisy grey rim spikes without losing the known coin',()=>{
+ const width=240,height=240,profile=[{x:65,y:44},{x:142,y:35},{x:182,y:55},{x:199,y:86},{x:194,y:117},{x:177,y:135},{x:196,y:153},{x:177,y:189},{x:133,y:205},{x:70,y:195},{x:42,y:148},{x:47,y:94}],truth=sdk.polygon.polygonMask(profile,width,height),data=new Uint8ClampedArray(width*height*4);
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){const p=y*width+x,grain=((x*53+y*97+x*y*17)%17)-8,grey=224+grain;data.set(truth[p]?[135,134,132,255]:[grey,grey,grey,255],p*4);}
+ const spikes=[];
+ for(const y of [62,77,95,114,157,171,184]){
+  let right=0;for(let x=0;x<width;x++)if(truth[y*width+x])right=x;
+  for(let x=right+1;x<=right+7;x++){const p=y*width+x;spikes.push(p);data.set([164,164,164,255],p*4);}
+ }
+ const image={width,height,data},original=data.slice(),oldMask=sdk.detect.detectHooverCoin(image,true,false),newMask=sdk.detect.detectHooverCoin(image,true,true);
+ assert.equal(sdk.types.DEFAULT_HOOVER_OPTIONS.rimCleanup,true);
+ assert.equal(spikes.filter(p=>!oldMask.removal[p]).length,49);
+ assert.equal(spikes.filter(p=>!newMask.removal[p]).length,0,'All seven attached grey streaks are transparent');
+ let extraOld=0,extraNew=0,lost=0;
+ for(let p=0;p<truth.length;p++){if(truth[p])lost+=newMask.removal[p];else{extraOld+=1-oldMask.removal[p];extraNew+=1-newMask.removal[p];}}
+ assert.equal(lost,0,'No known coin pixels lost');assert.ok(extraNew<extraOld*.03,'Background fringe reduced by more than 97%');
+ assert.ok(newMask.detection.smoothedFringePixels>0&&newMask.detection.shavedHaloPixels>0&&newMask.detection.guardedRimPixels>0);
+ const binary=sdk.polygon.polygonMask(newMask.detection.fullPolygon,width,height),isolated=sdk.render.isolateHoover(image,newMask.removal);
+ for(let p=0;p<binary.length;p++){assert.equal(isolated.data[p*4+3],binary[p]?255:0);if(binary[p])assert.deepEqual(isolated.data.subarray(p*4,p*4+4),original.subarray(p*4,p*4+4));}
+ const engine=new sdk.contour.ContourHooverQuad(image,sdk.types.DEFAULT_HOOVER_OPTIONS);assert.deepEqual(engine.mask,newMask.removal);finish(engine);assert.deepEqual(engine.mask,newMask.removal);assert.deepEqual(image.data,original);
+ const comparison=new sdk.contour.ContourHooverQuad(image,{...sdk.types.DEFAULT_HOOVER_OPTIONS,rimCleanup:false});assert.deepEqual(comparison.mask,oldMask.removal);
+});
