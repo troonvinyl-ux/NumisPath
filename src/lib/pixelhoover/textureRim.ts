@@ -21,9 +21,10 @@ export function refineTextureRim(image:HooverRaster,w:number,h:number,outline:Ho
    const ax=a.x-centre.x,ay=a.y-centre.y,t=(ax*ey-ay*ex)/den,u=(ax*dy-ay*dx)/den;
    if(t>0&&u>=0&&u<1)hits.push(t);
   }
-  // A contour with genuine reentrant concavities is not eligible for radial refinement.
-  if(hits.length!==1)return;
-  outer[i]=hits[0];maxR=Math.max(maxR,hits[0]);
+  // Ignore the small repeated crossings created by background fringe; preserve
+  // genuinely deep reentrant concavities by falling back to the original path.
+  if(!hits.length||Math.max(...hits)-Math.min(...hits)>Math.min(35,radius*.13))return;
+  outer[i]=Math.max(...hits);maxR=Math.max(maxR,hits[0]);
  }
  const n=w*h,gray=new Float32Array(n),tmp=new Float32Array(n),smooth=new Float32Array(n),rough=new Float32Array(n);
  for(let y=0;y<h;y++){
@@ -60,7 +61,7 @@ export function refineTextureRim(image:HooverRaster,w:number,h:number,outline:Ho
  const lo=new Int32Array(count),hi=new Int32Array(count);
  for(let i=0;i<count;i++){
   lo[i]=Math.max(10,Math.floor(outer[i])-band);hi[i]=Math.floor(outer[i])+2;
-  for(let r=Math.max(0,lo[i]-12);r<=Math.min(stride-1,hi[i]+10);r++)sample[i*stride+r]=sampleAt(centre.x+cos[i]*r,centre.y+sin[i]*r);
+  for(let r=0;r<stride;r++)sample[i*stride+r]=sampleAt(centre.x+cos[i]*r,centre.y+sin[i]*r);
  }
  let credible=0;
  for(let i=0;i<count;i++){
