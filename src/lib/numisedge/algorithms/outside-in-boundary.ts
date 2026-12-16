@@ -1,5 +1,6 @@
 import type { Algorithm, DiagnosticImage, Raster } from '../core/types';
-import { binary, luminance } from '../core/image-data';
+import { binary } from '../core/image-data';
+import { analysisImage } from '../core/analysis-image';
 import { components } from '../core/mask';
 import { contours, overlay } from '../core/contour';
 
@@ -75,8 +76,8 @@ function markStops(image:Raster,gray:Uint8Array,rows:Stops,cols:Stops):Diagnosti
  for(let x=0;x<w;x++){dot(x,cols.rawStart[x],[80,235,100,255]);dot(x,cols.rawEnd[x]-1,[230,70,255,255]);}
  return {width:w,height:h,data,id:'first-stops',label:'Raw first stops: left cyan, right orange, top green, bottom magenta'};
 }
-export const outsideInBoundary:Algorithm={id:'outside',version:'1.0.0',run(image,p){
- const {width:w,height:h}=image,size=w*h,gray=Uint8Array.from(luminance(image),Math.round);
+export const outsideInBoundary:Algorithm={id:'outside',version:'1.1.0',run(image,p){
+ const {width:w,height:h}=image,size=w*h,analysis=analysisImage(image,p,'709'),gray=analysis.values;
  const occupied=new Set(gray),flat=occupied.size<=2&&p.noiseMode==='auto',band=flat?1:Number(p.comparisonBand),support=flat?1:Number(p.lineSupport),continuity=flat?1:Number(p.continuityLines),gap=flat?0:Number(p.repairRadius);
  const border:number[]=[],inside:number[]=[];
  for(let y=0;y<h;y+=3)for(let x=0;x<w;x+=3){
@@ -94,8 +95,9 @@ export const outsideInBoundary:Algorithm={id:'outside',version:'1.0.0',run(image
  const jointCount=joint.reduce((n,v)=>n+v,0),unionCount=union.reduce((n,v)=>n+v,0),agreement=jointCount/Math.max(1,unionCount);
  const chosen=fill(largest(joint,w,h),w,h),before=chosen.reduce((n,v)=>n+v,0);
  const mask=fill(largest(repair(chosen,union,w,h,gap),w,h),w,h),count=mask.reduce((n,v)=>n+v,0),outline=contours(mask,w,h);
- const diagnostics:DiagnosticImage[]=[markStops(image,gray,rows,cols),binary(image,rowMask,'horizontal-span','Left/right paired stops'),binary(image,colMask,'vertical-span','Top/bottom paired stops'),binary(image,joint,'scan-agreement','Both scan axes agree — before repair'),binary(image,mask,'filled-fence','Filled continuous fence after bounded repair'),{...overlay(image,outline.loops),id:'outside-fence',label:'Outside-in fence on original colour photo'}];
- const warnings=[`8-bit greyscale analysis only; ${polarity===1?'brighter':polarity===-1?'darker':'either-polarity'} first differential ≥ ${threshold}/255. Band ${band}px, line support ${support}, continuity ${continuity}, repair ≤ ${gap}px. Original RGB is not altered.`,'Four outside-in scan directions; no circle fitting or other detector. Paired scanlines can bridge deep concavities and can stop at shadows or inside a weak rim.'];
+ const diagnostics:DiagnosticImage[]=[analysis.diagnostic,markStops(image,gray,rows,cols),binary(image,rowMask,'horizontal-span','Left/right paired stops'),binary(image,colMask,'vertical-span','Top/bottom paired stops'),binary(image,joint,'scan-agreement','Both scan axes agree — before repair'),binary(image,mask,'filled-fence','Filled continuous fence after bounded repair'),{...overlay(image,outline.loops),id:'outside-fence',label:'Outside-in fence on original colour photo'}];
+ const warnings=[`8-bit analysis: ${analysis.description}; ${polarity===1?'brighter':polarity===-1?'darker':'either-polarity'} first differential ≥ ${threshold}/255. Band ${band}px, line support ${support}, continuity ${continuity}, repair ≤ ${gap}px. Original RGB is not altered.`,'Four outside-in scan directions; no circle fitting or other detector. Paired scanlines can bridge deep concavities and can stop at shadows or inside a weak rim.'];
+ if(p.analysisInvert==='on')warnings.push('Inversion reverses transition sign, not magnitude. With automatic or either polarity it cannot by itself improve an absolute edge differential.');
  const atFrame=mask.some((v,i)=>v&&(i%w===0||i%w===w-1||i<w||i>=size-w));
  const failed=count<size*.02||count>size*.90||agreement<.70||!outline.valid||outline.loops.length!==1||atFrame;
  if(agreement<.70)warnings.push('Horizontal and vertical scans disagree too strongly to trust this fence ('+Math.round(agreement*100)+'% shared directional area).');

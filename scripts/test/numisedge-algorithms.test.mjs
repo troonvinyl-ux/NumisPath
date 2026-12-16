@@ -122,3 +122,21 @@ test('outside-in tolerates interior engraved texture on a plain surface',()=>{
  const {image,truth}=fixtures.syntheticFixture('textured',320),r=engine.processImage('outside',image);
  assert.equal(r.success,true);assert.ok(engine.accuracy(r.foregroundMask,truth,320,320).iou>.96);
 });
+
+test('outside-in negative reverses the analysis image but keeps exact automatic-polarity two-colour mask',()=>{
+ const {image,truth}=fixtures.syntheticFixture('circle',160),before=image.data.slice();
+ const baseline=engine.processImage('outside',image),negative=engine.processImage('outside',image,{analysisInvert:'on'});
+ assert.deepEqual(negative.foregroundMask,truth);assert.deepEqual(negative.foregroundMask,baseline.foregroundMask);assert.deepEqual(image.data,before);
+ const a=baseline.diagnosticImages.find(d=>d.id==='analysis-input'),b=negative.diagnosticImages.find(d=>d.id==='analysis-input');
+ for(let i=0;i<a.data.length;i+=4){assert.equal(a.data[i]+b.data[i],255);assert.equal(b.data[i+3],255);}
+});
+test('analysis settings expose genuine channel and tone changes without recolouring the source',()=>{
+ const {image}=fixtures.syntheticFixture('circle',160),before=image.data.slice();
+ const red=engine.processImage('outside',image,{analysisMode:'red channel',analysisTone:'posterize',posterizeLevels:4});
+ const blue=engine.processImage('outside',image,{analysisMode:'blue channel'});
+ assert.equal(red.success,true);assert.equal(blue.success,false);assert.deepEqual(image.data,before);
+ const saturation=engine.processImage('threshold',image,{analysisMode:'saturation map',analysisInvert:'on'});
+ assert.equal(saturation.success,true);assert.deepEqual(image.data,before);
+ assert.throws(()=>engine.processImage('outside',image,{analysisMode:'unknown'}));
+ assert.throws(()=>engine.processImage('threshold',image,{posterizeLevels:2.5}));
+});

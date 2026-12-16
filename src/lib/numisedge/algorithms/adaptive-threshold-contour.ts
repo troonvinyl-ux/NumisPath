@@ -1,15 +1,10 @@
 import type { Algorithm, DiagnosticImage, Raster } from '../core/types';
 import { binary } from '../core/image-data';
+import { analysisImage } from '../core/analysis-image';
 import { components, fillPolygon } from '../core/mask';
 import { contours, overlay } from '../core/contour';
 import { closeEdges } from '../core/gradients';
 
-/** Conventional display grayscale, evaluated only for detection (never output RGB). */
-function grayscale(image:Raster):Float32Array {
- const values=new Float32Array(image.width*image.height);
- for(let i=0;i<values.length;i++){const j=i*4;values[i]=Math.round(.299*image.data[j]+.587*image.data[j+1]+.114*image.data[j+2]);}
- return values;
-}
 function histogram(values:ArrayLike<number>):Uint32Array {
  const counts=new Uint32Array(256);
  for(let i=0;i<values.length;i++)counts[Math.min(255,Math.max(0,Math.round(values[i])))]++;
@@ -47,16 +42,16 @@ function whiteLayer(image:Raster,mask:Uint8Array):DiagnosticImage {
  return {...image,data,id:'white-composite',label:'White outside the selected exterior contour (processing preview)'};
 }
 
-export const adaptiveThresholdContour:Algorithm={id:'threshold',version:'1.0.0',run(image,p){
- const {width:w,height:h}=image,size=w*h,gray=grayscale(image),originalHistogram=histogram(gray);
+export const adaptiveThresholdContour:Algorithm={id:'threshold',version:'1.1.0',run(image,p){
+ const {width:w,height:h}=image,size=w*h,analysis=analysisImage(image,p,'601'),gray=Float32Array.from(analysis.values),originalHistogram=histogram(gray);
  const occupied=originalHistogram.reduce((n,c)=>n+(c>0?1:0),0),kernel=String(p.blurKernel)==='auto'?(occupied<=2?1:5):Number(p.blurKernel);
  const blurred=gaussian(gray,w,h,kernel),counts=histogram(blurred);
  const threshold=String(p.thresholdMode)==='otsu'?otsu(counts):Number(p.fixedThreshold);
  let lower=0,upper=0,lowerSum=0,upperSum=0;
  counts.forEach((c,i)=>{if(i<=threshold){lower+=c;lowerSum+=c*i;}else{upper+=c;upperSum+=c*i;}});
  const separation=lower&&upper?upperSum/upper-lowerSum/lower:0;
- const warnings=[`Gaussian ${kernel} × ${kernel}; ${String(p.thresholdMode)==='otsu'?'Otsu':'fixed'} threshold ${threshold} / 255. Bright/dark polarity is evaluated independently of shape.`,'Grayscale thresholding can miss low-contrast rims, retain shadows, or merge touching objects. No circular fit; inspect the physical edge.'];
- const diagnostics=[monochrome(image,gray,'luminance','Original grayscale (detection only)'),monochrome(image,blurred,'blurred',`Gaussian ${kernel} × ${kernel} grayscale (detection only)`)];
+ const warnings=[`Analysis: ${analysis.description}. Gaussian ${kernel} × ${kernel}; ${String(p.thresholdMode)==='otsu'?'Otsu':'fixed'} threshold ${threshold} / 255. Bright/dark polarity is evaluated independently of shape.`,'Grayscale thresholding can miss low-contrast rims, retain shadows, or merge touching objects. No circular fit; inspect the physical edge.'];
+ const diagnostics=[analysis.diagnostic,monochrome(image,blurred,'blurred',`Gaussian ${kernel} × ${kernel} analysis plane (detection only)`)];
  if(separation<Number(p.minimumContrast))return {mask:new Uint8Array(size),confidence:0,failed:true,warnings:[...warnings,'Insufficient separation between threshold classes; no contour invented.'],diagnostics};
  const bright=Uint8Array.from(blurred,v=>v>threshold?1:0),dark=bright.map(v=>v?0:1);
  diagnostics.push(binary(image,bright,'bright-threshold','Bright-class threshold evidence'),binary(image,dark,'dark-threshold','Dark-class threshold evidence'));

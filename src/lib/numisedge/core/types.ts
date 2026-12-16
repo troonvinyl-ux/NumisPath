@@ -1,4 +1,4 @@
-export const NUMISEDGE_VERSION = '0.4.0-experimental';
+export const NUMISEDGE_VERSION = '0.5.0-experimental';
 export type AlgorithmId = 'colour' | 'region' | 'gradient' | 'texture' | 'radial' | 'outline' | 'threshold' | 'outside';
 export interface Raster { width:number; height:number; data:Uint8ClampedArray }
 export interface Point { x:number; y:number }
