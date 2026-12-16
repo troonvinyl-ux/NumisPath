@@ -1,0 +1,2 @@
+import {defineConfig,devices} from '@playwright/test';
+export default defineConfig({testDir:'./browser',testMatch:'studio-camera.spec.mjs',timeout:60000,use:{baseURL:'http://localhost:5173',trace:'retain-on-failure'},webServer:{command:'npx vite --host 127.0.0.1 --port 5173 --strictPort',url:'http://localhost:5173',reuseExistingServer:!process.env.CI},projects:[{name:'phone-chromium',use:{...devices['Pixel 7']}},{name:'phone-webkit',use:{...devices['iPhone 13']}}]});
