@@ -24,17 +24,19 @@ export function fillEnclosed(mask:Uint8Array,w:number,h:number):Uint8Array {
 
 /** Elliptical (disk) morphology using row prefix sums, not a fitted coin
  * shape. A 25px kernel costs at most 25 row checks per analytical pixel. */
-function diskPass(mask:Uint8Array,w:number,h:number,r:number,dilate:boolean):Uint8Array {
+function diskPass(mask:Uint8Array,w:number,h:number,r:number,dilate:boolean,replicateEdge=false):Uint8Array {
  const stride=w+1,prefix=new Int32Array(stride*h),out=new Uint8Array(mask.length);
  const extents=Array.from({length:2*r+1},(_,i)=>Math.floor(Math.sqrt(r*r-(i-r)**2)));
  for(let y=0;y<h;y++){let sum=0;for(let x=0;x<w;x++){sum+=mask[y*w+x];prefix[y*stride+x+1]=sum;}}
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
   let value=dilate?0:1;
   for(let dy=-r;dy<=r;dy++){
-   const row=y+dy,dx=extents[dy+r],left=x-dx,right=x+dx+1;
-   if(row<0||row>=h){if(!dilate){value=0;break;}continue;}
-   if(!dilate&&(left<0||right>w)){value=0;break;}
-   const count=prefix[row*stride+Math.min(w,right)]-prefix[row*stride+Math.max(0,left)];
+   const dyRow=y+dy,dx=extents[dy+r],left=x-dx,right=x+dx+1;
+   if(!replicateEdge&&(dyRow<0||dyRow>=h)){if(!dilate){value=0;break;}continue;}
+   if(!replicateEdge&&!dilate&&(left<0||right>w)){value=0;break;}
+   const row=Math.max(0,Math.min(h-1,dyRow));
+   let count=prefix[row*stride+Math.min(w,right)]-prefix[row*stride+Math.max(0,left)];
+   if(replicateEdge)count+=Math.max(0,-left)*mask[row*w]+Math.max(0,right-w)*mask[row*w+w-1];
    if(dilate?count>0:count!==right-left){value=dilate?1:0;break;}
   }
   out[y*w+x]=value;
@@ -71,10 +73,13 @@ export function bridgePerimeter(mask:Uint8Array,w:number,h:number,candidates=mas
 export function cleanPerimeter(mask:Uint8Array,w:number,h:number,evidence:Uint8Array,shave=2):{mask:Uint8Array;smoothedAway:number;shavedAway:number;protectedRim:number;restoredRim:number} {
  const kernel=[1,14,91,364,1001,2002,3003,3432,3003,2002,1001,364,91,14,1],sum=16384;
  const tmp=new Float32Array(mask.length),smooth=new Uint8Array(mask.length);
- for(let y=0;y<h;y++)for(let x=0;x<w;x++){let v=0;for(let k=-7;k<=7;k++)if(x+k>=0&&x+k<w)v+=mask[y*w+x+k]*kernel[k+7];tmp[y*w+x]=v/sum;}
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){let v=0;for(let k=-7;k<=7;k++)v+=mask[y*w+Math.max(0,Math.min(w-1,x+k))]*kernel[k+7];tmp[y*w+x]=v/sum;}
  // The binary mask is represented as 0/1, so this is exactly 128/255.
- for(let y=0;y<h;y++)for(let x=0;x<w;x++){let v=0;for(let k=-7;k<=7;k++)if(y+k>=0&&y+k<h)v+=tmp[(y+k)*w+x]*kernel[k+7];smooth[y*w+x]=v/sum>128/255?1:0;}
- const eroded=shave?diskPass(smooth,w,h,shave,false):smooth;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){let v=0;for(let k=-7;k<=7;k++)v+=tmp[Math.max(0,Math.min(h-1,y+k))*w+x]*kernel[k+7];smooth[y*w+x]=v/sum>128/255?1:0;}
+ // The photograph boundary is unknown, not known background. Replicate
+ // boundary samples for cleanup so a clipped coin is not shaved just because
+ // the filter kernel crosses the edge of its available photograph.
+ const eroded=shave?diskPass(smooth,w,h,shave,false,true):smooth;
  const result=new Uint8Array(mask.length);let protectedRim=0;
  for(let p=0;p<mask.length;p++){
   if(!mask[p])continue; // Cleanup proposals initially only shrink the closed contour.

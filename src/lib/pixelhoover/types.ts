@@ -2,8 +2,9 @@ export interface HooverRaster { width:number; height:number; data:Uint8ClampedAr
 export interface HooverPoint { x:number; y:number }
 export interface HooverOptions { saturation:number; brightness:number; brush:number; rimCleanup?:boolean; mode?:'contour'|'protected'|'hsv' }
 export const DEFAULT_HOOVER_OPTIONS:HooverOptions={saturation:38,brightness:45,brush:8,mode:'protected',rimCleanup:true};
-export const PIXEL_HOOVER_VERSION='pixel-hoover-quad-1.4.0';
+export const PIXEL_HOOVER_VERSION='pixel-hoover-quad-1.4.1';
 export interface HooverRegion { left:number; top:number; right:number; bottom:number }
+export type HooverPhotoEdge='left'|'right'|'top'|'bottom';
 export interface HooverDetection {
  polygon:HooverPoint[]; fullPolygon:HooverPoint[]; bounds:HooverRegion; crop:HooverRegion;
  centroid:HooverPoint; originalCentroid:HooverPoint; trimTop:number; trimBottom:number;
@@ -11,7 +12,7 @@ export interface HooverDetection {
  bridgeRadius?:number; bridgedAnalysisPixels?:number; bridgedAreaFraction?:number;
  smoothedFringePixels?:number; shavedHaloPixels?:number; guardedRimPixels?:number; restoredRimPixels?:number;
  edgeSupportedAnalysisPixels?:number; shadowSuppressedAnalysisPixels?:number;
- analysisWidth:number; analysisHeight:number; detectionMs:number; backgroundRemoved:number; warnings:string[];
+ analysisWidth:number; analysisHeight:number; detectionMs:number; backgroundRemoved:number; warnings:string[]; edgeContacts?:HooverPhotoEdge[];
 }
 export interface HooverRobot extends HooverRegion { id:number; x:number; y:number; vx:number; vy:number; radius:number; consumed:number; mode:'bounce'|'directed'|'idle'; steps:number; redeployments:number; memoryCells:number; boundaryBounces?:number; dividerBounces?:number }
 export type HooverStatus='cleaning'|'complete'|'no-background'|'no-foreground';

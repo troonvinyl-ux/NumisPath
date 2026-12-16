@@ -3,7 +3,7 @@ import { borderLab, labDifference, protectedForegroundSignal } from '@/lib/pixel
 import { bridgePerimeter, cleanPerimeter, closeMask, gaussian, otsu } from '@/lib/pixelhoover/morphology';
 import { approximateContour, centralComponent, externalContour } from '@/lib/pixelhoover/contours';
 import { polygonCentroid, polygonMask } from '@/lib/pixelhoover/polygon';
-import type { HooverDetection, HooverRaster } from '@/lib/pixelhoover/types';
+import type { HooverDetection, HooverPhotoEdge, HooverRaster } from '@/lib/pixelhoover/types';
 export interface PreparedCoin { image:HooverRaster; foreground:Uint8Array; removal:Uint8Array; detection:HooverDetection }
 export function detectHooverCoin(original:HooverRaster,protectRim=false,rimCleanup=true):PreparedCoin {
  const start=performance.now(),{width:w,height:h,data}=original;if(!Number.isInteger(w)||!Number.isInteger(h)||w<16||h<16||w*h>12_000_000||data.length!==w*h*4)throw new Error('Use a photograph of at least 16 pixels per side and at most 12 megapixels.');
@@ -12,8 +12,15 @@ export function detectHooverCoin(original:HooverRaster,protectRim=false,rimClean
  const bridge=protectRim?bridgePerimeter(selected.mask,difference.width,difference.height,candidates):undefined;
  const cleanup=bridge&&protectedSignal&&rimCleanup?cleanPerimeter(bridge.mask,difference.width,difference.height,protectedSignal.rimEvidence):undefined;
  const outline=approximateContour(externalContour(cleanup?.mask??bridge?.mask??selected.mask,difference.width,difference.height));
- const fullPolygon=outline.map(p=>({x:p.x*difference.scaleX,y:p.y*difference.scaleY+trim.top})),xs=fullPolygon.map(p=>p.x),ys=fullPolygon.map(p=>p.y),bounds={left:Math.floor(Math.min(...xs)),top:Math.floor(Math.min(...ys)),right:Math.ceil(Math.max(...xs)),bottom:Math.ceil(Math.max(...ys))},centroid=polygonCentroid(fullPolygon),warnings:string[]=[];
- if(bounds.left<=0||bounds.right>=w||bounds.top<=trim.top||bounds.bottom>=h-trim.bottom)throw new Error('The contour touches the photograph edge. Include the entire coin with some background around every edge.');
+ const fullPolygon=outline.map(p=>({x:Math.max(0,Math.min(w,p.x*difference.scaleX)),y:Math.max(trim.top,Math.min(h-trim.bottom,p.y*difference.scaleY+trim.top))})),xs=fullPolygon.map(p=>p.x),ys=fullPolygon.map(p=>p.y),bounds={left:Math.floor(Math.min(...xs)),top:Math.floor(Math.min(...ys)),right:Math.ceil(Math.max(...xs)),bottom:Math.ceil(Math.max(...ys))},centroid=polygonCentroid(fullPolygon),warnings:string[]=[];
+ const edgeContacts:HooverPhotoEdge[]=[];
+ // Check the polygon itself rather than rounded crop bounds. A frame edge
+ // is a limit of available source pixels, not proof of an invalid contour.
+ if(outline.some(p=>p.x===0))edgeContacts.push('left');
+ if(outline.some(p=>p.x===difference.width))edgeContacts.push('right');
+ if(outline.some(p=>p.y===0))edgeContacts.push('top');
+ if(outline.some(p=>p.y===difference.height))edgeContacts.push('bottom');
+ if(edgeContacts.length)warnings.push('The detected perimeter reaches the '+edgeContacts.join(', ')+' photograph edge. The visible portion can be exported, but the coin may be clipped or attached background may have been detected. Inspect against the original; no missing material is reconstructed.');
  if(bridge?.added)warnings.push('Protected perimeter retained '+bridge.added+' additional analytical pixels. Narrow genuine chips may also be bridged; inspect against the original.');
  if(bridge&&bridge.addedFraction>.15)warnings.push('Large perimeter repair: '+(bridge.addedFraction*100).toFixed(1)+'% of the provisional area added. Inspect this result against the original for attached background or bridged genuine chips.');
  if(threshold.separation<.55)warnings.push('Weak foreground/background separation: inspect the rim and any attached shadow.');if(selected.candidates>1)warnings.push('Multiple central objects detected; the largest was selected.');if(difference.range<15)warnings.push('Low colour contrast: this outline needs visual verification.');
@@ -22,6 +29,6 @@ export function detectHooverCoin(original:HooverRaster,protectRim=false,rimClean
  if(!kept)throw new Error('No opaque coin material lies inside the detected contour.');
  let edgeSupported=0;if(protectedSignal)for(let p=0;p<protectedSignal.values.length;p++)if(protectedSignal.edge[p]>protectedSignal.colour[p]&&protectedSignal.values[p]>threshold.threshold)edgeSupported++;
  let originalOpaque=0;for(let p=0;p<w*h;p++)if(data[p*4+3])originalOpaque++;
- const detection:HooverDetection={polygon,fullPolygon,bounds,crop,centroid:{x:centroid.x-crop.left,y:centroid.y-crop.top},originalCentroid:centroid,trimTop:trim.top,trimBottom:trim.bottom,backgroundLab:background,threshold:threshold.threshold,separation:threshold.separation,analysisWidth:difference.width,analysisHeight:difference.height,detectionMs:performance.now()-start,backgroundRemoved:originalOpaque-kept,warnings,bridgeRadius:bridge?.radius,bridgedAnalysisPixels:bridge?.added,bridgedAreaFraction:bridge?.addedFraction,smoothedFringePixels:cleanup?.smoothedAway,shavedHaloPixels:cleanup?.shavedAway,guardedRimPixels:cleanup?.protectedRim,restoredRimPixels:cleanup?.restoredRim,edgeSupportedAnalysisPixels:protectedSignal?edgeSupported:undefined,shadowSuppressedAnalysisPixels:protectedSignal?.shadowSuppressed};
+ const detection:HooverDetection={polygon,fullPolygon,bounds,crop,centroid:{x:centroid.x-crop.left,y:centroid.y-crop.top},originalCentroid:centroid,trimTop:trim.top,trimBottom:trim.bottom,backgroundLab:background,threshold:threshold.threshold,separation:threshold.separation,analysisWidth:difference.width,analysisHeight:difference.height,detectionMs:performance.now()-start,backgroundRemoved:originalOpaque-kept,warnings,edgeContacts,bridgeRadius:bridge?.radius,bridgedAnalysisPixels:bridge?.added,bridgedAreaFraction:bridge?.addedFraction,smoothedFringePixels:cleanup?.smoothedAway,shavedHaloPixels:cleanup?.shavedAway,guardedRimPixels:cleanup?.protectedRim,restoredRimPixels:cleanup?.restoredRim,edgeSupportedAnalysisPixels:protectedSignal?edgeSupported:undefined,shadowSuppressedAnalysisPixels:protectedSignal?.shadowSuppressed};
  return {image:{width,height,data:output},foreground,removal,detection};
 }

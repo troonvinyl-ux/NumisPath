@@ -140,3 +140,26 @@ test('median texture filtering, binary smoothing and guarded halo erosion remove
  const engine=new sdk.contour.ContourHooverQuad(image,sdk.types.DEFAULT_HOOVER_OPTIONS);assert.deepEqual(engine.mask,newMask.removal);finish(engine);assert.deepEqual(engine.mask,newMask.removal);assert.deepEqual(image.data,original);
  const comparison=new sdk.contour.ContourHooverQuad(image,{...sdk.types.DEFAULT_HOOVER_OPTIONS,rimCleanup:false});assert.deepEqual(comparison.mask,oldMask.removal);
 });
+
+test('visible clipped coin can be exported at each photograph edge with diagnostics and no manufactured pixels',()=>{
+ const width=160,height=160,profile=[{x:-20,y:38},{x:70,y:20},{x:125,y:48},{x:137,y:90},{x:112,y:130},{x:48,y:140},{x:-10,y:113}];
+ const expected=['left','top','right','bottom'];
+ for(let turn=0;turn<4;turn++){
+  let rotated=profile.map(p=>({...p}));for(let r=0;r<turn;r++)rotated=rotated.map(p=>({x:width-p.y,y:p.x}));
+  const truth=sdk.polygon.polygonMask(rotated,width,height),data=new Uint8ClampedArray(width*height*4);
+  for(let p=0;p<truth.length;p++)data.set(truth[p]?[125,115,105,255]:[230,230,230,255],p*4);
+  const original=data.slice(),image={width,height,data},result=sdk.detect.detectHooverCoin(image,true,true),d=result.detection;
+  assert.deepEqual(d.edgeContacts,[expected[turn]]);
+  assert.match(d.warnings.join(' '),/visible portion can be exported/);
+  assert.ok(d.fullPolygon.every(p=>p.x>=0&&p.x<=width&&p.y>=0&&p.y<=height));
+  const binary=sdk.polygon.polygonMask(d.fullPolygon,width,height),exported=sdk.render.isolateHoover(image,result.removal);
+  for(let p=0;p<truth.length;p++){
+   if(truth[p])assert.equal(result.removal[p],0,'Visible known coin material is retained, including the frame edge');
+   assert.equal(exported.data[p*4+3],binary[p]?255:0);
+   if(binary[p])assert.deepEqual(exported.data.subarray(p*4,p*4+4),original.subarray(p*4,p*4+4));
+  }
+  assert.equal(exported.width,width);assert.equal(exported.height,height);assert.deepEqual(data,original);
+  if(turn===0){const engine=new sdk.contour.ContourHooverQuad(image,sdk.types.DEFAULT_HOOVER_OPTIONS);const saved=engine.mask.slice();finish(engine);assert.deepEqual(engine.mask,saved);assert.equal(engine.stats().remaining,0);}
+ }
+ assert.deepEqual(sdk.detect.detectHooverCoin(fixture(),true).detection.edgeContacts,[],'A fully visible coin does not receive an edge-contact warning');
+});

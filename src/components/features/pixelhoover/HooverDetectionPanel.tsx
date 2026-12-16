@@ -3,6 +3,7 @@ export default function HooverDetectionPanel({detection:d}:{detection:HooverDete
  return <section className="ph-card ph-telemetry"><h2>Detected perimeter</h2><dl>
  <dt>Outline vertices</dt><dd>{d.fullPolygon.length.toLocaleString()}</dd>
  <dt>Analysis resolution</dt><dd>{d.analysisWidth} × {d.analysisHeight}</dd>
+ {Boolean(d.edgeContacts?.length)&&<><dt>Photograph edge contact</dt><dd>{d.edgeContacts?.join(', ')}</dd></>}
  <dt>Removed background pixels</dt><dd>{d.backgroundRemoved.toLocaleString()}</dd>
  {d.bridgeRadius!==undefined&&<><dt>Bridge radius (analysis)</dt><dd>{d.bridgeRadius} px</dd><dt>Additional protected pixels (analysis)</dt><dd data-testid="ph-bridged">{d.bridgedAnalysisPixels?.toLocaleString()??'0'}</dd></>}
  {d.bridgedAreaFraction!==undefined&&<><dt>Restored provisional area</dt><dd data-testid="ph-bridge-percent">{(d.bridgedAreaFraction*100).toFixed(1)}%</dd></>}
