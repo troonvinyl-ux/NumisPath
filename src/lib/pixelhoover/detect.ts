@@ -9,7 +9,7 @@ import { refineTextureRim } from '@/lib/pixelhoover/textureRim';
 import type { HooverDetection, HooverPhotoEdge, HooverRaster } from '@/lib/pixelhoover/types';
 export interface PreparedCoin { image:HooverRaster; foreground:Uint8Array; removal:Uint8Array; detection:HooverDetection }
 export function detectHooverCoin(original:HooverRaster,protectRim=false,rimCleanup=true):PreparedCoin {
- const start=performance.now(),{width:w,height:h,data}=original;if(!Number.isInteger(w)||!Number.isInteger(h)||w<16||h<16||w*h>12_000_000||data.length!==w*h*4)throw new Error('Use a photograph of at least 16 pixels per side and at most 12 megapixels.');
+ const start=performance.now(),{width:w,height:h,data}=original;if(!Number.isInteger(w)||!Number.isInteger(h)||w<16||h<16||w*h>13_000_000||data.length!==w*h*4)throw new Error('Use a photograph of at least 16 pixels per side and at most 13 megapixels.');
  const trim=trimScreenshot(original),background=borderLab(trim.image),protectedSignal=protectRim?protectedForegroundSignal(trim.image,background,rimCleanup):undefined,difference=protectedSignal??labDifference(trim.image,background);if(difference.range<5)throw new Error('Coin and background have insufficient LAB contrast. Use a contrasting background.');
  const threshold=otsu(protectedSignal?difference.values:gaussian(difference.values,difference.width,difference.height),difference.range),candidates=closeMask(threshold.mask,difference.width,difference.height),selected=centralComponent(candidates,difference.width,difference.height);
  const bridge=protectRim?bridgePerimeter(selected.mask,difference.width,difference.height,candidates):undefined;

@@ -192,8 +192,29 @@ try {
   delete env.VITE_SUPABASE_ANON_KEY;
   delete env.VITE_ONSPACE_SUPABASE_ANON_KEY;
   // Use the same local-only photo detector in the generated identification profile.
-  for(const p of ['src/lib/localCoinMask.mjs','src/lib/localCoinMask.d.mts','src/lib/localCoinPhoto.worker.ts','src/lib/localCoinPhoto.ts','src/types/localCoinPhoto.ts','src/lib/coinResultPresentation.ts','src/components/features/CoinResult.tsx','src/components/features/coin-result.css']){mkdirSync(dirname(join(source,p)),{recursive:true});write(p,readFileSync(join(ROOT,p),'utf8'));}
+  for(const p of ['src/lib/localCoinMask.mjs','src/lib/localCoinMask.d.mts','src/lib/localCoinPhoto.worker.ts','src/lib/localCoinPhoto.ts','src/lib/localHooverPersistence.ts','src/hooks/useCoinStudio.ts','src/types/localCoinPhoto.ts','src/lib/coinResultPresentation.ts','src/components/features/CoinResult.tsx','src/components/features/coin-result.css']){mkdirSync(dirname(join(source,p)),{recursive:true});write(p,readFileSync(join(ROOT,p),'utf8'));}
   edit('src/pages/Identify.tsx',applyPhotoStudio);
+
+  // Use the protected local engine in the production item and listing studio.
+  write('src/lib/itemStudio.ts',readFileSync(join(ROOT,'scripts/overlays/itemStudio.ts'),'utf8'));
+  edit('src/lib/itemPhotos.ts',s=>{
+    s="import { localHooverPresentation } from '@/lib/localHooverPersistence';\n"+s;
+    s=replaceOnce(s,"  const studios = Object.values(asRecord(attrs._smart_studio_images)).map(asRecord);","  const studios = Object.values(asRecord(attrs._smart_studio_images)).map(asRecord);\n  const local = Object.values(asRecord(attrs._numispath_pixel_hoover)).map(asRecord);",'local item photos');
+    return replaceOnce(s,"  return originals.map(original => {","  return originals.map(original => {\n    const cutout=local.map(value=>localHooverPresentation(original,value)).find(Boolean);\n    if(cutout)return {original,presentation:cutout,prepared:true};",'local preferred item photos');
+  });
+  edit('src/pages/ListingStudio.tsx',s=>{
+    s="import { useCoinStudio } from '@/hooks/useCoinStudio';\n"+s;
+    s=replaceOnce(s,"  const captured = useStudioPhotos({ session, niche, userId: user?.id || '', tenantId: tenantId || '', selected, retain, onAdded: () => setSelected('') });","  const captured = useStudioPhotos({ session, niche, userId: user?.id || '', tenantId: tenantId || '', selected, retain, onAdded: () => setSelected('') });\n  const frontHoover=useCoinStudio(captured.photos.find(p=>p.slotId==='obverse')?.file),backHoover=useCoinStudio(captured.photos.find(p=>p.slotId==='reverse')?.file);\n  const studioPreviews=captured.photos.map(p=>{const r=p.slotId==='obverse'?frontHoover.result:p.slotId==='reverse'?backHoover.result:undefined;return r?.status==='ready'?{...p,preview:r.url}:p;});",'studio auto face preparation');
+    return replaceOnce(s,'photos={captured.photos}','photos={studioPreviews}','studio cutout preview');
+  });
+  edit('src/components/features/QuickCaptureWorkspace.tsx',s=>{
+    s="import { useCoinStudio } from '@/hooks/useCoinStudio';\n"+s;
+    s=replaceOnce(s,"  const { profile, form, activeSlot, slots, photos, missing, captureMode } = evidence;","  const { profile, form, activeSlot, slots, photos, missing, captureMode } = evidence;\n  const frontHoover=useCoinStudio(photos.find(p=>p.slotId==='obverse')?.file),backHoover=useCoinStudio(photos.find(p=>p.slotId==='reverse')?.file);\n  const studioPreviews=photos.map(p=>{const r=p.slotId==='obverse'?frontHoover.result:p.slotId==='reverse'?backHoover.result:undefined;return r?.status==='ready'?{...p,preview:r.url}:p;});",'quick capture auto face preparation');
+    s=replaceOnce(s,'thumbnail={photos[photos.length - 1]?.preview}','thumbnail={studioPreviews[studioPreviews.length - 1]?.preview}','quick capture thumbnail');
+    return replaceOnce(s,'photos={photos} selected={activeSlot.id}','photos={studioPreviews} selected={activeSlot.id}','quick capture thumbnails');
+  });
+  edit('src/lib/quickCaptureFlow.ts',s=>replaceOnce(s,'prepareSavedCoinPhotos(scope.userId, scope.tenantId, checkpoint.itemId!, urls)','prepareSavedCoinPhotos(scope.userId, scope.tenantId, checkpoint.itemId!, urls, new Map(photos.map((photo,index)=>[allUrls[index],{file:photo.file,slotId:photo.slotId}])))','reuse original file for local image studio'));
+
   // Experimental SDK/laboratory only; do not replace any production photo adapter.
   cpSync(join(ROOT,'src/lib/numisedge'),join(source,'src/lib/numisedge'),{recursive:true});
   // Pixel Hoover Quad is a separate local experimental route; keep production adapters untouched.
@@ -216,8 +237,8 @@ try {
   const evidence={...pin,profile:'coins-only',frontendRevision:revision,sharedClients:canonicalFiles,runtimeBackend:backend,nativeInventoryRevision:backend.verifiedCommit};
   writeFileSync(join(source,'public','numispath-source.json'),JSON.stringify(evidence,null,2));
   const photoMarker=JSON.parse(readFileSync(join(ROOT,'public/photo-engine.json'),'utf8'));
-  const engine=read('src/lib/localCoinMask.mjs').match(/LOCAL_COIN_VERSION\s*=\s*['"]([^'"]+)['"]/)?.[1];
-  const adapter=read('src/lib/localCoinPhoto.ts').match(/PHOTO_PIPELINE_VERSION\s*=\s*LOCAL_COIN_VERSION\s*\+\s*['"]([^'"]+)['"]/)?.[1];
+  const engine=read('src/lib/pixelhoover/types.ts').match(/PIXEL_HOOVER_VERSION\s*=\s*['"]([^'"]+)['"]/)?.[1];
+  const adapter=read('src/lib/localCoinPhoto.ts').match(/PHOTO_PIPELINE_VERSION\s*=\s*HOOVER_STUDIO_VERSION\s*\+\s*['"]([^'"]+)['"]/)?.[1];
   if(!engine||!adapter||photoMarker.photoEngine!==engine+adapter)throw new Error('Photo engine source marker does not match packaged code.');
   writeFileSync(join(source,'public','photo-engine.json'),JSON.stringify({photoEngine:engine+adapter,processing:'on-device',profile:'coins-only',revision},null,2));
   if(preparePreview){
