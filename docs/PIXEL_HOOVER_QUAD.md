@@ -1,6 +1,6 @@
 # Pixel Hoover Quad — independent Studio experiment
 
-Route: `/studio/pixel-hoover`. Version: `pixel-hoover-quad-1.1.0`.
+Route: `/studio/pixel-hoover`. Version: `pixel-hoover-quad-1.2.0`.
 
 ## Default: irregular contour + separate foreground sweep
 
@@ -17,6 +17,14 @@ The latest mode no longer assumes a circle. It implements local TypeScript equiv
 
 LAB/Otsu cannot guarantee separation of all patina, shadows and similar-coloured/textured backgrounds. Inspect the detected rim against the unchanged original. Dust completion is not a background-removal accuracy score. Real-photo and physical mobile acceptance remain unverified in this editor.
 
+## Protected perimeter (experimental comparison)
+ 
+Select **Protected perimeter · bridge narrow gaps (experimental)**, then Apply cleaning rules and Start cleaning. The original LAB/Otsu and HSV methods remain available; the default is unchanged.
+ 
+After selecting the central component, an additive morphological closing bridges narrow contour breaks caused by background-like coin material. The radius is 4% of the narrower detected coin dimension, at most 32 analytical pixels, using a square kernel; broad notches are not deliberately filled and no ideal circle or hull is imposed. The original provisional foreground is retained, newly enclosed regions are filled, and a proposed expansion above 15% of the provisional area fails explicitly. The final closed polygon exclusively determines transparent alpha; the original photographic pixels inside it are used without inpainting or enhancement. Telemetry reports the radius and added analytical pixels, not a verified accuracy score. The four dust-sweep robots cannot modify the saved mask.
+ 
+This deliberately trades possible retained background or bridged genuine narrow chips for reduced loss of coin material. Check the original photograph beside the output; it cannot reconstruct pixels from an already-transparent export. Not yet validated against the supplied real coin photograph. The two Pixel Hoover unit suites were executed on a local copy of the pinned source using Node 24 native TypeScript stripping instead of the normal TypeScript loader: 30 passed. Browser and full production build remain to be checked. The centroid-divider ownership mismatch and the missing detection-panel component in the prior revision were corrected so the comparison can run and report its diagnostics.
+ 
 ## Preserved HSV comparison foundation
 
 The supplied four-robot Pixel Hoover rules remain the cleaning engine: one robot per quadrant, corner starts, the original HSV saturation/brightness collision rule, axis bounces, bounded velocity variation, circular brush consumption and a shared removal mask. Robot centres cannot leave their quadrants. The brush may overlap quadrant boundaries, and all robots use the same mask, so a divider is never reserved as a visible seam. Original RGB pixels and retained alpha are never changed.

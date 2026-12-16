@@ -16,3 +16,26 @@ test('nearest polygon-edge reflection reverses normal velocity and retains tange
 test('fast and incremental contour sweeps produce identical export masks',()=>{const a=new sdk.contour.ContourHooverQuad(fixture(),sdk.types.DEFAULT_HOOVER_OPTIONS),b=new sdk.contour.ContourHooverQuad(fixture(),sdk.types.DEFAULT_HOOVER_OPTIONS);finish(a);while(!b.done)b.advance(1);assert.deepEqual(a.mask,b.mask);assert.deepEqual(a.world.mask,b.world.mask);});
 test('blank image is not replaced with an invented circular mask',()=>{const image=fixture();for(let i=0;i<image.data.length;i+=4)image.data.set([100,100,100,255],i);assert.throws(()=>sdk.detect.detectHooverCoin(image),/contrast|contour/);});
 test('source-in PNG compositing and independent alpha-enabled dust canvas are wired',()=>{const read=p=>readFileSync(new URL('../../'+p,import.meta.url),'utf8');assert.match(read('src/lib/pixelhoover/browser.ts'),/source-in/);assert.match(read('src/components/features/pixelhoover/HooverCanvas.tsx'),/alpha:true/);assert.match(read('src/components/features/pixelhoover/HooverCanvas.tsx'),/ph-dust/);assert.match(read('src/lib/pixelhoover.worker.ts'),/ContourHooverQuad/);assert.doesNotMatch(read('src/lib/pixelhoover/detect.ts'),/Hough|fitCircle|convexHull/);});
+
+test('protected perimeter bridges a narrow background-coloured tear but leaves a wide genuine notch',()=>{
+ const width=160,height=160,data=new Uint8ClampedArray(width*height*4),bg=[35,40,45,255],coin=[170,165,155,255];
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  const inside=x>=30&&x<130&&y>=30&&y<130;
+  const tear=x>=75&&x<81&&y<55,notch=x>=110&&y>=75&&y<100;
+  data.set(inside&&!tear&&!notch?coin:bg,(y*width+x)*4);
+ }
+ const image={width,height,data},before=data.slice(),plain=sdk.detect.detectHooverCoin(image),protectedCoin=sdk.detect.detectHooverCoin(image,true);
+ assert.equal(plain.removal[40*width+77],1,'Baseline removes dark rim detail');
+ assert.equal(protectedCoin.removal[40*width+77],0,'Bridged perimeter preserves the original dark pixels');
+ assert.equal(protectedCoin.removal[85*width+120],1,'Wide exterior notch is not filled');
+ assert.equal(protectedCoin.removal[10*width+10],1,'Exterior stays transparent');
+ assert.ok(protectedCoin.detection.bridgedAnalysisPixels>0);
+ const engine=new sdk.contour.ContourHooverQuad(image,{...sdk.types.DEFAULT_HOOVER_OPTIONS,mode:'protected'});
+ const initial=engine.mask.slice();finish(engine);assert.deepEqual(engine.mask,initial);
+ const result=sdk.render.isolateHoover(image,engine.mask);
+ for(let p=0;p<width*height;p++){
+  assert.deepEqual(result.data.subarray(p*4,p*4+3),before.subarray(p*4,p*4+3));
+  assert.equal(result.data[p*4+3],engine.mask[p]?0:before[p*4+3]);
+ }
+ assert.deepEqual(data,before);
+});

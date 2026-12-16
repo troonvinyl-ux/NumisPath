@@ -1,0 +1,9 @@
+import type { HooverDetection } from '@/lib/pixelhoover/types';
+export default function HooverDetectionPanel({detection:d}:{detection:HooverDetection}){
+ return <section className="ph-card ph-telemetry"><h2>Detected perimeter</h2><dl>
+ <dt>Outline vertices</dt><dd>{d.fullPolygon.length.toLocaleString()}</dd>
+ <dt>Analysis resolution</dt><dd>{d.analysisWidth} × {d.analysisHeight}</dd>
+ <dt>Removed background pixels</dt><dd>{d.backgroundRemoved.toLocaleString()}</dd>
+ {d.bridgeRadius!==undefined&&<><dt>Bridge radius (analysis)</dt><dd>{d.bridgeRadius} px</dd><dt>Additional protected pixels (analysis)</dt><dd data-testid="ph-bridged">{d.bridgedAnalysisPixels?.toLocaleString()??'0'}</dd></>}
+ </dl>{d.warnings.map(warning=><p className="ph-caption" key={warning}>{warning}</p>)}</section>;
+}

@@ -21,3 +21,36 @@ export function fillEnclosed(mask:Uint8Array,w:number,h:number):Uint8Array {
  const seen=new Uint8Array(w*h),queue=new Int32Array(w*h);let head=0,tail=0;const add=(p:number)=>{if(mask[p]||seen[p])return;seen[p]=1;queue[tail++]=p;};
  for(let x=0;x<w;x++){add(x);add((h-1)*w+x);}for(let y=0;y<h;y++){add(y*w);add(y*w+w-1);}while(head<tail){const p=queue[head++],x=p%w,y=Math.floor(p/w);if(x)add(p-1);if(x+1<w)add(p+1);if(y)add(p-w);if(y+1<h)add(p+w);}return Uint8Array.from(seen,v=>v?0:1);
 }
+
+/** Bounded, additive closing of a provisional foreground mask. A square kernel
+ * bridges narrow breaks without imposing a circle or spanning wider notches.
+ * Each separable pass is O(width * height), including for large radii. */
+export function bridgePerimeter(mask:Uint8Array,w:number,h:number):{mask:Uint8Array;radius:number;added:number} {
+ let left=w,right=-1,top=h,bottom=-1,area=0;
+ for(let p=0;p<mask.length;p++)if(mask[p]){const x=p%w,y=Math.floor(p/w);left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);area++;}
+ if(!area)return {mask:mask.slice(),radius:0,added:0};
+ const radius=Math.max(1,Math.min(32,Math.round(Math.min(right-left+1,bottom-top+1)*.04)));
+ const window=2*radius+1;
+ function pass(input:Uint8Array,vertical:boolean,dilate:boolean):Uint8Array {
+  const output=new Uint8Array(input.length),length=vertical?h:w,lines=vertical?w:h,step=vertical?w:1;
+  for(let line=0;line<lines;line++){
+   const base=vertical?line:line*w;
+   let count=0;
+   for(let i=-radius;i<=radius;i++)if(i>=0&&i<length)count+=input[base+i*step];
+   for(let i=0;i<length;i++){
+    output[base+i*step]=dilate?(count>0?1:0):(count===window?1:0);
+    const leaving=i-radius,entering=i+radius+1;
+    if(leaving>=0)count-=input[base+leaving*step];
+    if(entering<length)count+=input[base+entering*step];
+   }
+  }
+  return output;
+ }
+ const repaired=pass(pass(pass(pass(mask,false,true),true,true),false,false),true,false);
+ // Never discard a pixel of the selected component, including near image edges.
+ for(let p=0;p<mask.length;p++)repaired[p]|=mask[p];
+ const filled=fillEnclosed(repaired,w,h);
+ let added=0;for(let p=0;p<mask.length;p++)if(filled[p]&&!mask[p])added++;
+ if(added>area*.15)throw new Error('Perimeter bridging would add over 15% of the provisional coin area. Try the original contour method or a clearer photograph.');
+ return {mask:filled,radius,added};
+}
