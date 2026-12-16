@@ -1,0 +1,2 @@
+import {defineConfig,devices} from '@playwright/test';
+export default defineConfig({testDir:'./browser',testMatch:'launch.spec.mjs',timeout:60000,use:{baseURL:process.env.NUMISPATH_BASE_URL||'http://localhost:5173',trace:'retain-on-failure'},projects:[{name:'desktop-chromium',use:{...devices['Desktop Chrome']}},{name:'mobile-chromium',use:{...devices['Pixel 7']}},{name:'mobile-webkit',use:{...devices['iPhone 13']}}]});
