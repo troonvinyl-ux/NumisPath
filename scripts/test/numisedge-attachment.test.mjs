@@ -19,7 +19,7 @@ function fixture(irregular=false){
  return {width:w,height:h,data,coin};
 }
 test('red attached scratch and red fringe are rejected, not mistaken for coin metal',()=>{
- const image=fixture(),before=image.data.slice(),result=sdk.detect.detectHooverCoin(image,true,true);
+ const image=fixture(),before=image.data.slice(),result=sdk.detect.detectHooverCoin(image,true,true,true);
  let lost=0,kept=0;for(let p=0;p<image.coin.length;p++){if(image.coin[p]&&result.removal[p])lost++;if(!image.coin[p]&&!result.removal[p])kept++;}
  assert.ok(lost<320,`metal loss: ${lost}`);assert.ok(kept<400,`background retained: ${kept}`);
  assert.equal(result.removal[44*w+110],1);assert.equal(result.removal[160*w+160],0);
@@ -31,7 +31,7 @@ test('irregular mask cleanup preserves a narrow genuine metal projection and ext
  const modified=attachment.severThinBridges(provisional,w,h,evidence);
  assert.equal(modified[165*w+265],1);assert.equal(modified[44*w+110],0);
  assert.equal(evidence[165*w+265],0);
- const result=sdk.detect.detectHooverCoin(image,true,true);
+ const result=sdk.detect.detectHooverCoin(image,true,true,true);
  let lost=0;for(let p=0;p<image.coin.length;p++)if(image.coin[p]&&result.removal[p])lost++;
  assert.ok(lost<550,`irregular metal loss: ${lost}`);assert.equal(result.removal[165*w+265],0);
 });

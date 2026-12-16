@@ -1,19 +1,19 @@
 import {test,expect} from '@playwright/test';
-async function fakeCamera(page,torch=true,denied=false){
- await page.addInitScript(({torch,denied})=>{
+async function fakeCamera(page,torch=true,denied=false,portrait=false){
+ await page.addInitScript(({torch,denied,portrait})=>{
   window.__studioSettings=[];window.__studioTracks=[];
   Object.defineProperty(window,'ImageCapture',{value:undefined,configurable:true});
   Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:{getUserMedia:async()=>{
    if(denied)throw new DOMException('Camera permission denied','NotAllowedError');
-   const canvas=document.createElement('canvas');canvas.width=640;canvas.height=480;const ctx=canvas.getContext('2d');
-   const draw=()=>{ctx.fillStyle='white';ctx.fillRect(0,0,640,480);ctx.fillStyle='#846234';ctx.beginPath();ctx.arc(320,240,130,0,Math.PI*2);ctx.fill();};
+   const canvas=document.createElement('canvas');canvas.width=portrait?480:640;canvas.height=portrait?640:480;const ctx=canvas.getContext('2d');
+   const draw=()=>{ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#846234';ctx.beginPath();ctx.arc(canvas.width/2,canvas.height/2,130,0,Math.PI*2);ctx.fill();};
    draw();const stream=canvas.captureStream(10),track=stream.getVideoTracks()[0];
    track.getCapabilities=()=>({torch,focusMode:['continuous']});track.getSettings=()=>({torch:false});
    track.applyConstraints=async settings=>{window.__studioSettings.push(settings);};
    const timer=setInterval(draw,100),stop=track.stop.bind(track);track.stop=()=>{clearInterval(timer);stop();};
    window.__studioTracks.push(track);return stream;
   }}});
- },{torch,denied});
+ },{torch,denied,portrait});
 }
 async function openCamera(page){
  await page.goto('/scripts/browser/fixtures/studio-camera.html');
@@ -48,4 +48,20 @@ test('denied camera gives device-camera and library alternatives',async({page})=
 test('landscape keeps shutter within the visible viewport',async({page})=>{
  await page.setViewportSize({width:844,height:390});await fakeCamera(page);await openCamera(page);
  const shutter=page.getByRole('button',{name:'Capture obverse',exact:true});await expect(shutter).toBeEnabled();const box=await shutter.boundingBox();expect(box.y+box.height).toBeLessThanOrEqual(390);
+});
+
+test('standalone route uses shared scanner, two auto cutouts and unclipped portrait originals',async({page})=>{
+ await fakeCamera(page,true,false,true);
+ await page.goto('/scripts/browser/fixtures/shared-scan.html');
+ const shutter=page.getByRole('button',{name:'Take photograph'}),done=page.getByRole('button',{name:'Identify Coin'});
+ await expect(shutter).toBeEnabled();await expect(done).toBeDisabled();
+ const dialog=await page.getByRole('dialog').boundingBox(),viewport=page.viewportSize();
+ expect(Math.abs(dialog.width-viewport.width)).toBeLessThan(1);expect(Math.abs(dialog.height-viewport.height)).toBeLessThan(1);
+ await shutter.click();await expect(page.getByRole('button',{name:/Photo 1: Obverse/})).toBeVisible();await expect(done).toBeDisabled();
+ await expect(shutter).toBeEnabled();await shutter.click();await expect(page.getByRole('button',{name:/Photo 2: Reverse/})).toBeVisible();await expect(done).toBeEnabled();await done.click();
+ await expect(page.locator('img[alt*="local transparent cutout"]')).toHaveCount(2);
+ await page.getByRole('button',{name:'View original'}).first().click();
+ const image=await page.locator('.np-photo img').first().evaluate(img=>({box:img.getBoundingClientRect().toJSON(),tile:img.parentElement.getBoundingClientRect().toJSON(),fit:getComputedStyle(img).objectFit,width:img.naturalWidth,height:img.naturalHeight}));
+ expect(image.height).toBeGreaterThan(image.width);expect(image.box.height).toBeLessThanOrEqual(image.tile.height+1);expect(image.box.width).toBeLessThanOrEqual(image.tile.width+1);expect(image.fit).toBe('contain');
+ expect(await page.evaluate(()=>window.__studioTracks.every(track=>track.readyState==='ended'))).toBeTruthy();
 });
