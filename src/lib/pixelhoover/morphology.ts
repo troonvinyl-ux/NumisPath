@@ -98,3 +98,12 @@ export function cleanPerimeter(mask:Uint8Array,w:number,h:number,evidence:Uint8A
  const filled=fillEnclosed(result,w,h);let smoothedAway=0,shavedAway=0;for(let p=0;p<mask.length;p++)if(mask[p]&&!filled[p]){if(smooth[p])shavedAway++;else smoothedAway++;}
  return {mask:filled,smoothedAway,shavedAway,protectedRim,restoredRim};
 }
+
+
+/** 11×11 elliptical opening, scaled down for small originals. Used as a proposal only. */
+export function openMask(mask:Uint8Array,w:number,h:number,r=5):Uint8Array {
+ return diskPass(diskPass(mask,w,h,r,false,true),w,h,r,true,true);
+}
+export function erodeMask(mask:Uint8Array,w:number,h:number,r=2):Uint8Array {
+ return diskPass(mask,w,h,r,false,true);
+}

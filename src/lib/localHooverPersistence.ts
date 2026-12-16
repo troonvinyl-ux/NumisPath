@@ -53,6 +53,7 @@ export async function persistLocalHoover(client:SupabaseClient,tenantId:string,i
   const whiteUri=client.storage.from('item-images').getPublicUrl(whitePath).data.publicUrl;
   const metadata={status:'ready',version:photo.version,originalUri,enhancedUri,sourceHash:hash,width:photo.width,height:photo.height,warnings:photo.warnings,background:'transparent',method:'pixel-hoover',whiteCanvasVersion:'white-square-v1',whiteUri};
   if(localHooverPresentation(originalUri,metadata)!==whiteUri)throw new Error('Local presentation URL could not be verified.');
+  for(const oldKey of Object.keys(entries))if(obj(entries[oldKey]).originalUri===originalUri)delete entries[oldKey];
   entries[key]=metadata;expected[key]=metadata;
  }
  await verify();const saved=await client.from('items').update({attributes:{...attrs,_numispath_pixel_hoover:entries}}).eq('id',itemId).eq('tenant_id',tenantId).eq('updated_at',initial.data.updated_at).select('id').maybeSingle();
