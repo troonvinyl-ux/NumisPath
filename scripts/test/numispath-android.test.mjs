@@ -26,3 +26,17 @@ test('APK packages the coin-only build, uses a separate app ID and exposes no se
  assert.match(read('src/lib/localHooverPersistence.ts'),/fillStyle='#ffffff'/);
  assert.doesNotMatch(read('src/lib/localCoinPhoto.ts'),/functions\.invoke|swish-coin-image-enhance/);
 });
+
+test('Identify launches the shared Studio directly and never returns the legacy required-image form',()=>{
+ const patch=read('scripts/apply-android-identify.mjs');
+ assert.match(patch,/return <SharedCaptureCamera/);
+ assert.match(patch,/autoStart coin disabled=\{false\}/);
+ assert.match(patch,/canReview=\{canSubmit&&!recording\}/);
+ assert.match(patch,/doneLabel="Identify Coin"/);
+ assert.match(patch,/onDone=\{identify\}/);
+ assert.match(patch,/activeSide:CoinSide=cameraSide\|\|\(!obverse\?'obverse':!reverse\?'reverse'/);
+ assert.match(patch,/return s.slice\(0,captureStart\)\+captureView/);
+ assert.match(patch,/setStudioClosed\(false\);setCameraSide\(null\)/);
+ assert.match(patch,/optionalEvidence/);
+ assert.match(read('scripts/apply-android-studio.mjs'),/applyAndroidIdentify\(edit,replaceOnce\)/);
+});

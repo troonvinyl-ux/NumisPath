@@ -50,7 +50,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p artifacts
-          APK=artifacts/NumisPath-isolated-1.8.0-test.apk
+          APK=artifacts/NumisPath-isolated-1.8.1-test.apk
           cp android/app/build/outputs/apk/debug/app-debug.apk "$APK"
           TOOLS="${ANDROID_HOME}/build-tools/35.0.0"
           "$TOOLS/apksigner" verify --verbose "$APK"
@@ -58,7 +58,7 @@ jobs:
           unzip -p "$APK" assets/www/photo-engine.json | tee artifacts/photo-engine.json
           grep 'pixel-hoover-quad-1.8.0' artifacts/photo-engine.json
           unzip -p "$APK" assets/www/numispath-source.json > artifacts/numispath-source.json
-          (cd artifacts && sha256sum NumisPath-isolated-1.8.0-test.apk > SHA256SUMS)
+          (cd artifacts && sha256sum NumisPath-isolated-1.8.1-test.apk > SHA256SUMS)
           echo '### NumisPath isolated Android test APK' >> "$GITHUB_STEP_SUMMARY"
           echo 'Download the artifact below, unzip and install the APK. Separate package from SWISH; debug-signed, not a Play Store release.' >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
