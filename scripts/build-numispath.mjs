@@ -79,6 +79,7 @@ try {
       "  const location = useLocation();\n"+
       "  const tenant=useCurrentTenantId();\n"+
       "  if (/^\\/studio\\/?$/.test(location.pathname)) return <StudioTest />;\n"+
+      "  if (/^\\/studio\\/pixel-hoover\\/?$/.test(location.pathname)) return <PixelHooverQuad />;\n"+
       "  if (/^\\/studio\\/fence\\/?$/.test(location.pathname)) return <FenceTrace />;\n"+
       "  const safeNiche = 'coins' as const;\n"+
       "  const entryWorkspace = !isPlatformOwner && !tenant.tenantId && !tenant.error && user?.user_metadata?.onboarding_status === 'started' ? '/onboarding' : '/workspace/coins';\n"+
@@ -90,7 +91,7 @@ try {
       "  const moduleRequired = !location.pathname.startsWith('/studio') && !['/','/login','/register','/app','/app/collection','/collection','/app/settings','/onboarding','/settings','/account'].includes(location.pathname);\n"+
       "  return <AppLayout key={user.id+':coins'}><ErrorBoundary name=\"router\"><AuthorizedModule nicheId={safeNiche} enabled={moduleRequired}><Routes>\n"+routes+"\n  </Routes></AuthorizedModule></ErrorBoundary></AppLayout>;\n}\n\n";
     s=s.slice(0,start)+appRoutes+s.slice(end);
-    return ("import StudioTest from '@/pages/studio/StudioTest';\nimport FenceTrace from '@/pages/studio/FenceTrace';\nimport { useCurrentTenantId } from '@/hooks/useCurrentTenantId';\n"+s).split('\n').filter(l=>!(/import (NicheEntry|NicheCapture|MasterAdmin|SwishFlipHome|NicheComingSoon) from/.test(l)||/import .* from '@\/lib\/(productContext|niche|homeRouting)'/.test(l)||l.startsWith('const TunesCapture =')||l.startsWith('const ENTRY_PATHS =')||l.startsWith('const currentHostname ='))).join('\n');
+    return ("import StudioTest from '@/pages/studio/StudioTest';\nimport FenceTrace from '@/pages/studio/FenceTrace';\nimport PixelHooverQuad from '@/pages/studio/PixelHooverQuad';\nimport { useCurrentTenantId } from '@/hooks/useCurrentTenantId';\n"+s).split('\n').filter(l=>!(/import (NicheEntry|NicheCapture|MasterAdmin|SwishFlipHome|NicheComingSoon) from/.test(l)||/import .* from '@\/lib\/(productContext|niche|homeRouting)'/.test(l)||l.startsWith('const TunesCapture =')||l.startsWith('const ENTRY_PATHS =')||l.startsWith('const currentHostname ='))).join('\n');
   });
   edit('src/lib/productContext.ts',s=>{
     const a=s.indexOf('export const PRODUCTS:'),b=s.indexOf('export function getProductForEntry',a);
@@ -195,6 +196,10 @@ try {
   edit('src/pages/Identify.tsx',applyPhotoStudio);
   // Experimental SDK/laboratory only; do not replace any production photo adapter.
   cpSync(join(ROOT,'src/lib/numisedge'),join(source,'src/lib/numisedge'),{recursive:true});
+  // Pixel Hoover Quad is a separate local experimental route; keep production adapters untouched.
+  cpSync(join(ROOT,'src/lib/pixelhoover'),join(source,'src/lib/pixelhoover'),{recursive:true});
+  cpSync(join(ROOT,'src/components/features/pixelhoover'),join(source,'src/components/features/pixelhoover'),{recursive:true});
+  for(const p of ['src/lib/pixelhoover.worker.ts','src/hooks/usePixelHooverSource.ts','src/hooks/usePixelHooverQuad.ts']){mkdirSync(dirname(join(source,p)),{recursive:true});write(p,readFileSync(join(ROOT,p),'utf8'));}
   // TracePath extends the retained fence experiment only; no production adapter is replaced.
   cpSync(join(ROOT,'src/lib/tracepath'),join(source,'src/lib/tracepath'),{recursive:true});
   cpSync(join(ROOT,'src/components/features/tracepath'),join(source,'src/components/features/tracepath'),{recursive:true});

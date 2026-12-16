@@ -1,0 +1,3 @@
+import type { HooverRaster } from '@/lib/pixelhoover/types';
+/** Clearly labelled geometric fixture, not the unavailable original yellow-background coin photograph. */
+export function yellowHooverDemo(width=384,height=320):HooverRaster{const data=new Uint8ClampedArray(width*height*4),cx=width*.5,cy=height*.5,r=Math.min(width,height)*.3;for(let y=0;y<height;y++)for(let x=0;x<width;x++){const inside=(x-cx)**2+(y-cy)**2<=r*r,engraving=inside&&(x-cx)**2+(y-cy)**2<r*r*.05,p=(y*width+x)*4;if(engraving)data.set([240,190,25,255],p);else if(inside){const shade=90+Math.round(45*(x/width))+((x+y)%13<2?18:0);data.set([shade,shade,shade,255],p);}else data.set([248,211,35,255],p);}return {width,height,data};}
