@@ -24,8 +24,5 @@ button:disabled { opacity:.45; cursor:not-allowed; }
 .field { @apply mt-2 min-h-12 w-full rounded-md border border-border bg-background px-4 text-foreground; }
 .page-title { @apply font-serif text-4xl md:text-5xl; }
 .panel { @apply rounded-lg border border-border bg-secondary; }
-.coin-photo-surface { background:hsl(var(--photo-canvas)); }
-.skip-link { position:fixed; top:8px; left:8px; z-index:1100; transform:translateY(-160%); padding:12px 16px; border-radius:8px; background:hsl(var(--primary)); color:hsl(var(--primary-foreground)); }
-.skip-link:focus { transform:translateY(0); }
 }
 

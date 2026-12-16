@@ -16,9 +16,7 @@ export function closeMask(mask:Uint8Array,w:number,h:number):Uint8Array {
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){let v=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)v|=mask[Math.max(0,Math.min(h-1,y+dy))*w+Math.max(0,Math.min(w-1,x+dx))];dilated[y*w+x]=v;}
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){let v=1;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)v&=dilated[Math.max(0,Math.min(h-1,y+dy))*w+Math.max(0,Math.min(w-1,x+dx))];out[y*w+x]=v;}return out;
 }
-/** Inverted exterior flood fill: all border seeds are equivalent to a padded (0,0)
- * background seed, even when the source corner is foreground. Fill enclosed
- * highlights/shadows only; exterior-connected chips are never closed. */
+/** RETR_EXTERNAL semantics: fill enclosed highlights/shadows, not genuine exterior-connected chips. */
 export function fillEnclosed(mask:Uint8Array,w:number,h:number):Uint8Array {
  const seen=new Uint8Array(w*h),queue=new Int32Array(w*h);let head=0,tail=0;const add=(p:number)=>{if(mask[p]||seen[p])return;seen[p]=1;queue[tail++]=p;};
  for(let x=0;x<w;x++){add(x);add((h-1)*w+x);}for(let y=0;y<h;y++){add(y*w);add(y*w+w-1);}while(head<tail){const p=queue[head++],x=p%w,y=Math.floor(p/w);if(x)add(p-1);if(x+1<w)add(p+1);if(y)add(p-w);if(y+1<h)add(p+w);}return Uint8Array.from(seen,v=>v?0:1);
@@ -26,9 +24,9 @@ export function fillEnclosed(mask:Uint8Array,w:number,h:number):Uint8Array {
 
 /** Elliptical (disk) morphology using row prefix sums, not a fitted coin
  * shape. A 25px kernel costs at most 25 row checks per analytical pixel. */
-export function diskPass(mask:Uint8Array,w:number,h:number,r:number,dilate:boolean,replicateEdge=false,elliptical=false):Uint8Array {
+function diskPass(mask:Uint8Array,w:number,h:number,r:number,dilate:boolean,replicateEdge=false):Uint8Array {
  const stride=w+1,prefix=new Int32Array(stride*h),out=new Uint8Array(mask.length);
- const extents=Array.from({length:2*r+1},(_,i)=>{const extent=Math.sqrt(r*r-(i-r)**2);return elliptical?Math.round(extent):Math.floor(extent);});
+ const extents=Array.from({length:2*r+1},(_,i)=>Math.floor(Math.sqrt(r*r-(i-r)**2)));
  for(let y=0;y<h;y++){let sum=0;for(let x=0;x<w;x++){sum+=mask[y*w+x];prefix[y*stride+x+1]=sum;}}
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
   let value=dilate?0:1;

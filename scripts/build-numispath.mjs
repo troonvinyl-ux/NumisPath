@@ -236,11 +236,10 @@ try {
   const revision=spawnSync('git',['rev-parse','HEAD'],{cwd:ROOT,encoding:'utf8'}).stdout?.trim()||'unknown';
   const evidence={...pin,profile:'coins-only',frontendRevision:revision,sharedClients:canonicalFiles,runtimeBackend:backend,nativeInventoryRevision:backend.verifiedCommit};
   writeFileSync(join(source,'public','numispath-source.json'),JSON.stringify(evidence,null,2));
-  // Derive release evidence from the packaged sources, not the archived public
-  // marker, which may still describe the preceding engine after a source update.
+  const photoMarker=JSON.parse(readFileSync(join(ROOT,'public/photo-engine.json'),'utf8'));
   const engine=read('src/lib/pixelhoover/types.ts').match(/PIXEL_HOOVER_VERSION\s*=\s*['"]([^'"]+)['"]/)?.[1];
   const adapter=read('src/lib/localCoinPhoto.ts').match(/PHOTO_PIPELINE_VERSION\s*=\s*HOOVER_STUDIO_VERSION\s*\+\s*['"]([^'"]+)['"]/)?.[1];
-  if(!engine||!adapter)throw new Error('Could not determine the packaged photo engine version.');
+  if(!engine||!adapter||photoMarker.photoEngine!==engine+adapter)throw new Error('Photo engine source marker does not match packaged code.');
   writeFileSync(join(source,'public','photo-engine.json'),JSON.stringify({photoEngine:engine+adapter,processing:'on-device',profile:'coins-only',revision},null,2));
   if(preparePreview){
     if(sourceArg)throw new Error('Preview must use the pinned repository.');
