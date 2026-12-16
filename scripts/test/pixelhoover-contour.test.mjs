@@ -3,18 +3,22 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { loadPixelHoover } from './support/pixelhoover-loader.mjs';
 const sdk=await loadPixelHoover();after(sdk.dispose);
+// Historical zero-loss/bridge fixtures certify the pre-adaptive comparison,
+// not the new intentional inward erosion. adaptive-rim.test.mjs tests the default.
+const currentDetect=sdk.detect.detectHooverCoin;
+const legacyDetect=(image,protect=false,cleanup=true)=>currentDetect(image,protect,cleanup,false);
 const outline=[{x:24,y:23},{x:87,y:20},{x:95,y:38},{x:76,y:44},{x:95,y:55},{x:86,y:88},{x:58,y:96},{x:23,y:84},{x:17,y:54}];
 const fixture=(background=[39,63,65])=>{const width=120,height=120,mask=sdk.polygon.polygonMask(outline,width,height),data=new Uint8ClampedArray(width*height*4);for(let y=0;y<height;y++)for(let x=0;x<width;x++){const p=y*width+x;data.set([...(mask[p]?[164+(x+y)%8,158,146]:background),255],p*4);if(mask[p]&&x>45&&x<60&&y>45&&y<60)data.set([249,247,242,255],p*4);if(mask[p]&&x>40&&x<51&&y>65&&y<76)data.set([...background,255],p*4);}return {width,height,data};};
 const finish=engine=>{let rounds=0;while(!engine.done&&rounds<200000){engine.advance(100);rounds+=100;}assert.equal(engine.done,true);return engine.stats();};
 test('LAB conversion has canonical neutral values and preserves data',()=>{const c=sdk.lab.rgbLab(255,255,255);assert.ok(Math.abs(c.l-100)<.001);assert.ok(Math.abs(c.a)<.001);assert.ok(Math.abs(c.b)<.001);const image=fixture(),before=image.data.slice();sdk.lab.labDifference(image,sdk.lab.borderLab(image));assert.deepEqual(image.data,before);});
 test('trim neutral screenshot bars with sparse status icons, but keep white photo margins',()=>{const image=fixture(),height=image.height+24,data=new Uint8ClampedArray(image.width*height*4);for(let p=0;p<image.width*height;p++)data.set([255,255,255,255],p*4);for(let y=0;y<14;y++)for(let x=0;x<image.width;x++)data.set([0,0,0,255],(y*image.width+x)*4);data.set([255,255,255,255],4*4);data.set(image.data,14*image.width*4);const trim=sdk.screenshot.trimScreenshot({width:image.width,height,data});assert.equal(trim.top,14);assert.equal(trim.bottom,10);assert.deepEqual(trim.image.data,image.data);const white=fixture([255,255,255]);const retained=sdk.screenshot.trimScreenshot(white);assert.equal(retained.top,0);assert.equal(retained.bottom,0);});
-for(const colour of [[248,211,35],[255,255,255],[0,0,0],[39,63,65]])test('irregular external contour on '+colour.join(',')+' keeps holes and an exterior chip',()=>{const image=fixture(colour),before=image.data.slice(),prepared=sdk.detect.detectHooverCoin(image),output=sdk.render.isolateHoover(image,prepared.removal);assert.equal(prepared.removal[50*120+92],1,'Exterior-connected chip stays transparent');assert.equal(prepared.removal[70*120+45],0,'Deep enclosed shadow stays inside external contour');assert.equal(prepared.removal[50*120+50],0,'Shiny highlight stays inside');assert.equal(prepared.removal[60*120+55],0);assert.ok(prepared.detection.fullPolygon.length>4);assert.ok(sdk.polygon.simplePolygon(prepared.detection.fullPolygon));assert.deepEqual(image.data,before);for(let p=0;p<120*120;p++){assert.deepEqual(output.data.subarray(p*4,p*4+3),before.subarray(p*4,p*4+3));assert.equal(output.data[p*4+3],prepared.removal[p]?0:before[p*4+3]);}});
-test('crop has 20-pixel padding where available and coordinates map to original screenshot',()=>{const image=fixture(),h=image.height+20,data=new Uint8ClampedArray(image.width*h*4);for(let p=0;p<image.width*h;p++)data.set([0,0,0,255],p*4);data.set(image.data,10*image.width*4);const prepared=sdk.detect.detectHooverCoin({width:image.width,height:h,data}),d=prepared.detection;assert.equal(d.trimTop,10);assert.equal(d.trimBottom,10);assert.equal(d.centroid.x+d.crop.left,d.originalCentroid.x);assert.equal(d.centroid.y+d.crop.top,d.originalCentroid.y);assert.deepEqual(d.polygon.map(p=>({x:p.x+d.crop.left,y:p.y+d.crop.top})),d.fullPolygon);assert.equal(d.crop.left,Math.max(0,d.bounds.left-20));});
+for(const colour of [[248,211,35],[255,255,255],[0,0,0],[39,63,65]])test('irregular external contour on '+colour.join(',')+' keeps holes and an exterior chip',()=>{const image=fixture(colour),before=image.data.slice(),prepared=legacyDetect(image),output=sdk.render.isolateHoover(image,prepared.removal);assert.equal(prepared.removal[50*120+92],1,'Exterior-connected chip stays transparent');assert.equal(prepared.removal[70*120+45],0,'Deep enclosed shadow stays inside external contour');assert.equal(prepared.removal[50*120+50],0,'Shiny highlight stays inside');assert.equal(prepared.removal[60*120+55],0);assert.ok(prepared.detection.fullPolygon.length>4);assert.ok(sdk.polygon.simplePolygon(prepared.detection.fullPolygon));assert.deepEqual(image.data,before);for(let p=0;p<120*120;p++){assert.deepEqual(output.data.subarray(p*4,p*4+3),before.subarray(p*4,p*4+3));assert.equal(output.data[p*4+3],prepared.removal[p]?0:before[p*4+3]);}});
+test('crop has 20-pixel padding where available and coordinates map to original screenshot',()=>{const image=fixture(),h=image.height+20,data=new Uint8ClampedArray(image.width*h*4);for(let p=0;p<image.width*h;p++)data.set([0,0,0,255],p*4);data.set(image.data,10*image.width*4);const prepared=legacyDetect({width:image.width,height:h,data}),d=prepared.detection;assert.equal(d.trimTop,10);assert.equal(d.trimBottom,10);assert.equal(d.centroid.x+d.crop.left,d.originalCentroid.x);assert.equal(d.centroid.y+d.crop.top,d.originalCentroid.y);assert.deepEqual(d.polygon.map(p=>({x:p.x+d.crop.left,y:p.y+d.crop.top})),d.fullPolygon);assert.equal(d.crop.left,Math.max(0,d.bounds.left-20));});
 test('four foreground hoovers finish dust independently without changing any photograph or alpha',()=>{const image=fixture(),before=image.data.slice(),engine=new sdk.contour.ContourHooverQuad(image,sdk.types.DEFAULT_HOOVER_OPTIONS),rasterBefore=engine.world.image.data.slice(),removal=engine.mask.slice(),stats=finish(engine);assert.equal(stats.remaining,0);assert.equal(stats.robots.reduce((sum,b)=>sum+b.consumed,0),stats.eligible);assert.ok(stats.robots.every(b=>b.consumed>0));assert.deepEqual(engine.mask,removal);assert.deepEqual(image.data,before);assert.deepEqual(engine.world.image.data,rasterBefore);assert.ok(engine.snapshot(0).dust.every(v=>v===0));});
 test('continuous robot motion stays in the opaque polygon and centroid quadrants',()=>{const engine=new sdk.contour.ContourHooverQuad(fixture(),sdk.types.DEFAULT_HOOVER_OPTIONS),{x:cx,y:cy}=engine.detection.centroid;let rounds=0;while(!engine.done&&rounds++<100000){engine.advance(1);for(const b of engine.robots)if(b.mode!=='idle'){assert.equal(sdk.robots.isCoinEdge(engine.world,b.x,b.y),false);assert.equal(b.id%2===0?b.x<cx:b.x>=cx,true);assert.equal(b.id<2?b.y<cy:b.y>=cy,true);}}assert.equal(engine.done,true);});
 test('nearest polygon-edge reflection reverses normal velocity and retains tangential velocity',()=>{const polygon=[{x:10,y:10},{x:80,y:10},{x:80,y:80},{x:10,y:80}],normal=sdk.polygon.nearestNormal({x:81,y:40},polygon),vx=3,vy=2,dot=vx*normal.x+vy*normal.y;assert.equal(vx-2*dot*normal.x,-3);assert.equal(vy-2*dot*normal.y,2);});
 test('fast and incremental contour sweeps produce identical export masks',()=>{const a=new sdk.contour.ContourHooverQuad(fixture(),sdk.types.DEFAULT_HOOVER_OPTIONS),b=new sdk.contour.ContourHooverQuad(fixture(),sdk.types.DEFAULT_HOOVER_OPTIONS);finish(a);while(!b.done)b.advance(1);assert.deepEqual(a.mask,b.mask);assert.deepEqual(a.world.mask,b.world.mask);});
-test('blank image is not replaced with an invented circular mask',()=>{const image=fixture();for(let i=0;i<image.data.length;i+=4)image.data.set([100,100,100,255],i);assert.throws(()=>sdk.detect.detectHooverCoin(image),/contrast|contour/);});
+test('blank image is not replaced with an invented circular mask',()=>{const image=fixture();for(let i=0;i<image.data.length;i+=4)image.data.set([100,100,100,255],i);assert.throws(()=>legacyDetect(image),/contrast|contour/);});
 test('source-in PNG compositing and independent alpha-enabled dust canvas are wired',()=>{const read=p=>readFileSync(new URL('../../'+p,import.meta.url),'utf8');assert.match(read('src/lib/pixelhoover/browser.ts'),/source-in/);assert.match(read('src/components/features/pixelhoover/HooverCanvas.tsx'),/alpha:true/);assert.match(read('src/components/features/pixelhoover/HooverCanvas.tsx'),/ph-dust/);assert.match(read('src/lib/pixelhoover.worker.ts'),/ContourHooverQuad/);assert.doesNotMatch(read('src/lib/pixelhoover/detect.ts'),/Hough|fitCircle|convexHull/);});
 
 test('protected perimeter bridges a narrow background-coloured tear but leaves a wide genuine notch',()=>{
@@ -24,7 +28,7 @@ test('protected perimeter bridges a narrow background-coloured tear but leaves a
   const tear=x>=75&&x<81&&y<55,notch=x>=110&&y>=75&&y<100;
   data.set(inside&&!tear&&!notch?coin:bg,(y*width+x)*4);
  }
- const image={width,height,data},before=data.slice(),plain=sdk.detect.detectHooverCoin(image),protectedCoin=sdk.detect.detectHooverCoin(image,true);
+ const image={width,height,data},before=data.slice(),plain=legacyDetect(image),protectedCoin=legacyDetect(image,true);
  assert.equal(plain.removal[40*width+77],1,'Baseline removes dark rim detail');
  assert.equal(protectedCoin.removal[40*width+77],0,'Bridged perimeter preserves the original dark pixels');
  assert.equal(protectedCoin.removal[85*width+120],1,'Wide exterior notch is not filled');
@@ -50,10 +54,10 @@ function metallicRimFixture(){
  }
  return {image:{width,height,data},truth};
 }
-test('default protected segmentation recovers blown-out metallic rim and removes shallow neutral cast-shadow bleed',()=>{
+test('legacy protected comparison recovers blown-out metallic rim and removes shallow neutral cast-shadow bleed',()=>{
  const {image,truth}=metallicRimFixture(),{width:w,height:h}=image,before=image.data.slice();
  assert.equal(sdk.types.DEFAULT_HOOVER_OPTIONS.mode,'protected');
- const base=sdk.detect.detectHooverCoin(image),result=sdk.detect.detectHooverCoin(image,true),d=result.detection;
+ const base=legacyDetect(image),result=legacyDetect(image,true),d=result.detection;
  const highlight=85*w+194,shadow=190*w+45,interior=105*w+105,notch=136*w+185;
  assert.equal(truth[highlight],1);assert.equal(base.removal[highlight],1);assert.equal(result.removal[highlight],0);
  assert.equal(truth[shadow],0);assert.equal(base.removal[shadow],0);assert.equal(result.removal[shadow],1);
@@ -69,7 +73,7 @@ test('default protected segmentation recovers blown-out metallic rim and removes
 });
 test('protected masking rejects missing alpha inside the perimeter rather than manufacturing coin pixels',()=>{
  const {image}=metallicRimFixture();image.data[(105*image.width+105)*4+3]=0;
- assert.throws(()=>sdk.detect.detectHooverCoin(image,true),/pre-existing transparency/);
+ assert.throws(()=>legacyDetect(image,true),/pre-existing transparency/);
 });
 test('actual bounce reflects off a sloping perimeter and fractional centroid divider',()=>{
  const width=100,height=100,polygon=[{x:20,y:45},{x:45,y:20},{x:80,y:20},{x:80,y:80},{x:20,y:80}],divider={x:50.25,y:50.25};
@@ -106,7 +110,7 @@ test('large perimeter repair completes with a warning rather than rejecting reco
   const p=y*width+x,burnout=(x>=65&&x<=170&&y>=70&&y<=170)||(x>=170&&y>=112&&y<=125);
   data.set(truth[p]&&!burnout?[100,105,110,255]:[232,232,232,255],p*4);
  }
- const before=data.slice(),image={width,height,data},result=sdk.detect.detectHooverCoin(image,true),d=result.detection;
+ const before=data.slice(),image={width,height,data},result=legacyDetect(image,true),d=result.detection;
  assert.ok(d.bridgedAreaFraction>.15,'This would have triggered the previous hard limit');
  assert.match(d.warnings.join(' '),/Large perimeter repair/);
  assert.equal(result.removal[120*width+120],0,'Restore the enclosed bright interior');
@@ -119,7 +123,7 @@ test('large perimeter repair completes with a warning rather than rejecting reco
  assert.deepEqual(engine.mask,saved);assert.equal(engine.stats().remaining,0);assert.deepEqual(data,before);
 });
 
-test('median texture filtering, binary smoothing and guarded halo erosion remove noisy grey rim spikes without losing the known coin',()=>{
+test('legacy evidence-guarded cleanup removes noisy grey rim spikes without losing the known coin',()=>{
  const width=240,height=240,profile=[{x:65,y:44},{x:142,y:35},{x:182,y:55},{x:199,y:86},{x:194,y:117},{x:177,y:135},{x:196,y:153},{x:177,y:189},{x:133,y:205},{x:70,y:195},{x:42,y:148},{x:47,y:94}],truth=sdk.polygon.polygonMask(profile,width,height),data=new Uint8ClampedArray(width*height*4);
  for(let y=0;y<height;y++)for(let x=0;x<width;x++){const p=y*width+x,grain=((x*53+y*97+x*y*17)%17)-8,grey=224+grain;data.set(truth[p]?[135,134,132,255]:[grey,grey,grey,255],p*4);}
  const spikes=[];
@@ -127,7 +131,7 @@ test('median texture filtering, binary smoothing and guarded halo erosion remove
   let right=0;for(let x=0;x<width;x++)if(truth[y*width+x])right=x;
   for(let x=right+1;x<=right+7;x++){const p=y*width+x;spikes.push(p);data.set([164,164,164,255],p*4);}
  }
- const image={width,height,data},original=data.slice(),oldMask=sdk.detect.detectHooverCoin(image,true,false),newMask=sdk.detect.detectHooverCoin(image,true,true);
+ const image={width,height,data},original=data.slice(),oldMask=legacyDetect(image,true,false),newMask=legacyDetect(image,true,true);
  assert.equal(sdk.types.DEFAULT_HOOVER_OPTIONS.rimCleanup,true);
  assert.equal(spikes.filter(p=>!oldMask.removal[p]).length,49);
  assert.equal(spikes.filter(p=>!newMask.removal[p]).length,0,'All seven attached grey streaks are transparent');
@@ -137,7 +141,7 @@ test('median texture filtering, binary smoothing and guarded halo erosion remove
  assert.ok(newMask.detection.smoothedFringePixels>0&&newMask.detection.shavedHaloPixels>0&&newMask.detection.guardedRimPixels>0);
  const binary=sdk.polygon.polygonMask(newMask.detection.fullPolygon,width,height),isolated=sdk.render.isolateHoover(image,newMask.removal);
  for(let p=0;p<binary.length;p++){assert.equal(isolated.data[p*4+3],binary[p]?255:0);if(binary[p])assert.deepEqual(isolated.data.subarray(p*4,p*4+4),original.subarray(p*4,p*4+4));}
- const engine=new sdk.contour.ContourHooverQuad(image,sdk.types.DEFAULT_HOOVER_OPTIONS);assert.deepEqual(engine.mask,newMask.removal);finish(engine);assert.deepEqual(engine.mask,newMask.removal);assert.deepEqual(image.data,original);
+ const engine=new sdk.contour.ContourHooverQuad(image,sdk.types.DEFAULT_HOOVER_OPTIONS),adaptiveMask=currentDetect(image,true,true).removal;assert.deepEqual(engine.mask,adaptiveMask);finish(engine);assert.deepEqual(engine.mask,adaptiveMask);assert.deepEqual(image.data,original);
  const comparison=new sdk.contour.ContourHooverQuad(image,{...sdk.types.DEFAULT_HOOVER_OPTIONS,rimCleanup:false});assert.deepEqual(comparison.mask,oldMask.removal);
 });
 
@@ -148,7 +152,7 @@ test('visible clipped coin can be exported at each photograph edge with diagnost
   let rotated=profile.map(p=>({...p}));for(let r=0;r<turn;r++)rotated=rotated.map(p=>({x:width-p.y,y:p.x}));
   const truth=sdk.polygon.polygonMask(rotated,width,height),data=new Uint8ClampedArray(width*height*4);
   for(let p=0;p<truth.length;p++)data.set(truth[p]?[125,115,105,255]:[230,230,230,255],p*4);
-  const original=data.slice(),image={width,height,data},result=sdk.detect.detectHooverCoin(image,true,true),d=result.detection;
+  const original=data.slice(),image={width,height,data},result=legacyDetect(image,true,true),d=result.detection;
   assert.deepEqual(d.edgeContacts,[expected[turn]]);assert.equal(d.textureRimSupport,undefined,'An intensity step alone is not textured substrate');
   assert.match(d.warnings.join(' '),/visible portion can be exported/);
   assert.ok(d.fullPolygon.every(p=>p.x>=0&&p.x<=width&&p.y>=0&&p.y<=height));
@@ -161,7 +165,7 @@ test('visible clipped coin can be exported at each photograph edge with diagnost
   assert.equal(exported.width,width);assert.equal(exported.height,height);assert.deepEqual(data,original);
   if(turn===0){const engine=new sdk.contour.ContourHooverQuad(image,sdk.types.DEFAULT_HOOVER_OPTIONS);const saved=engine.mask.slice();finish(engine);assert.deepEqual(engine.mask,saved);assert.equal(engine.stats().remaining,0);}
  }
- assert.deepEqual(sdk.detect.detectHooverCoin(fixture(),true).detection.edgeContacts,[],'A fully visible coin does not receive an edge-contact warning');
+ assert.deepEqual(legacyDetect(fixture(),true).detection.edgeContacts,[],'A fully visible coin does not receive an edge-contact warning');
 });
 
 test('chromatic cast shadow refines only a supported outer band without losing copper or genuine irregularity',()=>{
