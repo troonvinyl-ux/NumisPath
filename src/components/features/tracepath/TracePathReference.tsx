@@ -1,0 +1,13 @@
+import { useEffect, useRef, useState } from 'react';
+import { toast } from 'sonner';
+import { decodeRaster } from '@/lib/numisedgeInput';
+import type { LabSource } from '@/types/numisedgeLab';
+interface Props { source:LabSource; disabled:boolean; onChange:(mask:Uint8Array|undefined)=>void }
+export default function TracePathReference({source,disabled,onChange}:Props){
+ const [confirmed,setConfirmed]=useState(false),[name,setName]=useState(''),[error,setError]=useState('');const controller=useRef<AbortController>();
+ useEffect(()=>{setConfirmed(false);setName('');setError('');return()=>controller.current?.abort();},[source]);
+ async function upload(file:File){controller.current?.abort();const request=new AbortController();controller.current=request;setError('');onChange(undefined);setName('');
+  try{const raster=await decodeRaster(file,request.signal);if(request.signal.aborted)return;if(raster.width!==source.image.width||raster.height!==source.image.height)throw new Error('Reference PNG must exactly match the original photograph dimensions.');const mask=new Uint8Array(raster.width*raster.height);let count=0;for(let i=0;i<mask.length;i++){mask[i]=Number(raster.data[i*4+3]>=128&&(raster.data[i*4]+raster.data[i*4+1]+raster.data[i*4+2])/3>=128);count+=mask[i];}if(!count||count===mask.length)throw new Error('Reference mask must contain a white coin silhouette and black background.');onChange(mask);setName(file.name);toast.success('Verified reference loaded locally. Rerun the experiment to measure accuracy.');}catch(e){if(request.signal.aborted)return;const message=e instanceof Error?e.message:String(e);setError(message);toast.error(message);}
+ }
+ return <details className="tp-reference"><summary>Supply an independently verified reference outline</summary><p>Use a black-background PNG with the genuine coin silhouette in white, at the original dimensions. This mask is used only for scoring, never for tracing or tightening.</p><label><input type="checkbox" checked={confirmed} disabled={disabled} onChange={e=>{setConfirmed(e.target.checked);if(!e.target.checked){controller.current?.abort();onChange(undefined);setName('');setError('');}}}/>I have independently checked the physical silhouette.</label><label htmlFor="tp-reference-file">Verified reference PNG<input id="tp-reference-file" type="file" accept="image/png" disabled={disabled||!confirmed} onChange={e=>{const file=e.target.files?.[0];if(file)void upload(file);e.target.value='';}}/></label>{name&&<p>{name} — rerun to apply.</p>}{error&&<p role="alert" className="tp-error">Reference rejected: {error}</p>}</details>;
+}

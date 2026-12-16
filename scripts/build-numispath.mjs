@@ -195,6 +195,10 @@ try {
   edit('src/pages/Identify.tsx',applyPhotoStudio);
   // Experimental SDK/laboratory only; do not replace any production photo adapter.
   cpSync(join(ROOT,'src/lib/numisedge'),join(source,'src/lib/numisedge'),{recursive:true});
+  // TracePath extends the retained fence experiment only; no production adapter is replaced.
+  cpSync(join(ROOT,'src/lib/tracepath'),join(source,'src/lib/tracepath'),{recursive:true});
+  cpSync(join(ROOT,'src/components/features/tracepath'),join(source,'src/components/features/tracepath'),{recursive:true});
+  for(const p of ['src/lib/tracepath.worker.ts','src/hooks/useTracePath.ts']){mkdirSync(dirname(join(source,p)),{recursive:true});write(p,readFileSync(join(ROOT,p),'utf8'));}
   cpSync(join(ROOT,'src/components/features/numisedge'),join(source,'src/components/features/numisedge'),{recursive:true});
   for(const p of ['src/lib/numisedgeInput.ts','src/lib/numisedgeBrowser.ts','src/lib/numisedgeExport.ts','src/lib/numisedgeFailure.ts','src/lib/numisedge.worker.ts','src/hooks/useNumisEdgeLab.ts','src/types/numisedgeLab.ts']){mkdirSync(dirname(join(source,p)),{recursive:true});write(p,readFileSync(join(ROOT,p),'utf8'));}
   cpSync(join(ROOT,'src/pages/studio'),join(source,'src/pages/studio'),{recursive:true});

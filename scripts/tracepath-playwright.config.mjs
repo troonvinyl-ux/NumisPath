@@ -1,0 +1,3 @@
+import { defineConfig, devices } from '@playwright/test';
+const published=process.env.TRACEPATH_BASE_URL;
+export default defineConfig({testDir:'./browser',testMatch:'tracepath.spec.mjs',timeout:90000,workers:1,outputDir:'tracepath-browser-results',reporter:[['list'],['json',{outputFile:'tracepath-browser-report.json'}]],use:{baseURL:published??'http://127.0.0.1:4174',acceptDownloads:true,screenshot:'only-on-failure',trace:'retain-on-failure'},projects:[{name:'desktop-chromium',use:{...devices['Desktop Chrome']}},{name:'mobile-webkit-emulation',use:{...devices['iPhone 13']}}],webServer:published?undefined:{command:'npx vite --host 127.0.0.1 --port 4174',url:'http://127.0.0.1:4174/studio/fence',reuseExistingServer:!process.env.CI},});

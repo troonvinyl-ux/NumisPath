@@ -1,4 +1,6 @@
-# Fence Trace 0.1 — boundary-only independent experiment
+# Fence Trace 0.1 — retained initial-tracing foundation
+
+TracePath 0.2 now extends this station with local tightening, perimeter validation and gated original-resolution photographic outputs. See `TRACEPATH_ENGINE.md`, `TRACEPATH_TESTING.md` and `TRACEPATH_DELIVERY.md`. The original follower described below is retained unchanged; its boundary-only restrictions apply to the initial manual stage, not the separate TracePath extension. Published/real-photo acceptance remains unverified.
 
 Open `/studio/fence` (also linked from `/studio`). This is not a ninth mask algorithm. It shares only the browser image decoder and test photograph fixtures with NumisEdge. No existing segmentation worker, mask, crop, renderer, shape fit, or backend is called.
 
