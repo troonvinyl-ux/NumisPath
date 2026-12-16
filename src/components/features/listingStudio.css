@@ -1,5 +1,5 @@
-.studio-camera-surface { --studio-base: 45 6% 8%; --studio-scrim: 45 6% 8%; --studio-text: 0 0% 100%; --studio-subtle: 45 12% 85%; --studio-accent: 46 90% 63%; --studio-error: 8 100% 83%; position:relative; height:100%; min-height:360px; overflow:hidden; background:hsl(var(--studio-base)); color:hsl(var(--studio-text)); font-size:16px; }
-.capture-camera.is-expanded.is-studio { display:block; padding:0; background:hsl(45 6% 8%); }
+.studio-camera-surface { --studio-base: 0 0% 0%; --studio-scrim: 0 0% 0%; --studio-text: 0 0% 100%; --studio-subtle: 45 12% 85%; --studio-accent: 46 90% 63%; --studio-error: 8 100% 83%; position:relative; height:100%; min-height:360px; overflow:hidden; background:hsl(var(--studio-base)); color:hsl(var(--studio-text)); font-size:16px; }
+.capture-camera.is-expanded.is-studio { display:block; padding:0; background:#000; }
 .capture-camera.is-studio:not(.is-expanded) { min-height:620px; }
 .capture-camera.is-studio:not(.is-expanded) .studio-camera-surface { height:620px; }
 .studio-camera-top { position:absolute; top:0; inset-inline:0; z-index:2; display:flex; align-items:center; gap:8px; padding:calc(8px + env(safe-area-inset-top)) 16px 8px; background:linear-gradient(hsl(var(--studio-scrim)/.65), transparent); }
@@ -17,7 +17,7 @@
 .studio-processing { display:block; color:hsl(var(--studio-accent)); margin-top:4px; font-size:14px; }
 .studio-photo-rail { display:flex; gap:8px; overflow-x:auto; scrollbar-width:thin; max-width:720px; margin:8px auto; min-height:8px; }
 .studio-photo-rail button { position:relative; width:64px; height:64px; flex:0 0 auto; border-radius:12px; border:1px solid hsl(var(--studio-text)/.35); background:hsl(var(--studio-scrim)); overflow:hidden; }
-.studio-photo-rail img { width:100%; height:100%; object-fit:contain; }
+.studio-photo-rail img { width:100%; height:100%; object-fit:contain; background:#000; }
 .studio-photo-rail span { position:absolute; bottom:0; inset-inline:0; font-size:10px; line-height:1.2; padding:3px; background:hsl(var(--studio-scrim)/.85); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 /* Always-visible camera zoom: confirmed lens zoom or the existing 1–4× digital crop. */
 .studio-camera-bottom > .capture-zoom.is-compact { display:flex; align-items:center; gap:12px; max-width:480px; margin:8px auto; padding:4px 8px; border:1px solid hsl(var(--studio-text)/.25); border-radius:20px; background:hsl(var(--studio-scrim)/.85); color:hsl(var(--studio-text)); }

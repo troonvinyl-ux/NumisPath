@@ -54,7 +54,7 @@ export function applyAndroidIdentify(edit,replaceOnce){
   // Only the explicit close action reveals this small, retained-photo checkpoint.
   if(studioClosed)return <section className="max-w-sm mx-auto space-y-4 p-3">
     <h1 className="text-xl font-semibold">Your coin</h1>
-    <div className="grid grid-cols-2 gap-2">{retained.map(photo=><figure key={photo.slotId} className="space-y-1"><img src={photo.preview} alt={photo.label} className="aspect-square w-full rounded-lg object-contain bg-white"/><figcaption className="text-xs text-muted-foreground">{photo.label}</figcaption></figure>)}</div>
+    <div className="grid grid-cols-2 gap-2">{retained.map(photo=><figure key={photo.slotId} className="space-y-1"><img src={photo.preview} alt={photo.label} className="aspect-square w-full rounded-lg object-contain bg-black"/><figcaption className="text-xs text-muted-foreground">{photo.label}</figcaption></figure>)}</div>
     {errorMsg&&<p role="alert" className="text-destructive text-sm">{errorMsg}</p>}
     <button type="button" className="btn-primary w-full justify-center min-h-12" onClick={()=>setStudioClosed(false)}><Camera size={20}/>Resume Studio</button>
     <button type="button" className="btn-secondary w-full justify-center min-h-12" disabled={!canSubmit} onClick={identify}>Identify Coin</button>

@@ -1,0 +1,5 @@
+# NumisPath black canvas standard
+- Pure black (#000) is the in-app presentation surface for scan previews, review tiles, enlarged photographs, collection cards, and saved-photo inspection; camera guide is gold (#dfb96e).
+- Use verified transparent Pixel Hoover PNGs for display, not white-composited exports. Existing original, transparent, and white asset bytes and provenance remain intact. Older opaque white photos cannot be made transparent by CSS; use the existing opt-in NumisEdge adjustment where needed.
+- The marketplace editor retains the existing white-export default and explicitly offers original/transparent/white verified selections. No existing listings, database rows, image blobs, scanner geometry, or segmentation code are changed by this source update.
+- Verified: 211 source/unit tests passed; TypeScript and standalone web build passed; pinned generated profile preparation and generated photo-choice logic passed; 390 × 844 Chromium simulated scan displayed a black camera and gold guide, then two transparent 335 × 335 cutouts on black. Real device and published-site acceptance remain outstanding.

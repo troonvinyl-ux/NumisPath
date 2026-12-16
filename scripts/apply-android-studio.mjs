@@ -9,16 +9,16 @@ export function applyAndroidStudio(edit,replaceOnce){
   return 'import type React from "react";\n'+s;
  });
  edit('src/pages/Identify.tsx',s=>{
-  s=once(s,'className="w-full h-full object-contain"','className="w-full h-full object-contain" style={!originalView&&prepared?{backgroundColor:"#fff"}:undefined}','white captured preview');
+  s=once(s,'className="w-full h-full object-contain"','className="w-full h-full object-contain" style={{backgroundColor:"#000"}}','black captured preview');
   return s;
  });
  applyAndroidIdentify(edit,replaceOnce);
- edit('src/components/features/listingStudio.css',s=>s+'\n.studio-photo-rail img{background:#fff}\n.studio-camera-surface.is-identify .studio-shutter-row{gap:8px;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}\n.studio-camera-surface.is-identify .studio-done{padding:10px 9px;font-size:14px;max-width:100%;line-height:1.15;white-space:normal}\n');
+ edit('src/components/features/listingStudio.css',s=>s+'\n.studio-camera-surface{--studio-base:0 0% 0%;--studio-scrim:0 0% 0%}\n.capture-camera.is-expanded.is-studio,.capture-preview-container,.studio-photo-rail img{background:#000}\n.capture-frame.is-coin{border-color:#dfb96e}\n.studio-camera-surface.is-identify .studio-shutter-row{gap:8px;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}\n.studio-camera-surface.is-identify .studio-done{padding:10px 9px;font-size:14px;max-width:100%;line-height:1.15;white-space:normal}\n');
  edit('src/components/features/ItemPhotoGallery.tsx',s=>{
   s=once(s,"const coin = item?.specialist_id === 'coins';","const coin = Boolean(item);","all authorised coin specialists");
-  s=once(s,"Crop canvas to coin creates a 1600 × 1600 white-background photograph from the visible bounds of the shared-worker cutout. It fills the square with the coin while preserving an 8% safety margin. Patina, wear, holes and damage remain intact; originals are always available and no live eBay listing changes.","NumisEdge — Pixel Hoover removes the exterior background locally and centres the coin on a white square canvas. Review the original and prepared image. Your original and live eBay listing remain unchanged.","existing image help");
-  s=s.replaceAll("Cropping canvas…","Applying NumisEdge…").replaceAll("Crop canvas to coin","Apply NumisEdge").replaceAll("Cropping the saved cutout into the square canvas.","Processing the original, then saving its white canvas.");
+  s=once(s,"Crop canvas to coin creates a 1600 × 1600 white-background photograph from the visible bounds of the shared-worker cutout. It fills the square with the coin while preserving an 8% safety margin. Patina, wear, holes and damage remain intact; originals are always available and no live eBay listing changes.","NumisEdge — Pixel Hoover removes the exterior background locally and centres the coin on a transparent square canvas displayed in black. Review the original and prepared image. Your original and live eBay listing remain unchanged.","existing image help");
+  s=s.replaceAll("Cropping canvas…","Applying NumisEdge…").replaceAll("Crop canvas to coin","Apply NumisEdge").replaceAll("Cropping the saved cutout into the square canvas.","Processing the original, then saving its transparent cutout.");
   return s;
  });
- edit('src/components/features/CoinPresentation.tsx',s=>once(s,'className={`coin-presentation ${prepared ? \'is-prepared\' : \'\'} ${className}`}','className={`coin-presentation ${prepared ? \'is-prepared\' : \'\'} ${className}`} style={prepared?{backgroundColor:"#fff"}:undefined}','white collection preview'));
+ edit('src/components/features/CoinPresentation.tsx',s=>once(s,'className={`coin-presentation ${prepared ? \'is-prepared\' : \'\'} ${className}`}','className={`coin-presentation ${prepared ? \'is-prepared\' : \'\'} ${className}`} style={{backgroundColor:"#000"}}','black collection preview'));
 }

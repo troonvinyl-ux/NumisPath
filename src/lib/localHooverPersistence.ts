@@ -10,12 +10,12 @@ function transparentPresentation(original:string,value:unknown):string|undefined
   if(src.protocol==='https:'&&dst.origin===src.origin&&!dst.search&&!dst.hash&&base.includes('/storage/v1/object/public/item-images/')&&decodeURIComponent(dst.pathname).startsWith(base)&&/\/(?:obverse_|reverse_)?hoover_[a-f0-9]{20}_pixel-hoover-quad-\d+\.\d+\.\d+\.png$/.test(dst.pathname))return x.enhancedUri;
  }catch{return;}
 }
-/** The transparent derivative remains compatible with the existing web studio.
- * Only use a white derivative alongside its verified same-source transparent PNG. */
-export function localHooverPresentation(original:string,value:unknown):string|undefined {
+/** In-app display uses transparent PNG. White is an explicit marketplace/export choice,
+ * available only alongside its verified same-source transparent PNG. */
+export function localHooverPresentation(original:string,value:unknown,canvas:'transparent'|'white'='transparent'):string|undefined {
  const transparent=transparentPresentation(original,value);if(!transparent)return;
  const x=obj(value);
- if(x.whiteCanvasVersion==='white-square-v1'&&typeof x.whiteUri==='string'){
+ if(canvas==='white'&&x.whiteCanvasVersion==='white-square-v1'&&typeof x.whiteUri==='string'){
   try{const src=new URL(transparent),dst=new URL(x.whiteUri);
    if(src.origin===dst.origin&&dst.pathname===src.pathname.replace(/\.png$/,'_white.png')&&!dst.search&&!dst.hash&&!dst.username&&!dst.password)return dst.href;
   }catch{/* fall back to the verified transparent presentation */}
@@ -52,7 +52,7 @@ export async function persistLocalHoover(client:SupabaseClient,tenantId:string,i
   await verify();const whiteUpload=await client.storage.from('item-images').upload(whitePath,white,{contentType:'image/png',upsert:true});if(whiteUpload.error)throw new Error(whiteUpload.error.message);
   const whiteUri=client.storage.from('item-images').getPublicUrl(whitePath).data.publicUrl;
   const metadata={status:'ready',version:photo.version,originalUri,enhancedUri,sourceHash:hash,width:photo.width,height:photo.height,warnings:photo.warnings,background:'transparent',method:'pixel-hoover',whiteCanvasVersion:'white-square-v1',whiteUri};
-  if(localHooverPresentation(originalUri,metadata)!==whiteUri)throw new Error('Local presentation URL could not be verified.');
+  if(localHooverPresentation(originalUri,metadata,'white')!==whiteUri)throw new Error('Local presentation URL could not be verified.');
   for(const oldKey of Object.keys(entries))if(obj(entries[oldKey]).originalUri===originalUri)delete entries[oldKey];
   entries[key]=metadata;expected[key]=metadata;
  }

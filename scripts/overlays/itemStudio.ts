@@ -34,7 +34,7 @@ export async function prepareSavedCoinPhotos(userId:string,tenantId:string,itemI
   const results=await Promise.allSettled(primary.map(uri=>localSlot(itemId,uri,controller.signal,sources?.get(uri)?.file)));
   for(const r of results)if(r.status==='fulfilled'&&r.value)slots.push(r.value);
   let item:Record<string,unknown>=ctx.item;if(slots.length)item=await persistLocalHoover(ctx.client,tenantId,itemId,slots,ctx.verify);
-  const images=itemPhotos(item),prepared=primary.every(uri=>images.some(p=>p.original===uri&&p.prepared));
+  const images=itemPhotos(item,'white'),prepared=primary.every(uri=>images.some(p=>p.original===uri&&p.prepared));
   return {prepared,photos:originals.map(uri=>primary.includes(uri)?images.find(p=>p.original===uri)?.presentation??uri:uri),warnings:prepared?[]:['Pixel Hoover could not prepare every face. Original photographs remain available.'],item};
  }catch(error){return fallback(error instanceof Error?error.message:'Local photo preparation unavailable; originals retained.');}
  finally{clearTimeout(timer);slots.forEach(slot=>URL.revokeObjectURL(slot.photo.url));}

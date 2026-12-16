@@ -202,7 +202,16 @@ try {
   edit('src/lib/itemPhotos.ts',s=>{
     s="import { localHooverPresentation } from '@/lib/localHooverPersistence';\n"+s;
     s=replaceOnce(s,"  const studios = Object.values(asRecord(attrs._smart_studio_images)).map(asRecord);","  const studios = Object.values(asRecord(attrs._smart_studio_images)).map(asRecord);\n  const local = Object.values(asRecord(attrs._numispath_pixel_hoover)).map(asRecord);",'local item photos');
-    return replaceOnce(s,"  return originals.map(original => {","  return originals.map(original => {\n    const cutout=local.map(value=>localHooverPresentation(original,value)).find(Boolean);\n    if(cutout)return {original,presentation:cutout,prepared:true};",'local preferred item photos');
+    s=replaceOnce(s,"export function itemPhotos(item: Record<string, unknown> | null | undefined): ItemPhoto[] {","export function itemPhotos(item: Record<string, unknown> | null | undefined, canvas: 'transparent'|'white'='transparent'): ItemPhoto[] {",'presentation choice');
+    s=replaceOnce(s,"  return originals.map(original => {","  return originals.map(original => {\n    const cutout=local.map(value=>localHooverPresentation(original,value,canvas)).find(Boolean);\n    if(cutout)return {original,presentation:cutout,prepared:true};",'local preferred item photos');
+    return replaceOnce(s,"itemPhotos(item).flatMap(photo => photo.prepared ? [photo.presentation, photo.original] : [photo.original])","[...itemPhotos(item),...itemPhotos(item,'white')].flatMap(photo => photo.prepared ? [photo.presentation, photo.original] : [photo.original])",'available transparent and white export choices');
+  });
+  edit('src/hooks/useListingEditorDraft.ts',s=>replaceOnce(s,"itemPhotos(item).map(photo => photo.presentation)","itemPhotos(item,'white').map(photo => photo.presentation)",'retain white marketplace default'));
+  edit('src/lib/rapidCoinPreparation.ts',s=>replaceOnce(s,"itemPhotos(stock.data).filter","itemPhotos(stock.data,'white').filter",'retain rapid listing white export'));
+  edit('src/lib/coinStudioPair.ts',s=>replaceOnce(s,"itemPhotos(item).find","itemPhotos(item,'white').find",'retain white listing pair'));
+  edit('src/components/features/ListingEditorPhotos.tsx',s=>{
+    s=replaceOnce(s,"  const prepared = new Set(","  const whiteExports = new Set(itemPhotos(draft.item,'white').filter(photo=>photo.prepared&&photo.presentation!==itemPhotos(draft.item).find(p=>p.original===photo.original)?.presentation).map(photo=>photo.presentation));\n  const prepared = new Set(",'white export labels');
+    return replaceOnce(s,"prepared.has(url) ? 'Prepared cutout'","whiteExports.has(url) ? 'White-background export' : prepared.has(url) ? 'Prepared cutout'",'label marketplace canvas choice');
   });
   edit('src/pages/ListingStudio.tsx',s=>{
     s="import { useCoinStudio } from '@/hooks/useCoinStudio';\n"+s;

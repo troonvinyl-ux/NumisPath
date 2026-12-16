@@ -26,7 +26,7 @@
 .capture-camera-heading h2 { font-size:20px; font-weight:700; }
 .capture-camera-heading p { font-size:16px; line-height:1.6; color:hsl(var(--muted-foreground)); margin-top:4px; }
 .capture-viewfinder { position:relative; flex:1 1 auto; min-height:240px; overflow:hidden; background:hsl(var(--background)); }
-.capture-preview-container { position:absolute; inset:0; }
+.capture-preview-container { position:absolute; inset:0; background:#000; }
 .capture-preview-plane { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); overflow:hidden; }
 .capture-preview-plane video { display:block; width:100%; height:100%; object-fit:fill; transform-origin:center; }
 .capture-permission { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; padding:16px; text-align:center; }
@@ -42,7 +42,7 @@
 .capture-icon[aria-pressed="true"] { color:hsl(var(--primary)); border-color:hsl(var(--primary)); }
 .capture-frame { position:absolute; inset:12%; border:1px solid hsl(var(--foreground)/.55); pointer-events:none; }
 .capture-frame.is-barcode { inset:35% 12%; }
-.capture-frame.is-coin { inset:auto; left:50%; top:50%; transform:translate(-50%,-50%); width:64%; height:auto; aspect-ratio:1; max-height:80%; border:2px solid hsl(var(--primary)); border-radius:50%; box-shadow:0 0 0 1px hsl(var(--background)/.6); }
+.capture-frame.is-coin { inset:auto; left:50%; top:50%; transform:translate(-50%,-50%); width:64%; height:auto; aspect-ratio:1; max-height:80%; border:2px solid #dfb96e; border-radius:50%; box-shadow:0 0 0 1px hsl(var(--background)/.6); }
 .capture-grid { position:absolute; inset:12%; display:grid; grid-template-columns:repeat(3,1fr); pointer-events:none; }
 .capture-grid span { border:1px solid hsl(var(--foreground)/.18); }
 .capture-zoom { flex:0 0 auto; padding:12px 16px; background:hsl(var(--card)); border-top:1px solid hsl(var(--border)); }

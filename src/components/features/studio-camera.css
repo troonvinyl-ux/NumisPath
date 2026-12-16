@@ -1,5 +1,5 @@
 .studio-camera {
- --studio-surface:210 46% 6%; --studio-overlay:210 46% 4%; --studio-paper:0 0% 100%;
+ --studio-surface:0 0% 0%; --studio-overlay:0 0% 0%; --studio-paper:0 0% 100%;
  position:fixed; inset:0; z-index:1000; width:100%; height:100vh; height:100dvh;
  display:grid; grid-template-rows:auto minmax(120px,1fr) auto; overflow:hidden;
  background:hsl(var(--studio-surface)); color:hsl(var(--foreground)); isolation:isolate;
@@ -14,7 +14,7 @@
 .studio-viewfinder { position:relative; display:grid; place-items:center; min-height:0; overflow:hidden; background:hsl(var(--studio-overlay)); }
 .studio-video-window { position:relative; overflow:hidden; }
 .studio-video-window video { display:block; width:100%; height:100%; object-fit:contain; transform-origin:center; }
-.studio-guide { position:absolute; left:50%; top:50%; width:min(72vw,42dvh,420px); aspect-ratio:1; transform:translate(-50%,-50%); border:2px solid hsl(var(--primary)/.85); border-radius:50%; box-shadow:0 0 0 100vmax hsl(var(--studio-overlay)/.28); pointer-events:none; }
+.studio-guide { position:absolute; left:50%; top:50%; width:min(72vw,42dvh,420px); aspect-ratio:1; transform:translate(-50%,-50%); border:2px solid #dfb96e; border-radius:50%; box-shadow:0 0 0 100vmax hsl(var(--studio-overlay)/.28); pointer-events:none; }
 .studio-guide::after { content:''; position:absolute; inset:8px; border:1px dashed hsl(var(--studio-paper)/.45); border-radius:50%; }
 .studio-viewfinder-hint { position:absolute; bottom:12px; left:16px; right:16px; margin:0; padding:8px 12px; border-radius:8px; text-align:center; font-size:16px; line-height:1.4; color:hsl(var(--studio-paper)); background:hsl(var(--studio-overlay)/.85); pointer-events:none; }
 .studio-camera-message { position:absolute; inset:0; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:16px; padding:24px; overflow:auto; text-align:center; }
