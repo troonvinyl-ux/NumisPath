@@ -30,7 +30,7 @@ export function refinePaperRim(image:HooverRaster,w:number,h:number,coarse:Hoove
  // This is the opposite texture polarity to the existing rough-paper pass.
  // In particular, low-texture synthetic/clean coins are left untouched.
  if(paper>3.5||(border[Math.floor(border.length*.75)]??0)>5||metal<7||metal<paper*2.5+2)return;
- const count=360,cos=new Float32Array(count),sin=new Float32Array(count),outer=new Int32Array(count),first=new Int32Array(count),protect=new Uint8Array(count);
+ const count=360,cos=new Float32Array(count),sin=new Float32Array(count),outer=new Int32Array(count),first=new Int32Array(count),protect=new Uint8Array(count),deepNotch=new Uint8Array(count);
  let maxR=0;for(const q of coarse)maxR=Math.max(maxR,Math.hypot(q.x-centre.x,q.y-centre.y));
  const stride=Math.ceil(maxR)+22,band=Math.min(80,Math.max(20,Math.round(radius*.31))),states=band+1;
  const sampleAt=(a:Float32Array,x:number,y:number)=>{
@@ -56,7 +56,7 @@ export function refinePaperRim(image:HooverRaster,w:number,h:number,coarse:Hoove
  // Keep a deep genuine notch and adjacent tips exactly as initially detected.
  for(let i=0;i<count;i++){
   const x=centre.x+cos[i]*outer[i],y=centre.y+sin[i]*outer[i];
-  if(Math.min(outer[i],first[i])<typical*.78)for(let k=-3;k<=3;k++)protect[(i+count+k)%count]=1;
+  if(Math.min(outer[i],first[i])<typical*.78)for(let k=-3;k<=3;k++){const j=(i+count+k)%count;protect[j]=deepNotch[j]=1;}
   // A photograph edge supplies no evidence for removing visible metal.
   if(x<2||x>w-2||y<2||y>h-2)protect[i]=1;
  }
@@ -112,8 +112,25 @@ export function refinePaperRim(image:HooverRaster,w:number,h:number,coarse:Hoove
  for(let i=0;i<count;i++)if(path[i]>=8){substantial++;if(evidence[i*states+path[i]])credible++;}
  // A tight, already-good cutout is not a candidate for this second pass.
  if(substantial/count<.08||credible<Math.max(10,substantial*.45))return;
- const envelope:HooverPoint[]=Array.from(path,(d,i)=>{
-  const r=outer[i]+1-Math.max(0,d-3);
+ const radii=Float32Array.from(path,(d,i)=>outer[i]+1-Math.max(0,d-3));
+ const refined=radii.slice();
+ // A single very narrow paper/ink projection can survive the first trace
+ // if the coarse boundary actually reaches the photo frame. Only suppress
+ // it when the two neighbouring arcs agree and the strip being removed
+ // has the texture of paper, not metal. Never apply to the genuine break.
+ for(let i=0;i<count;i++){
+  if(deepNotch[i])continue;
+  const left=[-5,-4,-3,-2].map(k=>radii[(i+count+k)%count]).sort((a,b)=>a-b);
+  const right=[2,3,4,5].map(k=>radii[(i+count+k)%count]).sort((a,b)=>a-b);
+  const a=(left[1]+left[2])/2,b=(right[1]+right[2])/2,reference=(a+b)/2;
+  if(Math.abs(a-b)>Math.max(8,radius*.04)||radii[i]-reference<Math.max(10,radius*.045))continue;
+  let smoothPixels=0,total=0,inward=0;
+  const begin=Math.round(reference),end=Math.floor(radii[i]),row=i*stride;
+  for(let r=begin+3;r<end-1;r++){if(st[row+r]<5)smoothPixels++;total++;}
+  for(let k=5;k<=14;k++)inward+=st[row+begin-k];
+  if(total>=7&&smoothPixels/total>=.48&&inward/10>=4.5)refined[i]=Math.min(radii[i],reference+3);
+ }
+ const envelope:HooverPoint[]=Array.from(refined,(r,i)=>{
   return {x:Math.max(0,Math.min(w,centre.x+cos[i]*r)),y:Math.max(0,Math.min(h,centre.y+sin[i]*r))};
  });
  const gate=polygonMask(envelope,w,h),cut=Uint8Array.from(mask,(v,i)=>v&&gate[i]?1:0);
