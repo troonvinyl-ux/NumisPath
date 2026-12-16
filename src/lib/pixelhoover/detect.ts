@@ -1,0 +1,21 @@
+import { trimScreenshot } from '@/lib/pixelhoover/screenshot';
+import { borderLab, labDifference } from '@/lib/pixelhoover/lab';
+import { closeMask, gaussian, otsu } from '@/lib/pixelhoover/morphology';
+import { approximateContour, centralComponent, externalContour } from '@/lib/pixelhoover/contours';
+import { polygonCentroid, polygonMask } from '@/lib/pixelhoover/polygon';
+import type { HooverDetection, HooverRaster } from '@/lib/pixelhoover/types';
+export interface PreparedCoin { image:HooverRaster; foreground:Uint8Array; removal:Uint8Array; detection:HooverDetection }
+export function detectHooverCoin(original:HooverRaster):PreparedCoin {
+ const start=performance.now(),{width:w,height:h,data}=original;if(!Number.isInteger(w)||!Number.isInteger(h)||w<16||h<16||w*h>12_000_000||data.length!==w*h*4)throw new Error('Use a photograph of at least 16 pixels per side and at most 12 megapixels.');
+ const trim=trimScreenshot(original),background=borderLab(trim.image),difference=labDifference(trim.image,background);if(difference.range<5)throw new Error('Coin and background have insufficient LAB contrast. Use a contrasting background.');
+ const threshold=otsu(gaussian(difference.values,difference.width,difference.height),difference.range),selected=centralComponent(closeMask(threshold.mask,difference.width,difference.height),difference.width,difference.height),outline=approximateContour(externalContour(selected.mask,difference.width,difference.height));
+ const fullPolygon=outline.map(p=>({x:p.x*difference.scaleX,y:p.y*difference.scaleY+trim.top})),xs=fullPolygon.map(p=>p.x),ys=fullPolygon.map(p=>p.y),bounds={left:Math.floor(Math.min(...xs)),top:Math.floor(Math.min(...ys)),right:Math.ceil(Math.max(...xs)),bottom:Math.ceil(Math.max(...ys))},centroid=polygonCentroid(fullPolygon),warnings:string[]=[];
+ if(bounds.left<=0||bounds.right>=w||bounds.top<=trim.top||bounds.bottom>=h-trim.bottom)throw new Error('The contour touches the photograph edge. Include the entire coin with some background around every edge.');
+ if(threshold.separation<.55)warnings.push('Weak foreground/background separation: inspect the rim and any attached shadow.');if(selected.candidates>1)warnings.push('Multiple central objects detected; the largest was selected.');if(difference.range<15)warnings.push('Low colour contrast: this outline needs visual verification.');
+ const crop={left:Math.max(0,bounds.left-20),top:Math.max(trim.top,bounds.top-20),right:Math.min(w,bounds.right+20),bottom:Math.min(h-trim.bottom,bounds.bottom+20)},width=crop.right-crop.left,height=crop.bottom-crop.top,polygon=fullPolygon.map(p=>({x:p.x-crop.left,y:p.y-crop.top})),foreground=polygonMask(polygon,width,height),output=new Uint8ClampedArray(width*height*4),removal=new Uint8Array(w*h).fill(1);let kept=0;
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){const p=y*width+x,src=(y+crop.top)*w+x+crop.left;output.set(data.subarray(src*4,src*4+4),p*4);if(foreground[p]){removal[src]=0;if(data[src*4+3])kept++;}else output[p*4+3]=0;}
+ if(!kept)throw new Error('No opaque coin material lies inside the detected contour.');
+ let originalOpaque=0;for(let p=0;p<w*h;p++)if(data[p*4+3])originalOpaque++;
+ const detection:HooverDetection={polygon,fullPolygon,bounds,crop,centroid:{x:centroid.x-crop.left,y:centroid.y-crop.top},originalCentroid:centroid,trimTop:trim.top,trimBottom:trim.bottom,backgroundLab:background,threshold:threshold.threshold,separation:threshold.separation,analysisWidth:difference.width,analysisHeight:difference.height,detectionMs:performance.now()-start,backgroundRemoved:originalOpaque-kept,warnings};
+ return {image:{width,height,data:output},foreground,removal,detection};
+}

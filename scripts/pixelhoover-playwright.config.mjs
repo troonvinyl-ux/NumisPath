@@ -1,0 +1,3 @@
+import { defineConfig, devices } from '@playwright/test';
+const published=process.env.PIXEL_HOOVER_BASE_URL;
+export default defineConfig({testDir:'./browser',testMatch:'pixelhoover.spec.mjs',timeout:90000,workers:1,outputDir:'pixelhoover-browser-results',reporter:[['list'],['json',{outputFile:'pixelhoover-browser-report.json'}]],use:{baseURL:published??'http://127.0.0.1:4175',acceptDownloads:true,screenshot:'only-on-failure',trace:'retain-on-failure'},projects:[{name:'desktop-chromium',use:{...devices['Desktop Chrome']}},{name:'mobile-webkit-emulation',use:{...devices['iPhone 13']}}],webServer:published?undefined:{command:'npx vite --host 127.0.0.1 --port 4175',url:'http://127.0.0.1:4175/studio/pixel-hoover',reuseExistingServer:!process.env.CI}});

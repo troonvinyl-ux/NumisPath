@@ -8,5 +8,5 @@ export default function HooverControls(p:Props){
  <label className="ph-check"><input type="checkbox" checked={p.showRobots} onChange={e=>p.onRobots(e.target.checked)}/>Show robots</label>
  <label className="ph-check"><input type="checkbox" checked={p.showQuadrants} onChange={e=>p.onQuadrants(e.target.checked)}/>Show quadrant boundaries</label>
  <label className="ph-check"><input type="checkbox" checked={p.autoExport} disabled={running||paused||waiting} onChange={e=>p.onAutoExport(e.target.checked)}/>Automatically download finished PNG</label>
- <p className="ph-caption">Speed changes pacing, not the HSV rules. Fast mode uses the same four-robot engine in a local worker. If automatic downloads are blocked, use Export PNG below.</p></section>;
+ <p className="ph-caption">Speed changes pacing, not the detected mask. Fast mode uses the same four-robot engine in a local worker. If automatic downloads are blocked, use Export PNG below.</p></section>;
 }

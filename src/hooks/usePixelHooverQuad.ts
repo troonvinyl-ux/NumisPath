@@ -27,7 +27,7 @@ export default function usePixelHooverQuad(source:HooverSource|undefined){
     void hooverArtifacts(source.raster,message.mask).then(artifacts=>{
      if(generation.current!==version){for(const artifact of artifacts)URL.revokeObjectURL(artifact.url);return;}
      urls.current=artifacts.map(artifact=>artifact.url);setResult({stats:message.stats,artifacts,encodingMs:performance.now()-start});setState('complete');
-     if(autoExport)saveHooverBlob(artifacts[0].blob,'pixel-hoover-quad-transparent.png');toast.success('Exterior cleaning complete. Inspect the original against the isolated coin.');
+     if(autoExport)saveHooverBlob(artifacts[0].blob,'pixel-hoover-quad-transparent.png');toast.success(message.stats.detection?'Irregular contour isolated and separate sweep complete. Inspect the rim against the original.':'Exterior cleaning complete. Inspect the original against the isolated coin.');
     }).catch((e:unknown)=>fail(e instanceof Error?e.message:'PNG export failed. Use a smaller photograph.'));
    }
   };
