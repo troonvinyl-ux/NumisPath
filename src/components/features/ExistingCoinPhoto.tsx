@@ -21,9 +21,9 @@ export default function ExistingCoinPhoto({id,original,attributes,label,onSaved}
    if(controller.signal.aborted){URL.revokeObjectURL(photo.url);return;}
    if(url.current)URL.revokeObjectURL(url.current);url.current=photo.url;setPreview(photo.url);setShowOriginal(false);
    await persistLocalHoover(sb,scope.tenantId,id,[{originalUri:original,original:file,photo}],async()=>{controller.signal.throwIfAborted();await verifyScope(scope);});
-   await onSaved();if(!controller.signal.aborted)setMessage('NumisEdge saved. Original retained.');
-  }catch(error){if(!controller.signal.aborted)setMessage(error instanceof Error?error.message:'Photo adjustment unavailable. Original retained.');}
+   await onSaved();if(!controller.signal.aborted)setMessage('Photo saved.');
+  }catch(error){if(!controller.signal.aborted)setMessage('Could not improve photo. Original kept.');}
   finally{active.current=undefined;if(!controller.signal.aborted)setBusy(false);}
  };
- return <figure><img className="aspect-square w-full rounded border border-border coin-photo-surface object-contain" src={showOriginal?original:preview??stored??original} alt={label}/><figcaption className="mt-2 text-sm text-muted-foreground">{label}</figcaption><div className="mt-2 flex flex-wrap gap-2"><button className="secondary-button" disabled={busy} onClick={()=>void apply()}>{busy?'Applying NumisEdge…':'Apply NumisEdge'}</button>{(preview||stored)&&<button className="secondary-button" onClick={()=>setShowOriginal(v=>!v)}>{showOriginal?'View prepared':'View original'}</button>}</div>{message&&<p role="status" className="mt-2 text-sm">{message}</p>}</figure>;
+ return <figure className="min-w-0"><img className="aspect-square w-full rounded border border-border coin-photo-surface object-contain" src={showOriginal?original:preview??stored??original} alt={label}/><details className="mt-1"><summary className="min-h-10 cursor-pointer py-2 text-xs text-muted-foreground">{label} · Options</summary><div className="flex flex-wrap gap-2"><button className="secondary-button py-1.5" disabled={busy} onClick={()=>void apply()}>{busy?'Preparing…':'Improve photo'}</button>{(preview||stored)&&<button className="secondary-button py-1.5" onClick={()=>setShowOriginal(v=>!v)}>{showOriginal?'Prepared':'Original'}</button>}</div>{message&&<p role="status" className="mt-1 text-xs">{message}</p>}</details></figure>;
 }
