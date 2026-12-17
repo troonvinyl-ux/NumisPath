@@ -5,11 +5,13 @@ import ts from 'typescript';
 import { QueryClient } from '@tanstack/react-query';
 
 const source=fs.readFileSync(new URL('../../src/lib/sharedCoins.ts',import.meta.url),'utf8');
-const code=ts.transpileModule(source.replace(/^import .* from ['"]@\/lib\/backend['"];$/m,'const {getBackend}=globalThis.__inventoryFixture;').replace(/^import .* from ['"]@\/lib\/nativeSwishInventory['"];$/m,'const {nativeSwishClient,NATIVE_COIN_SPECIALISTS}=globalThis.__inventoryFixture;'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
+const collectorCode=ts.transpileModule(fs.readFileSync(new URL('../../src/lib/collectorAccess.ts',import.meta.url),'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
+const collectorUrl='data:text/javascript;base64,'+Buffer.from(collectorCode).toString('base64');
+const code=ts.transpileModule(source.replace('@/lib/collectorAccess',collectorUrl).replace(/^import .* from ['"]@\/lib\/backend['"];$/m,'const {getBackend}=globalThis.__inventoryFixture;').replace(/^import .* from ['"]@\/lib\/nativeSwishInventory['"];$/m,'const {nativeSwishClient,NATIVE_COIN_SPECIALISTS}=globalThis.__inventoryFixture;'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
 
 test('React Query context is not treated as a user or tenant; real scope is still checked',async()=>{
  let userId='user-a',tenantId='tenant-a',resolved=0,reads=0;
- const backend={auth:{getSession:async()=>({data:{session:{user:{id:userId}}},error:null})},rpc:()=>({abortSignal:async()=>({data:{tenant_id:tenantId,niche_id:'coins'},error:null})})};
+ const backend={auth:{getSession:async()=>({data:{session:{user:{id:userId}}},error:null}),getUser:async()=>({data:{user:{id:userId,email_confirmed_at:'2026-12-17',user_metadata:{}}},error:null})},rpc:(name)=>({abortSignal:async()=>({data:name==='swish_numis_collector_account'?{status:'existing_account',collector:null,action:'use_existing_swish_membership'}:{tenant_id:tenantId,niche_id:'coins'},error:null})})};
  const service={resolvePrimaryTenant:async()=>{resolved++;return {id:tenantId}},openCoinWorkspace:async()=>({owner:true,nicheIds:['coins'],verifiedAt:Date.now()}),loadInventoryView:async()=>{reads++;return {canonicalCounts:{total:1},items:[{id:'coin-a',inventoryTab:'live',item:{id:'coin-a',tenant_id:tenantId,specialist_id:'coins'},sortAt:''}],error:null}}};
  globalThis.__inventoryFixture={getBackend:()=>backend,nativeSwishClient:()=>service,NATIVE_COIN_SPECIALISTS:['coins']};
  const {readCoins,readCoinsForScope}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
@@ -24,3 +26,4 @@ test('React Query context is not treated as a user or tenant; real scope is stil
   userId=scope.userId;tenantId='different-tenant';await assert.rejects(readCoinsForScope(scope),/workspace changed/);assert.equal(reads,2);
  }finally{qc.clear();delete globalThis.__inventoryFixture;}
 });
+

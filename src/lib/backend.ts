@@ -36,6 +36,7 @@ export function getBackend(): SupabaseClient {
    persistSession: true,
    autoRefreshToken: true,
    detectSessionInUrl: true,
+   flowType: 'pkce',
    storageKey: 'swish_auth',
   },
  });
@@ -45,3 +46,6 @@ export function getBackend(): SupabaseClient {
 // Inventory requests remain gated until module scope, entitlements, tenant/RLS
 // permissions and browser origin are verified. Authentication does not bypass RLS.
 // Do not create local inventory identities or mock private financial data.
+
+
+export async function getBackendAsync():Promise<SupabaseClient>{return getBackend();}
