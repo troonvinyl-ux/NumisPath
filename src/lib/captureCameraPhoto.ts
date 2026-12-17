@@ -9,9 +9,10 @@ function photoFile(blob: Blob): File {
   return new File([blob], `swish-${Date.now()}.${extension}`, { type });
 }
 /** The canvas fallback is a shutter-time snapshot, not a later frame after a failed still request. */
-export async function captureCameraPhoto(video: HTMLVideoElement, track: MediaStreamTrack, zoom: number, isCurrent: (track: MediaStreamTrack) => boolean, useStill = true): Promise<CameraPhotoResult> {
+export async function captureCameraPhoto(video: HTMLVideoElement, track: MediaStreamTrack, zoom: number, isCurrent: (track: MediaStreamTrack) => boolean, useStill = true, preserveOriginal = false): Promise<CameraPhotoResult> {
   const width = video.videoWidth, height = video.videoHeight;
-  const fallback = cameraPhotoCanvas(video, cameraCrop(width, height, zoom));
+  // The coin scanner keeps the entire intrinsic sensor frame. Digital zoom is a preview aid only.
+  const fallback = cameraPhotoCanvas(video, cameraCrop(width, height, preserveOriginal ? 1 : zoom));
   const blob = useStill ? await takeCameraStill(track) : null;
   if (!isCurrent(track)) throw new Error('Camera changed or closed. Reopen it and capture again.');
   if (blob) {
@@ -19,7 +20,12 @@ export async function captureCameraPhoto(video: HTMLVideoElement, track: MediaSt
       const decoded = await readCameraPhoto(blob);
       try {
         if (!isCurrent(track)) throw new Error('Camera changed or closed. Capture again.');
-        const image = decoded.image, crop = cameraPhotoCrop(image.naturalWidth, image.naturalHeight, width, height, zoom);
+        const image = decoded.image;
+        if (preserveOriginal && image.naturalWidth * image.naturalHeight >= fallback.width * fallback.height && image.naturalWidth * image.naturalHeight <= 13_000_000) {
+          return { file: photoFile(blob), method: 'still', width: image.naturalWidth, height: image.naturalHeight };
+        }
+        if (preserveOriginal) throw new Error('Sensor still did not provide a usable higher-resolution original.');
+        const crop = cameraPhotoCrop(image.naturalWidth, image.naturalHeight, width, height, zoom);
         if (crop.x === 0 && crop.y === 0 && crop.width === image.naturalWidth && crop.height === image.naturalHeight) {
           return { file: photoFile(blob), method: 'still', width: image.naturalWidth, height: image.naturalHeight };
         }
