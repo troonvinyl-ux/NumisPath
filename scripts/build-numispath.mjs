@@ -197,6 +197,14 @@ try {
   for(const p of ['src/lib/localCoinMask.mjs','src/lib/localCoinMask.d.mts','src/lib/localCoinPhoto.worker.ts','src/lib/localCoinPhoto.ts','src/lib/localHooverPersistence.ts','src/hooks/useCoinStudio.ts','src/types/localCoinPhoto.ts','src/lib/coinResultPresentation.ts','src/components/features/CoinResult.tsx','src/components/features/coin-result.css']){mkdirSync(dirname(join(source,p)),{recursive:true});write(p,readFileSync(join(ROOT,p),'utf8'));}
   edit('src/pages/Identify.tsx',applyPhotoStudio);
   applyAndroidStudio(edit,replaceOnce);
+  // Coin captures in both the seller profile and collector portal retain the full original.
+  // These three local shared modules derive from the pinned upstream camera; no photo-mask code is patched.
+  for(const path of ['src/lib/cameraStill.ts','src/lib/captureCameraPhoto.ts','src/hooks/useCaptureCamera.ts'])cpSync(join(ROOT,path),join(source,path));
+  edit('src/lib/cameraStream.ts',s=>replaceOnce(s,'width: { ideal: 2560 }, height: { ideal: 1920 }','width: { ideal: 4096, max: 4096 }, height: { ideal: 3072, max: 4096 }','NumisPath high resolution stream'));
+  edit('src/components/features/SharedCaptureCamera.tsx',s=>replaceOnce(s,'const camera = useCaptureCamera(),','const camera = useCaptureCamera(coin),','NumisPath full coin original'));
+  edit('src/components/features/CameraZoomControls.tsx',s=>s.replace("'Digital crop'","coin?'Digital preview':'Digital crop'").replace('Digital zoom crops the saved photo; it does not add detail.','Digital zoom does not add detail; coin originals retain the full sensor frame.'));
+  edit('src/components/features/StudioCameraSurface.tsx',s=>replaceOnce(s,'<button type="button" className="studio-done" disabled={disabled || taking || !props.canReview} onClick={props.onReview}>{props.doneLabel || "Done"}</button>','{coin&&props.doneLabel&&!props.canReview?<button type="button" className="studio-gallery" disabled={disabled||taking} onClick={props.onDevice} aria-label="Take full-resolution photo with device camera"><Camera size={26}/><span>Device camera</span></button>:<button type="button" className="studio-done" disabled={disabled || taking || !props.canReview} onClick={props.onReview}>{props.doneLabel || "Done"}</button>}','NumisPath device camera shortcut'));
+
 
   // Use the protected local engine in the production item and listing studio.
   write('src/lib/itemStudio.ts',readFileSync(join(ROOT,'scripts/overlays/itemStudio.ts'),'utf8'));

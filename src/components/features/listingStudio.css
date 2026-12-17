@@ -67,3 +67,18 @@
 @media(max-height:480px) and (orientation:landscape) { .studio-camera-bottom { left:auto; width:45%; padding-top:8px; } .studio-camera-fallback { right:48%; top:28%; } .studio-guidance { padding:8px 12px; } .studio-tool-sheet { position:fixed; max-height:75dvh; } }
 @media(prefers-reduced-transparency:reduce) { .studio-guidance, .studio-camera-bottom, .studio-camera-top, .studio-camera-bottom > .capture-zoom.is-compact { background:hsl(var(--studio-base)); backdrop-filter:none; } }
 @media(prefers-reduced-motion:reduce) { .studio-camera-surface button, .studio-camera-surface select { transition:none; } }
+
+/* NumisPath identification only: centred steps, minimal controls, undisturbed live view. */
+.numis-identify-camera{--studio-accent:41 62% 67%;--studio-text:40 30% 94%}
+.numis-identify-camera .studio-camera-top{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:8px}
+.numis-identify-camera .studio-wordmark{text-align:center;letter-spacing:0;font-weight:600;font-size:18px;color:hsl(var(--studio-text))}
+.numis-identify-camera .studio-photo-rail{justify-content:center}
+.numis-identify-camera .studio-shutter{border-color:hsl(var(--studio-accent))}
+.numis-identify-camera .studio-shutter span{background:hsl(var(--studio-accent))}
+.numis-identify-camera .studio-shutter-row{gap:8px;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
+.numis-identify-camera .studio-gallery{justify-self:center;text-align:center;min-width:0}
+.numis-identify-camera .studio-done{max-width:100%;padding:10px;font-size:14px}
+.numis-camera-step{display:flex;justify-content:center;gap:16px;font-size:14px;font-weight:600;color:hsl(var(--studio-subtle));text-align:center}
+.numis-camera-step span[aria-current="step"]{color:hsl(var(--studio-accent))}
+.numis-camera-status{font-size:13px;line-height:1.4;text-align:center;color:hsl(var(--studio-text));margin:6px auto;max-width:440px}
+.numis-identify-camera .capture-frame.is-coin{border:2px solid #dfb96e;background:none;box-shadow:0 0 0 1px #0006}

@@ -1,6 +1,6 @@
 /** Reused from SwishWeb-v2 src/lib/cameraStream.ts; no server or image algorithm. */
 export function cameraVideoConstraints(facing:string,deviceId?:string):MediaTrackConstraints {
- return {...(deviceId?{deviceId:{exact:deviceId}}:{facingMode:{ideal:facing}}),width:{ideal:2560},height:{ideal:1920},aspectRatio:{ideal:4/3}};
+ return {...(deviceId?{deviceId:{exact:deviceId}}:{facingMode:{ideal:facing}}),width:{ideal:4096,max:4096},height:{ideal:3072,max:4096},aspectRatio:{ideal:4/3}};
 }
 export async function requestCameraStream(media:MediaDevices,facing:string,deviceId?:string):Promise<MediaStream>{
  try{return await media.getUserMedia({video:cameraVideoConstraints(facing,deviceId),audio:false});}

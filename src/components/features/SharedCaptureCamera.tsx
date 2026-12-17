@@ -17,7 +17,7 @@ import { toast } from 'sonner';
 import '@/components/features/captureCamera.css';
 interface SharedCaptureCameraProps extends StudioCameraExtras { label: string; detail: string; disabled: boolean; barcode?: boolean; coin?: boolean; record?: boolean; autoStart?: boolean; scanning?: boolean; resolved?: boolean; thumbnail?: string; canReview?: boolean; doneLabel?: string; captureLocked?: boolean; onClose?: () => void; onDone?: () => void; onPhoto?: (file: File) => void; onImport?: (files: File[]) => void; onBarcode?: (reading: BarcodeReading) => void; selector?: ReactNode; tools?: ReactNode; }
 export default function SharedCaptureCamera({ label, detail, disabled, barcode = false, coin = false, record = false, autoStart = false, scanning = false, resolved = false, thumbnail, canReview = true, doneLabel, captureLocked = false, onClose, onDone, onPhoto, onImport, onBarcode, selector, tools, photos, processing, guidance, onSelectPhoto, onRemovePhoto, onMovePhoto }: SharedCaptureCameraProps) {
-  const camera = useCaptureCamera(), [expanded, setExpanded] = useState(true), [grid, setGrid] = useState(true), [taking, setTaking] = useState(false), [fileError, setFileError] = useState('');
+  const camera = useCaptureCamera(coin), [expanded, setExpanded] = useState(true), [grid, setGrid] = useState(true), [taking, setTaking] = useState(false), [fileError, setFileError] = useState('');
   const fileInput = useRef<HTMLInputElement>(null), deviceCameraInput = useRef<HTMLInputElement>(null), mounted = useRef(true), takeLock = useRef(false);
   const close = useCallback(() => { camera.stop(); setExpanded(false); onClose?.(); }, [camera.stop, onClose]);
   const dialogRef = useCameraDialog(expanded, close);

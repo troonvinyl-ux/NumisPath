@@ -1,5 +1,5 @@
 import type { CameraStillConstructor, CameraPhotoCapabilities, CameraPhotoSettings } from '@/types/camera';
-export const MAX_CAMERA_PHOTO_PIXELS = 12_000_000;
+export const MAX_CAMERA_PHOTO_PIXELS = 13_000_000;
 export function cameraStillConstructor(): CameraStillConstructor | null {
   const constructor = (globalThis as typeof globalThis & { ImageCapture?: CameraStillConstructor }).ImageCapture;
   return typeof constructor === 'function' ? constructor : null;
@@ -11,6 +11,7 @@ export function cameraPhotoSettings(capabilities: CameraPhotoCapabilities): Came
     const scale = Math.min(1, Math.sqrt(MAX_CAMERA_PHOTO_PIXELS / (width * height)));
     settings.imageWidth = Math.max(1, Math.floor(width * scale)); settings.imageHeight = Math.max(1, Math.floor(height * scale));
   }
+  // Torch remains controlled by the active camera track; avoid an artificial flash.
   if (capabilities.fillLightMode?.includes('off')) settings.fillLightMode = 'off';
   return settings;
 }

@@ -53,13 +53,13 @@ test('landscape keeps shutter within the visible viewport',async({page})=>{
 test('standalone route uses shared scanner, two auto cutouts and unclipped portrait originals',async({page})=>{
  await fakeCamera(page,true,false,true);
  await page.goto('/scripts/browser/fixtures/shared-scan.html');
- const shutter=page.getByRole('button',{name:'Take photograph'}),done=page.getByRole('button',{name:'Identify Coin'});
- await expect(shutter).toBeEnabled();await expect(done).toBeDisabled();
+ const shutter=page.getByRole('button',{name:'Take photograph'}),done=page.getByRole('button',{name:'Identify',exact:true});
+ await expect(shutter).toBeEnabled();await expect(page.getByRole('button',{name:'Take full-resolution photo with device camera'})).toBeVisible();
  await expect(page.locator('.studio-camera-surface')).toHaveCSS('background-color','rgb(0, 0, 0)');
  await expect(page.locator('.capture-frame.is-coin')).toHaveCSS('border-top-color','rgb(223, 185, 110)');
  const dialog=await page.getByRole('dialog').boundingBox(),viewport=page.viewportSize();
  expect(Math.abs(dialog.width-viewport.width)).toBeLessThan(1);expect(Math.abs(dialog.height-viewport.height)).toBeLessThan(1);
- await shutter.click();await expect(page.getByRole('button',{name:/Photo 1: Obverse/})).toBeVisible();await expect(done).toBeDisabled();
+ await shutter.click();await expect(page.getByRole('button',{name:/Photo 1: Obverse/})).toBeVisible();await expect(done).toHaveCount(0);
  await expect(shutter).toBeEnabled();await shutter.click();await expect(page.getByRole('button',{name:/Photo 2: Reverse/})).toBeVisible();await expect(done).toBeEnabled();await done.click();
  await expect(page.locator('img[alt*="local transparent cutout"]')).toHaveCount(2);
  await page.waitForFunction(()=>Array.from(document.querySelectorAll('img[alt*="local transparent cutout"]')).every(img=>img.complete&&img.naturalWidth>0));
