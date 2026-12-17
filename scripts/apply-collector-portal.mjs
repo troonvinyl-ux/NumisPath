@@ -60,7 +60,7 @@ export function applyCollectorPortal(root,source,edit,replaceOnce){
   if (collector.isPending) return <div role="status" className="p-8">Verifying coin membership…</div>;
   if (collector.isError) return <main className="p-8" role="alert"><p>Could not verify your NumisPath membership.</p><button className="btn-secondary" onClick={()=>void collector.refetch()}>Retry membership</button><a className="ml-4 text-primary" href="/login">Account access</a></main>;
   if (collector.data === true) {
-   return /^\\/app(?:\\/|$)/.test(location.pathname) ? <CollectorEntry /> : <Navigate to="/app/welcome" replace />;
+   return /^\\/app(?:\\/|$)/.test(location.pathname) ? <CollectorEntry /> : <Navigate to="/app" replace />;
   }`,'free collector routes');
   return s;
  });

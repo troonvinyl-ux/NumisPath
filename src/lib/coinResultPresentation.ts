@@ -28,3 +28,13 @@ export function marketSummary(raw?:ResultRecord){
  return {display,evidence,warnings:resultLines(v.valuationWarnings??v.warnings),source,verified,format,currency,mid,low,high};
 }
 export function catalogueLink(c:ResultRecord){const value=resultText(c.numista_url,c.catalogue_url,c.numistaUrl,c.catalogueUrl);try{const url=new URL(value);return url.protocol==='https:'||url.protocol==='http:'?url.href:'';}catch{return '';}}
+
+/** Keep transport and worker diagnostics out of the collector experience. */
+export function friendlyCoinError(message:string,action:'identify'|'save'|'value'='identify',retrySame=false):string{
+ if(/collection[ _-]*(?:capacity|limit)|(?:capacity|collection).*(?:full|250)|maximum.*coins/i.test(message))return 'Your collection limit has been reached.';
+ if(/COLLECTOR_RATE_LIMIT|allowance|rate[ _-]*limit/i.test(message))return action==='value'?'Your free valuation allowance has been reached.':'Your free usage allowance has been reached.';
+ if(/measurements must be positive/i.test(message))return 'Enter a positive weight and diameter.';
+ if(/photo unavailable/i.test(message))return 'Photograph unavailable. Please retake it.';
+ if(retrySame)return 'Could not finish saving. Retry this coin rather than scanning it again.';
+ return action==='save'?'Could not save this coin. Please try again.':action==='value'?'Valuation unavailable. Try again.':'Could not identify this coin. Please try again.';
+}

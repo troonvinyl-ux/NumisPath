@@ -9,6 +9,7 @@ import { coinScope,identifyCoin,valueCoin,saveCoin,saveHooverStudio,type RecordD
 import { useCoinStudio } from '@/hooks/useCoinStudio';
 import CoinResult from '@/components/features/CoinResult';
 import { canAutoValue } from '@/lib/coinResultPresentation';
+import { friendlyCoinError } from '@/lib/coinResultPresentation';
 type Result=Awaited<ReturnType<typeof identifyCoin>>;
 export default function Identify(){
  const account=useAccount(),[manualTitle,setManualTitle]=useState('');
@@ -21,7 +22,7 @@ export default function Identify(){
  const frontStudio=useCoinStudio(front?.original),backStudio=useCoinStudio(back?.original),studio=[frontStudio.result,backStudio.result],studioBusy=frontStudio.busy||backStudio.busy,prepared=studio.map(value=>value?.status==='ready'?value.url:undefined);
  const reset=useCallback(()=>{setStudioLink('');valuationGeneration.current++;setValuing(false);setValuationError('');setResult(undefined);setValuation(undefined);setSaved('');setError('');setStartedSave(false);attempt.current=null;},[]);
  const onFront=useCallback((p:PhotoEvidence)=>{setFront(p);reset();},[reset]),onBack=useCallback((p:PhotoEvidence)=>{setBack(p);reset();},[reset]);
- const run=async(label:string,fn:()=>Promise<void>)=>{if(operation.current)return;operation.current=true;setBusy(label);setError('');try{await fn();}catch(e){if(alive.current){const message=e instanceof Error?e.message:String(e);setError(message);toast.error(message);}}finally{operation.current=false;if(alive.current)setBusy('');}};
+ const run=async(label:string,fn:()=>Promise<void>)=>{if(operation.current)return;operation.current=true;setBusy(label);setError('');try{await fn();}catch(e){if(alive.current){const message=e instanceof Error?e.message:String(e);setError(message);toast.error(friendlyCoinError(message,label.toLowerCase().includes('sav')?'save':'identify',!!attempt.current));}}finally{operation.current=false;if(alive.current)setBusy('');}};
  const positive=(v:string)=>{if(!v.trim())return undefined;const n=Number(v);if(!Number.isFinite(n)||n<=0)throw new Error('Measurements must be positive numbers.');return n;};
  const requestValue=async(scope:Scope,c:RecordData,specialistId:string)=>{const generation=++valuationGeneration.current;setValuation(undefined);setValuationError('');setValuing(true);try{const data=await valueCoin(scope,c,specialistId);if(alive.current&&generation===valuationGeneration.current)setValuation(data);}catch(e){if(alive.current&&generation===valuationGeneration.current)setValuationError(e instanceof Error?e.message:String(e));}finally{if(alive.current&&generation===valuationGeneration.current)setValuing(false);}};
  const identify=()=>run('Identifying both faces…',async()=>{
@@ -42,8 +43,8 @@ export default function Identify(){
  const save=()=>run('Saving your permanent coin record…',async()=>{
   if(!candidate||!result||!attempt.current)return;const capture=attempt.current;setStartedSave(true);
   const id=await saveCoin(capture.scope,capture.id,candidate,result.raw,result.specialistId,capture.files,capture.weight,capture.diameter,valuation),settled=await Promise.all([frontStudio.settle(capture.originals[0]),backStudio.settle(capture.originals[1])]);
-  try{const slots=settled.flatMap((photo,index)=>photo?.status==='ready'?[{index,photo,original:capture.files[index]}]:[]);if(slots.length)await saveHooverStudio(capture.scope,id,slots);if(slots.length<2)setStudioLink('Originals saved. One or both prepared photographs were unavailable.');}catch{setStudioLink('Originals saved. Prepared photographs could not be linked.');toast.warning('Originals saved; prepared photographs could not be linked.');}
-  if(!alive.current)return;setSaved(id);await query.invalidateQueries({queryKey:['shared-coins']});await query.invalidateQueries({queryKey:['account-coin-workspace']});toast.success('Coin saved to your existing shared inventory.');
+  try{const slots=settled.flatMap((photo,index)=>photo?.status==='ready'?[{index,photo,original:capture.files[index]}]:[]);if(slots.length)await saveHooverStudio(capture.scope,id,slots);if(slots.length<2)setStudioLink('Originals saved. One or both prepared photographs were unavailable.');}catch{setStudioLink('Originals saved. Prepared photographs could not be linked.');}
+  if(!alive.current)return;setSaved(id);await query.invalidateQueries({queryKey:['shared-coins']});await query.invalidateQueries({queryKey:['account-coin-workspace']});toast.success('Added to collection.');
  });
  const download=()=>run('Preparing download…',async()=>{if(!front||!back)return;const faces=await Promise.all([frontStudio.settle(front.original),backStudio.settle(back.original)]),a=document.createElement('a');a.href=await combinePhotos(front,back,faces.map(p=>p?.status==='ready'?p.url:undefined));a.download='numispath-obverse-reverse-2400x1200.png';a.click();});
  const retryStudio=()=>{if(frontStudio.result?.status==='fallback')frontStudio.retry();if(backStudio.result?.status==='fallback')backStudio.retry();};
