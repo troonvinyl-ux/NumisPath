@@ -8,11 +8,11 @@ test('standalone identification opens the existing shared SWISH Studio camera, n
  assert.match(adapter,/<SharedCaptureCamera/);assert.match(adapter,/canReview=\{!!p.front&&!!p.back&&!busy\}/);
  assert.match(adapter,/prepareOriginal\(file\)/);assert.match(page,/useCoinStudio\(front\?\.original\)/);
 });
-test('regular cutouts use the pre-regression mask; newest attachment cleanup requires opt-in',()=>{
+test('regular cutouts retain attachment cleanup opt-in and enable evidence-gated radial snapping',()=>{
  const source=read('src/lib/pixelhoover/detect.ts');
  assert.match(source,/experimentalAttachment=false/);assert.match(source,/protectRim&&rimCleanup&&experimentalAttachment\?/);
  assert.match(read('src/lib/pixelhoover/studio.ts'),/detectHooverCoin\(\{width,height,data:pixels\},true,true\)/);
- assert.match(read('public/photo-engine.json'),/pixel-hoover-quad-1\.8\.0/);
+ assert.match(read('public/photo-engine.json'),/pixel-hoover-quad-1\.8\.1/);
 });
 test('result image is constrained to its square regardless of portrait or landscape intrinsic dimensions',()=>{
  const css=read('src/components/features/coin-result.css');
