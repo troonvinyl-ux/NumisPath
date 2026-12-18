@@ -3,6 +3,12 @@ import { prepareLocalCoin,type LocalCoinAttempt } from '@/lib/localCoinPhoto';
 type Source=string|Blob;
 type Job={source:Source;promise:Promise<LocalCoinAttempt>};
 type State={source?:Source;busy:boolean;result?:LocalCoinAttempt};
+// Decode and mask only one full-resolution face at a time. Mobile Safari can
+// exhaust its canvas/worker memory when both original rasters are live together.
+let studioQueue:Promise<unknown>=Promise.resolve();
+function enqueueStudio<T>(work:()=>Promise<T>):Promise<T>{
+ const next=studioQueue.then(work,work);studioQueue=next.then(()=>undefined,()=>undefined);return next;
+}
 /** Launch each face as soon as its original capture arrives; obsolete
  * captures cancel their worker and revoke only their own preview URL. */
 export function useCoinStudio(source?:Source){
@@ -12,10 +18,20 @@ export function useCoinStudio(source?:Source){
   if(!source){job.current=undefined;setState({busy:false});return;}
   const controller=new AbortController();let active=true,ownedUrl:string|undefined;
   setState({source,busy:true});
-  const promise=(async():Promise<LocalCoinAttempt>=>{
-   try{if(source instanceof Blob)return await prepareLocalCoin(source,controller.signal);const response=await fetch(source,{signal:controller.signal});if(!response.ok)throw new Error('Photograph unavailable');return await prepareLocalCoin(await response.blob(),controller.signal);}
-   catch(error){return {status:'fallback',message:error instanceof Error?error.message:'Original retained.'};}
-  })().then(result=>{
+  const promise=enqueueStudio(async():Promise<LocalCoinAttempt>=>{
+   try{
+    const signal=controller.signal;
+    if(signal.aborted)return {status:'fallback',message:'Previous capture discarded.'};
+    let file:Blob;
+    if(source instanceof Blob)file=source;
+    else{const response=await fetch(source,{signal});if(!response.ok)throw new Error('Photograph unavailable');file=await response.blob();}
+    const first=await prepareLocalCoin(file,signal);
+    if(first.status==='ready'||signal.aborted)return first;
+    // Retry this face alone through the same frozen raster engine, bypassing
+    // the worker/transfer path. Never accept an unvalidated outline.
+    return await prepareLocalCoin(file,signal,'direct');
+   }catch(error){return {status:'fallback',message:error instanceof Error?error.message:'Original retained.'};}
+  }).then(result=>{
    if(result.status==='ready'){
     if(!active){URL.revokeObjectURL(result.url);return {status:'fallback',message:'Previous capture discarded.'} as LocalCoinAttempt;}
     ownedUrl=result.url;
