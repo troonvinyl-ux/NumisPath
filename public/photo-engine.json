@@ -1,7 +1,7 @@
 {
-  "photoEngine": "pixel-hoover-quad-1.8.0 / studio-auto",
+  "photoEngine": "pixel-hoover-quad-1.9.0 / studio-auto",
   "processing": "on-device",
   "profile": "numispath-source",
   "revision": null,
-  "note": "Checked-in source marker. A generated build may replace this with its actual build revision. This file alone does not prove the running browser bundle is current."
+  "note": "Frozen evidence-gated polar closing automatic scanner; interactive Pixel Hoover remains 1.8.0. Source marker only; check generated revision after publication."
 }
