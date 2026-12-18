@@ -2,7 +2,7 @@ import { useState,useCallback,useRef,useEffect } from 'react';
 import { toast } from 'sonner';
 import { useAccount } from '@/contexts/AccountContext';
 import { useQueryClient } from '@tanstack/react-query';
-import { combinePhotos,identificationPhoto,type PhotoEvidence } from '@/lib/photography';
+import { combinePhotos,prepareCoinIdentification,type PhotoEvidence } from '@/lib/photography';
 import NumisSharedScan from '@/components/features/NumisSharedScan';
 import IdentificationCapture from '@/components/features/IdentificationCapture';
 import { coinScope,identifyCoin,valueCoin,saveCoin,saveHooverStudio,type RecordData,type Scope } from '@/lib/sharedCoins';
@@ -27,9 +27,9 @@ export default function Identify(){
  const requestValue=async(scope:Scope,c:RecordData,specialistId:string)=>{const generation=++valuationGeneration.current;setValuation(undefined);setValuationError('');setValuing(true);try{const data=await valueCoin(scope,c,specialistId);if(alive.current&&generation===valuationGeneration.current)setValuation(data);}catch(e){if(alive.current&&generation===valuationGeneration.current)setValuationError(e instanceof Error?e.message:String(e));}finally{if(alive.current&&generation===valuationGeneration.current)setValuing(false);}};
  const identify=()=>run('Identifying…',async()=>{
   if(!front||!back)return;reset();const w=positive(weight),d=positive(diameter);
-  const files=await Promise.all([front,back].map(async p=>{const r=await fetch(p.original);if(!r.ok)throw new Error('Photo unavailable');return r.blob();})),images=await Promise.all([front,back].map(identificationPhoto)),scope=await coinScope();
+  const files=[front.file,back.file],{images,numistaImages}=await prepareCoinIdentification(front,back),scope=await coinScope();
   const capture={id:crypto.randomUUID(),scope,files,originals:[front.original,back.original],weight:w,diameter:d};attempt.current=capture;
-  const identified=await identifyCoin(scope,images,w,d,islamic);if(!alive.current)return;setSelected(0);setResult(identified);if(canAutoValue(identified.candidates[0]))void requestValue(scope,identified.candidates[0],identified.specialistId);
+  const identified=await identifyCoin(scope,images,w,d,islamic,'',numistaImages);if(!alive.current)return;setSelected(0);setResult(identified);if(canAutoValue(identified.candidates[0]))void requestValue(scope,identified.candidates[0],identified.specialistId);
  });
  useEffect(()=>{if(cameraOpen||!front||!back||result||startedSave||operation.current)return;const pair=front.original+'|'+back.original;if(autoAttempt.current===pair)return;autoAttempt.current=pair;void identify();},[front,back,cameraOpen]);
  const candidate=result?.candidates[selected],value=()=>{if(candidate&&result&&attempt.current)void requestValue(attempt.current.scope,candidate,result.specialistId);};
