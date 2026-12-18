@@ -1,7 +1,8 @@
 {
-  "photoEngine": "pixel-hoover-quad-1.8.3 / studio-auto",
+  "photoEngine": "pixel-hoover-quad-1.8.2 / studio-auto",
   "processing": "on-device",
   "profile": "numispath-source",
   "revision": null,
   "note": "Checked-in source marker. A generated build may replace this with its actual build revision. This file alone does not prove the running browser bundle is current."
 }
+
