@@ -5,15 +5,13 @@ export const resultText=(...values:unknown[]):string=>{for(const value of values
 export const resultLines=(value:unknown):string[]=>Array.isArray(value)?value.flatMap(resultLines):typeof value==='string'&&value.trim()?[value.trim()]:[];
 export const resultTitle=(c:ResultRecord)=>resultText(c.title,c.canonicalTitle,c.name,c.denomination)||'Unattributed coin';
 export const resultWarnings=(c:ResultRecord,raw?:ResultRecord)=>[...new Set([...resultLines(c.warnings),...resultLines(c.contradictions),...resultLines(c.missingInformation),...resultLines(raw?.warnings)])];
-// Automatic research is limited to non-provisional attributions. Manual research
-// and saving remain available independently of this presentation-only check.
+// A provisional attribution can still support an indicative market estimate.
+ // Research is not confirmation of identification; the backend determines evidence availability.
 export function canAutoValue(candidate?:ResultRecord):boolean {
  if(!candidate)return false;
  const title=resultText(candidate.title,candidate.canonicalTitle,candidate.name,candidate.denomination);
- const confidence=candidate.confidence;
- return Boolean(title)&&! /^(?:unknown|unidentified|unattributed)(?:\s+coin)?$/i.test(title)
-  &&typeof confidence==='number'&&Number.isFinite(confidence)&&confidence>=0.85&&confidence<=1
-  &&!candidate._numista_reference_source&&resultWarnings(candidate).length===0;
+ return Boolean(title)&&!/^(?:unknown|unidentified|unattributed)(?:\s+coin)?[.!]?$/i.test(title)
+  &&!candidate._numista_reference_source;
 }
 export function marketSummary(raw?:ResultRecord){
  const nested=asResultRecord(raw?.valuation),v=Object.keys(nested).length?nested:raw||{};
@@ -38,3 +36,4 @@ export function friendlyCoinError(message:string,action:'identify'|'save'|'value
  if(action==='save'&&retrySame)return 'Could not finish saving. Retry this coin rather than scanning it again.';
  return action==='save'?'Could not save this coin. Please try again.':action==='value'?'Valuation unavailable. Try again.':'Could not identify this coin. Please try again.';
 }
+

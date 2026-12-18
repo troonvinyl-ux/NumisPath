@@ -14,28 +14,41 @@ export default function NumisSharedScan(p:Props){
  const [face,setFace]=useState<Face>(p.initialFace),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const active=useRef(true),lock=useRef(false);
  useEffect(()=>{active.current=true;return()=>{active.current=false;};},[]);
- const capture=async(file:File)=>{
-  if(lock.current)return;lock.current=true;setBusy(true);setError('');
-  const selected=face;
+ const capture=async(file:File)=>{await importPhotos([file]);};
+ const importPhotos=async(files:File[])=>{
+  if(lock.current||!files.length)return;
+  if(files.length>2){setError('Choose one coin’s obverse and reverse (two images). Use Upload multiple coins for larger batches.');return;}
+  lock.current=true;setBusy(true);setError('');
+  const selected=face, originals:PhotoEvidence[]=[];
   try{
-   if(file.size>5*1024*1024)throw new Error('This original exceeds the 5 MB collection limit. Retake using a standard JPEG photo.');
-   if(!['image/jpeg','image/png','image/webp'].includes(file.type))throw new Error('Choose a JPEG, PNG or WebP original.');
-   const original=await prepareOriginal(file);
-   if(!active.current){URL.revokeObjectURL(original.original);return;}
-   p.onCapture(selected,original);
+   // Validate the entire selection before changing either face.
+   for(const file of files){
+    if(file.size>5*1024*1024)throw new Error('This original exceeds the 5 MB collection limit. Choose a standard JPEG photo.');
+    if(!['image/jpeg','image/png','image/webp'].includes(file.type))throw new Error('Choose JPEG, PNG or WebP originals.');
+   }
+   for(const file of files)originals.push(await prepareOriginal(file));
+   if(!active.current)return;
+   if(originals.length===2){
+    p.onCapture('Obverse',originals[0]);p.onCapture('Reverse',originals[1]);
+    originals.length=0;setFace('Reverse');
+    // Keep the pair visible so the collector can check order before identifying.
+    return;
+   }
+   p.onCapture(selected,originals[0]);originals.length=0;
    if(selected==='Obverse')setFace('Reverse');
    else if(p.autoIdentify&&p.front)p.onDone();
   }catch(e){if(active.current)setError(e instanceof Error?e.message:'Could not open photo. Try again.');}
-  finally{lock.current=false;if(active.current)setBusy(false);}
+  finally{for(const photo of originals)URL.revokeObjectURL(photo.original);lock.current=false;if(active.current)setBusy(false);}
  };
  const photos=([{side:'Obverse',photo:p.front,prepared:p.prepared[0]},{side:'Reverse',photo:p.back,prepared:p.prepared[1]}] as const)
   .flatMap(({side,photo,prepared})=>photo?[{slotId:side,label:side,file:photo.file,preview:prepared||photo.original}]:[]);
  return <SharedCaptureCamera
-  autoStart coin disabled={false} captureLocked={busy} label={face} detail="Keep the whole coin inside the circle."
-  guidance={error||(face==='Obverse'?'Photograph obverse':'Photograph reverse')}
+  autoStart coin disabled={false} captureLocked={busy} label={face} detail="Keep the whole coin inside the circle. Gallery: choose obverse then reverse."
+  guidance={error||(p.front&&p.back?'Check both sides, then Identify':face==='Obverse'?'Photograph obverse':'Photograph reverse')}
   photos={photos} processing={busy||p.processing} canReview={!!p.front&&!!p.back&&!busy}
-  doneLabel="Identify" onPhoto={file=>void capture(file)}
+  doneLabel="Identify" onPhoto={file=>void capture(file)} onImport={files=>void importPhotos(files)}
   onSelectPhoto={id=>{if(!busy&&(id==='Obverse'||id==='Reverse'))setFace(id);}}
   onClose={p.onClose} onDone={()=>{if(!busy&&p.front&&p.back)p.onDone();}}
  />;
 }
+

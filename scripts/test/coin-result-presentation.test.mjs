@@ -2,40 +2,35 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
-
 const source = readFileSync(new URL('../../src/lib/coinResultPresentation.ts', import.meta.url), 'utf8');
 const compiled = ts.transpileModule(source, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
 }).outputText;
-const { canAutoValue } = await import('data:text/javascript;base64,' + Buffer.from(compiled).toString('base64'));
+const { canAutoValue, marketSummary } = await import('data:text/javascript;base64,' + Buffer.from(compiled).toString('base64'));
 
- test('exports the helper used by the live identification flow', () => {
+test('live identification and candidate changes use the same valuation request as the manual action', () => {
   const identify = readFileSync(new URL('../../src/pages/Identify.tsx', import.meta.url), 'utf8');
   assert.match(identify, /import\s*\{\s*canAutoValue\s*\}\s*from\s*['"]@\/lib\/coinResultPresentation['"]/);
-  assert.equal(typeof canAutoValue, 'function');
+  assert.match(identify, /if\(canAutoValue\(identified.candidates\[0\]\)\)void requestValue/);
+  assert.match(identify, /if\(canAutoValue\(result.candidates\[i\]\)\)void requestValue/);
+  assert.match(identify, /void requestValue\(attempt.current.scope,candidate,result.specialistId\)/);
 });
-
-test('automatically researches clearly attributed coin candidates', () => {
-  assert.equal(canAutoValue({ title: 'Victoria silver shilling', confidence: 0.85 }), true);
-  assert.equal(canAutoValue({ canonicalTitle: 'Roman denarius', confidence: 1 }), true);
-  assert.equal(canAutoValue({ denomination: 'Sovereign', confidence: 0.95 }), true);
+test('automatically researches named candidates, including provisional results', () => {
+  for(const c of [
+    {title:'United Kingdom 2 Pence, 1996',confidence:0.68,warnings:['Provisional identification']},
+    {title:'United Kingdom 2 Pounds 1997 Technology',confidence:0.83},
+    {title:'Provisional Byzantine Empire, Anonymous Follis, Class A2',confidence:0.45,missingInformation:['Date range uncertain']},
+    {title:'South Asian coin — denomination not established',confidence:0.32},
+    {canonicalTitle:'Roman denarius',confidence:1},
+    {denomination:'Sovereign'}
+  ]) assert.equal(canAutoValue(c),true);
 });
-
-test('does not automatically value missing, unnamed or provisional candidates', () => {
-  assert.equal(canAutoValue(), false);
-  assert.equal(canAutoValue({}), false);
-  assert.equal(canAutoValue({ title: '  ', confidence: 1 }), false);
-  assert.equal(canAutoValue({ title: 'Unattributed coin', confidence: 1 }), false);
-  for (const confidence of [undefined, '0.95', NaN, Infinity, -1, 0.84, 1.1]) {
-    assert.equal(canAutoValue({ title: 'Roman denarius', confidence }), false);
-  }
+test('no automatic research for blank, unattributed or seller-reference-only records', () => {
+  for(const c of [undefined,{}, {title:'  '},{title:'Unattributed coin',confidence:1},{title:'Unknown coin'},{title:'Unidentified coin'},{title:'Roman denarius',_numista_reference_source:'seller_reference'}]) assert.equal(canAutoValue(c),false);
 });
-
-test('does not automatically research seller references or conflicting evidence', () => {
-  const candidate = { title: 'Roman denarius', confidence: 0.95 };
-  assert.equal(canAutoValue({ ...candidate, _numista_reference_source: 'seller_reference' }), false);
-  assert.equal(canAutoValue({ ...candidate, warnings: ['Date uncertain'] }), false);
-  assert.equal(canAutoValue({ ...candidate, contradictions: ['Metal conflicts with attribution'] }), false);
-  assert.equal(canAutoValue({ ...candidate, missingInformation: ['Reverse inscription needed'] }), false);
-  assert.equal(canAutoValue({ ...candidate, warnings: [] }), true);
+test('provisional research remains indicative and a no-data response cannot invent a valuation',()=>{
+ const valuation={valuation:{valuationLow:2,valuationHigh:4,currency:'GBP',primaryEvidenceSource:'browse_ai_blend'}};
+ assert.equal(marketSummary(valuation).display,'£2.00 – £4.00');
+ assert.equal(marketSummary(valuation).verified,false);
+ assert.equal(marketSummary({...valuation,data_unavailable:true}).display,'');
 });
