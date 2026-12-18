@@ -1,12 +1,12 @@
 import { Link } from 'react-router-dom';
 import { Camera,ChevronRight } from 'lucide-react';
-import { preferredCoinPhoto } from '@/lib/coinPhotoStudio';
+import { preferredCoinThumbnail } from '@/lib/coinPhotoStudio';
 import { coinAmount } from '@/lib/collectionPresentation';
 import type { CabinetCoin as Coin } from '@/lib/collectionModel';
 interface CabinetCoinProps {coin:Coin;compact:boolean}
 export default function CabinetCoin({coin:c,compact}:CabinetCoinProps){
  const originals=Array.isArray(c.entry.item.media)?c.entry.item.media.filter((v):v is string=>typeof v==='string'&&v.startsWith('https://')).slice(0,2):[];
- const images=originals.flatMap(original=>{const prepared=preferredCoinPhoto({...c.entry.item,media:[original]});return prepared&&prepared!==original&&/\.png(?:$|\?)/i.test(prepared)?[prepared]:[];});
+ const images=originals.flatMap(original=>{const prepared=preferredCoinThumbnail({...c.entry.item,media:[original]});return prepared&&prepared!==original&&/\.png(?:$|\?)/i.test(prepared)?[prepared]:[];});
  const estimate=c.estimate===undefined?null:coinAmount(c.estimate,c.estimateCurrency);
  const details=[c.grade,c.quantity>1?'×'+c.quantity:'',c.entry.tab==='sold'?'Sold':c.entry.tab==='archived'?'Archived':''].filter(Boolean).join(' · ');
  return <article className="overflow-hidden rounded-lg border border-border bg-secondary/50">

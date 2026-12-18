@@ -82,3 +82,15 @@ export function preferredCoinPhoto(item:StudioRecord):string|undefined{
  const match=entries.find(x=>x.originalUri===original&&x.version===version&&x.status==='ready'&&obj(x.quality).method==='backgrounderase'&&obj(x.quality).provider==='BackgroundErase'&&checks.every(k=>obj(obj(x.quality).checks)[k]===true)&&typeof x.enhancedUri==='string'&&x.enhancedUri.startsWith('https://'));
  return match?String(match.enhancedUri):original;
 }
+
+/** Prefer a verified same-origin small transparent PNG; never request an original for the cabinet. */
+export function preferredCoinThumbnail(item:StudioRecord):string|undefined{
+ const original=Array.isArray(item.media)?item.media.find((x):x is string=>typeof x==='string'&&x.startsWith('https://')):undefined;
+ const prepared=preferredCoinPhoto(item);if(!original||!prepared||prepared===original||!/\.png$/i.test(prepared))return;
+ const local=Object.values(obj(obj(item.attributes)._numispath_pixel_hoover)).map(obj).find(x=>x.originalUri===original&&x.enhancedUri===prepared&&x.background==='transparent');
+ if(local&&typeof local.thumbnailUri==='string'){
+  try{const a=new URL(prepared),b=new URL(local.thumbnailUri);if(a.origin===b.origin&&b.pathname===a.pathname.replace(/\.png$/,'_thumb.png')&&!b.search&&!b.hash&&!b.username&&!b.password)return b.href;}catch{/* full processed PNG is still valid */}
+ }
+ // Legacy processed PNG remains available until a thumbnail is generated.
+ return prepared;
+}

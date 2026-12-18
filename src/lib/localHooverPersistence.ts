@@ -34,6 +34,19 @@ async function whiteCanvasPng(photo:Extract<LocalCoinAttempt,{status:'ready'}>):
   return await new Promise<Blob>((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('White canvas PNG export failed.')),'image/png'));
  }finally{bitmap.close();canvas.width=1;canvas.height=1;}
 }
+/** Small transparent PNG for browsing; the detailed processed PNG remains unchanged. */
+async function thumbnailPng(photo:Extract<LocalCoinAttempt,{status:'ready'}>):Promise<Blob>{
+ const bitmap=await createImageBitmap(photo.blob),canvas=document.createElement('canvas');
+ try{const ctx=canvas.getContext('2d');if(!ctx)throw new Error('Thumbnail canvas unavailable.');
+  for(const maxSide of [256,192,128]){
+   const scale=Math.min(1,maxSide/Math.max(bitmap.width,bitmap.height));canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+   ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+   const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(new Error('Thumbnail PNG encoding failed.')),'image/png'));
+   if(blob.size<=100*1024||maxSide===128)return blob;
+  }
+  throw new Error('Thumbnail PNG unavailable.');
+ }finally{bitmap.close();canvas.width=1;canvas.height=1;}
+}
 /** Only verified original-linked metadata; existing media stays untouched. */
 export async function persistLocalHoover(client:SupabaseClient,tenantId:string,itemId:string,slots:readonly HooverLinkSlot[],verify:()=>Promise<void>,immutableCollectorOriginals=false):Promise<Record<string,unknown>> {
  if(!slots.length)throw new Error('No local cutout to save.');
@@ -52,7 +65,9 @@ export async function persistLocalHoover(client:SupabaseClient,tenantId:string,i
   const whitePath=path.replace(/\.png$/,'_white.png'),white=await whiteCanvasPng(photo);
   await verify();const whiteUpload=await client.storage.from('item-images').upload(whitePath,white,{contentType:'image/png',upsert:!collectorPath});if(whiteUpload.error){if(!collectorPath||!(/already exists|duplicate/i.test(whiteUpload.error.message)))throw new Error(whiteUpload.error.message);const existing=await client.storage.from('item-images').download(whitePath);if(existing.error||!existing.data||await digest(await existing.data.arrayBuffer())!==await digest(await white.arrayBuffer()))throw new Error('White export retry could not verify bytes.');}
   const whiteUri=client.storage.from('item-images').getPublicUrl(whitePath).data.publicUrl;
-  const metadata={status:'ready',version:photo.version,originalUri,enhancedUri,sourceHash:hash,width:photo.width,height:photo.height,warnings:photo.warnings,background:'transparent',method:'pixel-hoover',whiteCanvasVersion:'white-square-v1',whiteUri};
+  let thumbnailUri:string|undefined;
+  try{const thumb=await thumbnailPng(photo),thumbPath=path.replace(/\.png$/,'_thumb.png');await verify();const thumbUpload=await client.storage.from('item-images').upload(thumbPath,thumb,{contentType:'image/png',upsert:!collectorPath});if(!thumbUpload.error)thumbnailUri=client.storage.from('item-images').getPublicUrl(thumbPath).data.publicUrl;else if(collectorPath&&/already exists|duplicate/i.test(thumbUpload.error.message)){const existing=await client.storage.from('item-images').download(thumbPath);if(existing.data&&await digest(await existing.data.arrayBuffer())===await digest(await thumb.arrayBuffer()))thumbnailUri=client.storage.from('item-images').getPublicUrl(thumbPath).data.publicUrl;}}catch{/* optional thumbnail failure cannot invalidate the verified full PNG */}
+  const metadata={status:'ready',version:photo.version,originalUri,enhancedUri,sourceHash:hash,width:photo.width,height:photo.height,warnings:photo.warnings,background:'transparent',method:'pixel-hoover',whiteCanvasVersion:'white-square-v1',whiteUri,...(thumbnailUri?{thumbnailUri}:{})};
   if(localHooverPresentation(originalUri,metadata,'white')!==whiteUri)throw new Error('Local presentation URL could not be verified.');
   for(const oldKey of Object.keys(entries))if(obj(entries[oldKey]).originalUri===originalUri)delete entries[oldKey];
   entries[key]=metadata;expected[key]=metadata;
@@ -61,7 +76,7 @@ export async function persistLocalHoover(client:SupabaseClient,tenantId:string,i
  if(saved.error||!saved.data)throw new Error(saved.error?.message||'Originals saved; item changed before studio association.');
  await verify();const verified=await read();if(verified.error||!verified.data||JSON.stringify(verified.data.media)!==JSON.stringify(media))throw new Error('Original-photo readback changed.');
  const linked=obj(obj(verified.data.attributes)._numispath_pixel_hoover);
- for(const [key,value] of Object.entries(expected)){const actual=obj(linked[key]);if(actual.originalUri!==value.originalUri||actual.enhancedUri!==value.enhancedUri||actual.sourceHash!==value.sourceHash||actual.whiteUri!==value.whiteUri)throw new Error('Studio association readback failed.');}
+ for(const [key,value] of Object.entries(expected)){const actual=obj(linked[key]);if(actual.originalUri!==value.originalUri||actual.enhancedUri!==value.enhancedUri||actual.sourceHash!==value.sourceHash||actual.whiteUri!==value.whiteUri||actual.thumbnailUri!==value.thumbnailUri)throw new Error('Studio association readback failed.');}
  return verified.data;
 }
 
