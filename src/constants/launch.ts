@@ -5,5 +5,5 @@ export const LAUNCH = Object.freeze({
  freeCapacity: 250, proposedPremiumGBP: 6.99,
  freeRegistrationVerified: false, importCommitVerified: false,
  premiumPaymentsVerified: false, privateStorageVerified: false,
- supportEmail: '', legalReviewed: false,
+ supportEmail: 'troonvinyl@gmail.com', legalReviewed: false,
 });

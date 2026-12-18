@@ -130,12 +130,14 @@ const sections = [
 ] as const;
 type Progress = Record<string, boolean>;
 const storageKey = 'numispath.go-live.v1';
+const verifiedDefaults:Progress = {'entry-1':true};
+const evidence:Record<string,string> = {entry:'Verified: the approved thermal-label PDF QR encodes https://numispath.com; home, registration and login routes open on production. Owner design approval and physical label scan remain.',register:'Registration and login forms load on production. A new verified account and two-account isolation test are still required.',scanner:'Shared camera adapter confirmed in source; device acceptance and photo-quality checks remain.',gallery:'Batch gallery implemented in source: pairing, reordering, processing queue, retry and save. Await latest publication and real-device test.',hoover:'Existing engine preserved; collection thumbnails no longer fall back to original files in source. Physical rim and export file-size acceptance remains.',identify:'Shared swish-identify transport is in source. Real modern and difficult coin acceptance remains.',speed:'Collector pagination, narrow dashboard totals, cache settings and limited initial rendering implemented in source. Authenticated network and mobile timings still required.',inventory:'Private collector delete is implemented in source with confirmation and scoped readback; existing selling accounts retain SWISH controls. Database permission and persistence tests remain.',pricing:'Pricing and free-plan limit still need owner approval; current public registration says up to 250 coins.',release:'Production checklist and public entry routes verified. Latest code publication, account/scanner/collection tests and legal review remain.'};
 function initialProgress(): Progress {
  try {
   const raw: unknown = JSON.parse(localStorage.getItem(storageKey) || '{}');
-  if (raw && typeof raw === 'object' && !Array.isArray(raw)) return Object.fromEntries(Object.entries(raw).filter(([,value]) => value === true));
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) return {...verifiedDefaults,...Object.fromEntries(Object.entries(raw).filter(([,value]) => typeof value === 'boolean'))};
  } catch { /* Browser storage may be unavailable. */ }
- return {};
+ return {...verifiedDefaults};
 }
 const taskKey = (section: string, index: number) => section + '-' + index;
 const signKey = (section: string) => section + '-approved';
@@ -179,7 +181,7 @@ export default function LiveChecklist() {
     if (remainingOnly && signed) return null;
     return <section className="panel p-4 sm:p-6" key={id} aria-labelledby={id+'-title'}>
      <div className="mb-4 flex items-start justify-between gap-3"><h2 id={id+'-title'} className="text-lg font-semibold sm:text-xl">{index+1}. {title}</h2><span className="shrink-0 rounded-md border border-border px-2 py-1 text-xs tabular-nums text-muted-foreground">{signed ? 'Approved' : complete+'/'+items.length}</span></div>
-     <ul className="divide-y divide-border">{items.map((item,i) => (!remainingOnly || !checked[taskKey(id,i)]) && <li key={taskKey(id,i)}><label className="flex cursor-pointer items-start gap-3 py-3"><input type="checkbox" className="mt-1 h-5 w-5 shrink-0 accent-primary" checked={!!checked[taskKey(id,i)]} onChange={e=>toggle(id,i,e.target.checked)}/><span className={checked[taskKey(id,i)] ? 'text-muted-foreground line-through' : ''}>{item}</span></label></li>)}</ul>
+     <p className="mb-3 rounded-md bg-background p-3 text-sm text-muted-foreground">{evidence[id]}</p><ul className="divide-y divide-border">{items.map((item,i) => (!remainingOnly || !checked[taskKey(id,i)]) && <li key={taskKey(id,i)}><label className="flex cursor-pointer items-start gap-3 py-3"><input type="checkbox" className="mt-1 h-5 w-5 shrink-0 accent-primary" checked={!!checked[taskKey(id,i)]} onChange={e=>toggle(id,i,e.target.checked)}/><span className={checked[taskKey(id,i)] ? 'text-muted-foreground line-through' : ''}>{item}</span></label></li>)}</ul>
      <div className="mt-4 border-t border-border pt-4"><label className="flex items-start gap-3 font-semibold"><input type="checkbox" className="mt-1 h-5 w-5 shrink-0 accent-primary" disabled={complete!==items.length} checked={signed} onChange={e=>setChecked(old=>({...old,[signKey(id)]:e.target.checked}))}/><span>Section approved and signed off</span></label>{complete!==items.length && <p className="ml-8 mt-1 text-xs text-muted-foreground">Complete every task to sign off.</p>}</div>
     </section>;
    })}
