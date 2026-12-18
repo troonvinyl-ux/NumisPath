@@ -9,6 +9,7 @@ import { refineDarkRim } from '@/lib/pixelhoover/darkRim';
 import { refinePaperRim } from '@/lib/pixelhoover/paperRim';
 import { refineTextureRim } from '@/lib/pixelhoover/textureRim';
 import { refineRadialRim } from '@/lib/pixelhoover/rimSnap';
+import { recoverFrameShadow } from '@/lib/pixelhoover/frameShadow';
 import { shrinkWrapToMetalRim } from '@/lib/pixelhoover/metalRim';
 import type { HooverDetection, HooverPhotoEdge, HooverRaster } from '@/lib/pixelhoover/types';
 export interface PreparedCoin { image:HooverRaster; foreground:Uint8Array; removal:Uint8Array; detection:HooverDetection }
@@ -19,7 +20,7 @@ export function detectHooverCoin(original:HooverRaster,protectRim=false,rimClean
  const bridge=protectRim?bridgePerimeter(selected.mask,difference.width,difference.height,candidates):undefined;
  const cleanup=bridge&&protectedSignal&&rimCleanup?cleanPerimeter(bridge.mask,difference.width,difference.height,protectedSignal.rimEvidence):undefined;
  const coarseOutline=approximateContour(externalContour(cleanup?.mask??bridge?.mask??selected.mask,difference.width,difference.height));
- const textureRim=protectRim&&rimCleanup?refineTextureRim(trim.image,difference.width,difference.height,coarseOutline):undefined,paperRim=protectRim&&rimCleanup&&!textureRim?refinePaperRim(trim.image,difference.width,difference.height,coarseOutline):undefined,darkRim=protectRim&&rimCleanup&&!textureRim&&!paperRim?refineDarkRim(trim.image,difference.width,difference.height,coarseOutline):undefined,baseOutline=textureRim?.outline??paperRim?.outline??darkRim?.outline??coarseOutline,shadowRim=protectRim&&rimCleanup?refineChromaticShadow(trim.image,difference.width,difference.height,baseOutline):undefined,provisional=shadowRim?.outline??baseOutline,attachmentRim=attachment?refineAttachmentRim(provisional,difference.width,difference.height,attachment):undefined,preSnap=attachmentRim?.outline??provisional,radialOutline=protectRim&&rimCleanup?refineRadialRim(trim.image,difference.width,difference.height,preSnap,background):preSnap;
+ const textureRim=protectRim&&rimCleanup?refineTextureRim(trim.image,difference.width,difference.height,coarseOutline):undefined,paperRim=protectRim&&rimCleanup&&!textureRim?refinePaperRim(trim.image,difference.width,difference.height,coarseOutline):undefined,darkRim=protectRim&&rimCleanup&&!textureRim&&!paperRim?refineDarkRim(trim.image,difference.width,difference.height,coarseOutline):undefined,baseOutline=textureRim?.outline??paperRim?.outline??darkRim?.outline??coarseOutline,shadowRim=protectRim&&rimCleanup?refineChromaticShadow(trim.image,difference.width,difference.height,baseOutline):undefined,provisional=shadowRim?.outline??baseOutline,attachmentRim=attachment?refineAttachmentRim(provisional,difference.width,difference.height,attachment):undefined,preSnap=attachmentRim?.outline??provisional,frameRecovered=protectRim&&rimCleanup?recoverFrameShadow(trim.image,difference.width,difference.height,preSnap):preSnap,radialOutline=protectRim&&rimCleanup?refineRadialRim(trim.image,difference.width,difference.height,frameRecovered,background):frameRecovered;
  // Final local-colour shrink-wrap is mandatory for protected detection.
  const outline=protectRim?shrinkWrapToMetalRim(trim.image,difference.width,difference.height,radialOutline):radialOutline;
  const fullPolygon=outline.map(p=>({x:Math.max(0,Math.min(w,p.x*difference.scaleX)),y:Math.max(trim.top,Math.min(h-trim.bottom,p.y*difference.scaleY+trim.top))})),xs=fullPolygon.map(p=>p.x),ys=fullPolygon.map(p=>p.y),bounds={left:Math.floor(Math.min(...xs)),top:Math.floor(Math.min(...ys)),right:Math.ceil(Math.max(...xs)),bottom:Math.ceil(Math.max(...ys))},centroid=polygonCentroid(fullPolygon),warnings:string[]=[];
@@ -31,7 +32,8 @@ export function detectHooverCoin(original:HooverRaster,protectRim=false,rimClean
  if(outline.some(p=>p.y===0))edgeContacts.push('top');
  if(outline.some(p=>p.y===difference.height))edgeContacts.push('bottom');
  if(edgeContacts.length)warnings.push('The detected perimeter reaches the '+edgeContacts.join(', ')+' photograph edge. The visible portion can be exported, but the coin may be clipped or attached background may have been detected. Inspect against the original; no missing material is reconstructed.');
- if(radialOutline!==preSnap)warnings.push('Radial shrink-wrap removed a supported background fringe. Inspect against the original.');
+ if(frameRecovered!==preSnap)warnings.push('Frame-connected cast shadow was separated using surrounding surface hue and a supported metallic boundary.');
+ if(radialOutline!==frameRecovered)warnings.push('Radial shrink-wrap removed a supported background fringe. Inspect against the original.');
  if(outline!==radialOutline)warnings.push('Local-background shrink-wrap removed a supported exterior paper halo. Inspect against the original.');
  if(textureRim)warnings.push('Texture-aware rim refinement followed the rough-background to smooth-metal transition. Inspect the refined rim against the original; disable rim cleanup to compare.');
  if(paperRim)warnings.push('Smooth-paper rim refinement removed a supported exterior shadow or paper attachment. Deep flan notches remain protected; inspect the result against the original.');
