@@ -35,6 +35,6 @@ export function friendlyCoinError(message:string,action:'identify'|'save'|'value
  if(/COLLECTOR_RATE_LIMIT|allowance|rate[ _-]*limit/i.test(message))return action==='value'?'Your free valuation allowance has been reached.':'Your free usage allowance has been reached.';
  if(/measurements must be positive/i.test(message))return 'Enter a positive weight and diameter.';
  if(/photo unavailable/i.test(message))return 'Photograph unavailable. Please retake it.';
- if(retrySame)return 'Could not finish saving. Retry this coin rather than scanning it again.';
+ if(action==='save'&&retrySame)return 'Could not finish saving. Retry this coin rather than scanning it again.';
  return action==='save'?'Could not save this coin. Please try again.':action==='value'?'Valuation unavailable. Try again.':'Could not identify this coin. Please try again.';
 }
