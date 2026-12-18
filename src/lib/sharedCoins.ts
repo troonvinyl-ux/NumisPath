@@ -1,5 +1,6 @@
 import { collectorMembership, type CollectorMembership } from '@/lib/collectorAccess';
 import { getBackend } from '@/lib/backend';
+import { ANALYSIS_IMAGE_LIMIT,type NumistaAnalysisFace } from '@/lib/photography';
 import { nativeSwishClient, NATIVE_COIN_SPECIALISTS } from '@/lib/nativeSwishInventory';
 export type RecordData = Record<string, unknown>;
 export const record = (v: unknown): RecordData => v && typeof v === 'object' && !Array.isArray(v) ? v as RecordData : {};
@@ -84,13 +85,16 @@ export async function readCoinsForScope(scope:Scope):Promise<CoinEntry[]> {
  return result.items.filter(row=>(NUMISPATH_COIN_SPECIALISTS as readonly string[]).includes(String(row.item.specialist_id))).map(row=>{if(!row.inventoryTab||row.item.tenant_id&&row.item.tenant_id!==scope.tenantId||row.listing?.tenant_id&&row.listing.tenant_id!==scope.tenantId)throw new Error('Canonical inventory scope mismatch.');return {id:row.id,tab:row.inventoryTab,item:row.item,listing:row.listing||{},sortAt:row.sortAt};});
 }
 
-export async function identifyCoin(scope:Scope, images:string[], weight?:number, diameter?:number, islamic=false, suppliedReference=''){
+export async function identifyCoin(scope:Scope, images:string[], weight?:number, diameter?:number, islamic=false, suppliedReference='',numistaImages:NumistaAnalysisFace[]=[]){
  await verifyScope(scope);const specialistId=islamic&&!scope.collector?'islamic_silver':'coins';
  const match=/^(?:N\s*#?\s*)?([1-9]\d{0,8})$/i.exec(suppliedReference.trim())||/^https:\/\/(?:en\.)?numista\.com\/catalogue\/pieces([1-9]\d{0,8})\.html(?:[?#].*)?$/.exec(suppliedReference.trim());
  if(suppliedReference.trim()&&!match)throw new Error('Enter a valid Numista N# or catalogue URL.');
  const numista=match?Number(match[1]):null,ref=numista?'N#'+numista:'',url=numista?'https://en.numista.com/catalogue/pieces'+numista+'.html':'';
  const referenceFields=numista?{catalogueNumber:ref,numistaN:ref,numista_n:ref,numistaTypeId:numista,numistaReference:url,numistaUrl:url,customNotes:'Seller-supplied Numista '+ref+': '+url+'. Resolve exact catalogue record and compare both coin faces and measurements; this is not physical authentication.'}:{};
- const result=await getBackend().functions.invoke(islamic&&!scope.collector?'swish-islamic-identify':'swish-identify',{body:{images,imageLabels:['obverse','reverse'],existingImageUrls:[],tenantId:scope.tenantId,tenant_id:scope.tenantId,nicheId:'coins',specialistId,acquisitionContext:'NumisPath two-face coin identification',knownAttributes:{weight,weight_g:weight,diameter,diameter_mm:diameter,...referenceFields},reference_url:url||undefined,weight,weight_g:weight,diameter,diameter_mm:diameter,specialist:islamic&&!scope.collector}});
+ if(images.length!==2||images.some(image=>image.length>ANALYSIS_IMAGE_LIMIT))throw new Error('Use two analysis photographs within the safe upload limit. Your originals are unchanged.');
+ const requestBody={images,imageLabels:['obverse','reverse'],slots:['obverse','reverse'],captureMode:'item',...(specialistId==='coins'&&numistaImages.length===2?{numistaImages}:{}),existingImageUrls:[],tenantId:scope.tenantId,tenant_id:scope.tenantId,nicheId:'coins',specialistId,acquisitionContext:'NumisPath two-face coin identification',knownAttributes:{weight,weight_g:weight,diameter,diameter_mm:diameter,...referenceFields},reference_url:url||undefined,weight,weight_g:weight,diameter,diameter_mm:diameter,specialist:islamic&&!scope.collector};
+ if(new TextEncoder().encode(JSON.stringify(requestBody)).byteLength>6_000_000)throw new Error('Analysis photos exceed the safe upload limit. Your originals are unchanged.');
+ const result=await getBackend().functions.invoke(islamic&&!scope.collector?'swish-islamic-identify':'swish-identify',{body:requestBody});
  await failService(result.error);await verifyScope(scope);
  const outer=record(result.data),inner=record(outer.result),body=Object.keys(inner).length?inner:outer;
  if(outer.error||outer.success===false||body.error||body.success===false||(!numista&&(outer.unable_to_identify===true||body.unable_to_identify===true)))throw new Error(String(outer.error||body.error||'No reliable identification returned.'));
