@@ -7,7 +7,7 @@ import { QueryClient } from '@tanstack/react-query';
 const source=fs.readFileSync(new URL('../../src/lib/sharedCoins.ts',import.meta.url),'utf8');
 const collectorCode=ts.transpileModule(fs.readFileSync(new URL('../../src/lib/collectorAccess.ts',import.meta.url),'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
 const collectorUrl='data:text/javascript;base64,'+Buffer.from(collectorCode).toString('base64');
-const code=ts.transpileModule(source.replace('@/lib/collectorAccess',collectorUrl).replace(/^import .* from ['"]@\/lib\/backend['"];$/m,'const {getBackend}=globalThis.__inventoryFixture;').replace(/^import .* from ['"]@\/lib\/nativeSwishInventory['"];$/m,'const {nativeSwishClient,NATIVE_COIN_SPECIALISTS}=globalThis.__inventoryFixture;'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
+const code=ts.transpileModule(source.replace('@/lib/collectorAccess',collectorUrl).replace(/^import .* from ['"]@\/lib\/photography['"];$/m,'const ANALYSIS_IMAGE_LIMIT=800000;').replace(/^import .* from ['"]@\/lib\/backend['"];$/m,'const {getBackend}=globalThis.__inventoryFixture;').replace(/^import .* from ['"]@\/lib\/nativeSwishInventory['"];$/m,'const {nativeSwishClient,NATIVE_COIN_SPECIALISTS}=globalThis.__inventoryFixture;'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
 
 test('React Query context is not treated as a user or tenant; real scope is still checked',async()=>{
  let userId='user-a',tenantId='tenant-a',resolved=0,reads=0;

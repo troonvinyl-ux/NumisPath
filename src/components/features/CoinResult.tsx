@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useState, type ReactNode } from 'react';
 import { ArrowLeft, Camera, CheckCircle2, ChevronDown, BookOpen, Scale, Plus, RefreshCw, Maximize2, X } from 'lucide-react';
 import { asResultRecord, resultText, resultTitle, resultWarnings, marketSummary, catalogueLink, friendlyCoinError, type ResultRecord } from '@/lib/coinResultPresentation';
@@ -50,6 +51,6 @@ export default function CoinResult({photos,candidates,selected,onSelect,raw,valu
   {photoOptions&&!studioBusy&&<Detail title="Photograph options" icon={<Camera size={18}/>} >{photos.filter(p=>p.prepared&&p.src).map(p=><button key={p.label} type="button" className="np-text-action min-h-11" onClick={()=>setOriginalFaces(faces=>faces.includes(p.label)?faces.filter(face=>face!==p.label):[...faces,p.label])}>{p.label}: {originalFaces.includes(p.label)?'View prepared photo':'View original'}</button>)}{onPrepare&&<button type="button" className="np-text-action min-h-11" disabled={saving||locked} onClick={onPrepare}><RefreshCw size={15}/>Retry photographs</button>}</Detail>}
   {error&&<p className="np-caution" role="alert">{friendlyCoinError(error,hasCandidate?'save':'identify',!!locked)}</p>}
   <div className="np-action-spacer"/>
-  <footer className="np-result-actions">{saved?<><button type="button" className="np-primary" onClick={onAnother}>Identify another coin</button><a className="np-secondary" href={collectionHref}>My collection</a></>:<><button type="button" className="np-primary" disabled={!hasCandidate||saving} onClick={onSave}><Plus size={19}/>{saving?'Saving…':saveLabel||'Add to collection'}</button><button type="button" className="np-secondary" onClick={onBack} disabled={saving||locked}>Retake photographs</button></>}</footer>
+  <footer className="np-result-actions">{saved?<><button type="button" className="np-primary" onClick={onAnother}>Identify another coin</button><Link className="np-secondary" to={collectionHref}>My collection</Link></>:<><button type="button" className="np-primary" disabled={!hasCandidate||saving} onClick={onSave}><Plus size={19}/>{saving?'Saving…':saveLabel||'Add to collection'}</button><button type="button" className="np-secondary" onClick={onBack} disabled={saving||locked}>Retake photographs</button></>}</footer>
  </section>
 }

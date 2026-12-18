@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {prepareCoinIdentification,ANALYSIS_IMAGE_LIMIT} from '../../src/lib/photography.ts';
+import {readFileSync} from 'node:fs';
+import ts from 'typescript';
+const compiled=ts.transpileModule(readFileSync(new URL('../../src/lib/photography.ts',import.meta.url),'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
+const {prepareCoinIdentification,ANALYSIS_IMAGE_LIMIT}=await import('data:text/javascript;base64,'+Buffer.from(compiled).toString('base64'));
 
 function fixture(t,encode){
  const originalImage=globalThis.Image,originalDocument=globalThis.document;

@@ -174,3 +174,53 @@ async function saveCollectorCoin(scope:Scope,id:string,candidate:RecordData,raw:
  const final=await read();fail(final.error);if(JSON.stringify(final.data?.media)!==JSON.stringify(urls))throw new Error('Coin photos could not be verified. Retry the same capture.');
  await verifyScope(scope);return id;
 }
+
+/** Bounded collector reads; existing seller canonical inventory remains untouched. */
+export async function readCollectorPage(scope:Scope,offset:number,limit=40):Promise<CoinEntry[]> {
+ if(!scope.collector||!Number.isSafeInteger(offset)||offset<0||!Number.isSafeInteger(limit)||limit<1||limit>100)throw new Error('Verified collector and bounded page required.');
+ await verifyScope(scope);
+ const page=await getBackend().from('items').select('*').eq('tenant_id',scope.tenantId).in('specialist_id',[...NUMISPATH_COIN_SPECIALISTS]).order('created_at',{ascending:false}).order('id',{ascending:false}).range(offset,offset+limit-1).abortSignal(deadline());
+ fail(page.error);
+ const rows=(page.data||[]).map(item=>{if(item.tenant_id!==scope.tenantId||typeof item.id!=='string'||!NUMISPATH_COIN_SPECIALISTS.includes(item.specialist_id))throw new Error('Coin collection scope mismatch.');return {id:item.id,tab:'stock',item,listing:{},sortAt:String(item.created_at||'')};});
+ await verifyScope(scope);return rows;
+}
+export async function readCollectorDetail(scope:Scope,id:string):Promise<CoinEntry|null>{
+ if(!scope.collector||!id)throw new Error('Verified collector and coin required.');
+ await verifyScope(scope);
+ const row=await getBackend().from('items').select('*').eq('tenant_id',scope.tenantId).eq('id',id).in('specialist_id',[...NUMISPATH_COIN_SPECIALISTS]).abortSignal(deadline()).maybeSingle();
+ fail(row.error);await verifyScope(scope);
+ if(!row.data)return null;
+ if(row.data.tenant_id!==scope.tenantId||row.data.id!==id)throw new Error('Coin collection scope mismatch.');
+ return {id,tab:'stock',item:row.data,listing:{},sortAt:String(row.data.created_at||'')};
+}
+/** The free collector owns a private collection, not a live marketplace inventory.
+ * No listing is ended, no storage objects are removed, and database RLS remains authoritative. */
+export async function deleteCollectorCoin(scope:Scope,id:string):Promise<void>{
+ if(!scope.collector||scope.collector.ebaySelling)throw new Error('Delete is available only for private collector records without selling access.');
+ await verifyScope(scope);
+ const sb=getBackend(),entry=await readCollectorDetail(scope,id);
+ if(!entry)throw new Error('Coin no longer exists in your collection.');
+ const row=entry.item;
+ if(!['identified','review_required'].includes(String(row.status))||typeof row.updated_at!=='string')throw new Error('This coin may be connected to inventory or a listing. Delete it through the existing SWISH inventory controls.');
+ await verifyScope(scope);
+ const result=await sb.from('items').delete().eq('tenant_id',scope.tenantId).eq('id',id).eq('updated_at',row.updated_at).eq('status',row.status).select('id').maybeSingle();
+ fail(result.error);if(result.data?.id!==id)throw new Error('Deletion was not confirmed. Refresh the record and retry.');
+ await verifyScope(scope);
+ if(await readCollectorDetail(scope,id))throw new Error('Deletion readback failed.');
+}
+
+export async function readCollectorHome(scope:Scope){
+ if(!scope.collector)throw new Error('Verified collector required.');
+ await verifyScope(scope);
+ let count=0;const estimates:Record<string,number>={};
+ const sb=getBackend();
+ // Exact totals use narrow value/quantity metadata only, never original images or scan payloads.
+ for(let offset=0;;offset+=100){
+  const page=await sb.from('items').select('id,quantity,valuation_mid,currency:attributes->>valuation_currency').eq('tenant_id',scope.tenantId).in('specialist_id',[...NUMISPATH_COIN_SPECIALISTS]).order('id',{ascending:true}).range(offset,offset+99).abortSignal(deadline());
+  fail(page.error);const rows=page.data||[];
+  for(const row of rows){const quantity=typeof row.quantity==='number'&&Number.isSafeInteger(row.quantity)&&row.quantity>0?row.quantity:1;count+=quantity;if(typeof row.valuation_mid==='number'&&Number.isFinite(row.valuation_mid)&&row.valuation_mid>=0){const currency=typeof row.currency==='string'&&/^[A-Z]{3}$/.test(row.currency)?row.currency:'Currency unknown';estimates[currency]=(estimates[currency]||0)+row.valuation_mid*quantity;}}
+  if(rows.length<100)break;
+ }
+ const recent=await readCollectorPage(scope,0,2);await verifyScope(scope);
+ return {count,estimates,recent};
+}
