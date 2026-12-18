@@ -53,7 +53,7 @@ export function applyCollectorPortal(root,source,edit,replaceOnce){
  edit('src/App.tsx',s=>{
   s="import CollectorEntry, {useCollectorRoute} from '@/collector/Entry';\n"+s;
   s=replaceOnce(s,'  const tenant=useCurrentTenantId();','  const tenant=useCurrentTenantId();\n  const collector=useCollectorRoute(user);','collector routing');
-  s=replaceOnce(s,"  if (connectionStatus === 'initialising' ||",`  if (/^\\/(?:register|login|forgot-password|reset-password|auth\\/(?:callback|recovery)|transfer|privacy|terms|support|tools|status)(?:\\/|$)/.test(location.pathname)) return <CollectorEntry />;
+  s=replaceOnce(s,"  if (connectionStatus === 'initialising' ||",`  if (/^\\/(?:register|login|forgot-password|reset-password|auth\\/(?:callback|recovery)|transfer|privacy|terms|support|tools|status|live)(?:\\/|$)/.test(location.pathname)) return <CollectorEntry />;
   if (connectionStatus === 'initialising' ||` ,'early registration and recovery routes');
   s=replaceOnce(s,"  if (!user) return <LoginPage />;",`  if (!user && location.pathname === '/') return <CollectorEntry />;
   if (!user) return <LoginPage />;
