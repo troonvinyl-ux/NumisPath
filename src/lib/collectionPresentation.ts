@@ -3,7 +3,7 @@ import type { CabinetCoin } from './collectionModel';
 export function coinAmount(value:number,currency:string){
  const code=currency.trim().toUpperCase();
  const number=value.toLocaleString('en-GB',{maximumFractionDigits:2});
- if(!/^[A-Z]{3}$/.test(code))return {amount:number,qualifier:'Currency unknown'};
+ if(!/^[A-Z]{3}$/.test(code))return {amount:'Not available',qualifier:'Currency not recorded'};
  if(code==='GBP')return {amount:new Intl.NumberFormat('en-GB',{style:'currency',currency:'GBP',maximumFractionDigits:2}).format(value),qualifier:''};
  return {amount:code+' '+number,qualifier:''};
 }

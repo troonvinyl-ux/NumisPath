@@ -10,17 +10,17 @@ export const resultWarnings=(c:ResultRecord,raw?:ResultRecord)=>[...new Set([...
 export function canAutoValue(candidate?:ResultRecord):boolean {
  if(!candidate)return false;
  const title=resultText(candidate.title,candidate.canonicalTitle,candidate.name,candidate.denomination);
- return Boolean(title)&&!/^(?:unknown|unidentified|unattributed)(?:\s+coin)?[.!]?$/i.test(title)
+ return Boolean(title)&&candidate.identificationState!=='observation_only'&&!/^(?:unknown|unidentified|unattributed)(?:\s+coin)?(?:[.!]?|\s*[—–-].*)$/i.test(title)&&candidate.identificationState!=='observation_only'
   &&!candidate._numista_reference_source;
 }
 export function marketSummary(raw?:ResultRecord){
  const nested=asResultRecord(raw?.valuation),v=Object.keys(nested).length?nested:raw||{};
  const unavailable=!raw||raw.data_unavailable===true||raw.success===false||v.data_unavailable===true||v.primaryEvidenceSource==='none'||v.valuationConfidence==='insufficient_data';
  const amount=(x:unknown)=>typeof x==='number'&&Number.isFinite(x)&&x>0?x:undefined;
- const currency=resultText(v.currency,raw?.currency)||(Object.keys(nested).length?'GBP':'');
+ const currency=resultText(v.currency,raw?.currency);
  const low=amount(v.valuationLow??v.low),high=amount(v.valuationHigh??v.high),mid=amount(v.valuationMid??v.median??v.fairMarketValue??v.estimated_value);
  let format=(x:number)=>new Intl.NumberFormat('en-GB',{style:'currency',currency,minimumFractionDigits:2,maximumFractionDigits:2}).format(x);
- let display='';try{if(!unavailable&&currency){if(low!==undefined&&high!==undefined&&low<=high)display=low===high?format(low):format(low)+' – '+format(high);else if(mid!==undefined)display=format(mid);}}catch{/* Unknown currency: do not invent a symbol. */}
+ let display='';try{if(!unavailable&&/^[A-Z]{3}$/.test(currency)){if(low!==undefined&&high!==undefined&&low<=high)display=low===high?format(low):format(low)+' – '+format(high);else if(mid!==undefined)display=format(mid);}}catch{/* Unknown currency: do not invent a symbol. */}
  const source=resultText(v.primaryEvidenceSource),verified=(source==='terapeak'||source==='marketplace_insights')&&asResultRecord(raw?.verifiedSoldResearch).available===true&&v.insufficientSoldEvidence!==true;
  const evidence=verified?'Based on reported sold-price evidence':source==='browse_ai_blend'?'Asking prices + AI estimate · not verified sales':source==='ai_estimate_only'?'AI estimate only · not verified sales':'Indicative estimate · evidence not confirmed';
  return {display,evidence,warnings:resultLines(v.valuationWarnings??v.warnings),source,verified,format,currency,mid,low,high};
