@@ -5,8 +5,8 @@ const read=p=>readFileSync(new URL('../../'+p,import.meta.url),'utf8');
 test('standalone identification opens the existing shared SWISH Studio camera, not the alternate scanner',()=>{
  const page=read('src/pages/Identify.tsx'),adapter=read('src/components/features/NumisSharedScan.tsx');
  assert.match(page,/<NumisSharedScan/);assert.doesNotMatch(page,/import StudioCamera from/);
- assert.match(adapter,/<SharedCaptureCamera/);assert.match(adapter,/canReview=\{!!p.front&&!!p.back&&!busy\}/);
- assert.match(adapter,/prepareOriginal\(file\)/);assert.match(page,/useCoinStudio\(front\?\.original\)/);
+ assert.match(adapter,/<SharedCaptureCamera/);assert.match(adapter,/canReview=\{!p.singleRetake&&!!p.front&&!!p.back&&!busy\}/);
+ assert.match(adapter,/prepareOriginal\(file\)/);assert.match(adapter,/if\(p.singleRetake\)\{p.onDone\(\);return;\}/);assert.match(page,/useCoinStudio\(back\?\.file\)/);assert.match(read('src/hooks/useCoinStudio.ts'),/if\(source instanceof Blob\)file=source/);assert.match(read('src/hooks/useCoinStudio.ts'),/prepareLocalCoin\(file,signal\)/);assert.match(page,/useCoinStudio\(front\?\.file\)/);
 });
 test('automatic cutouts use the frozen evidence-gated algorithm; legacy attachment cleanup stays opt-in',()=>{
  const source=read('src/lib/pixelhoover/detect.ts');
