@@ -10,7 +10,7 @@ export const resultWarnings=(c:ResultRecord,raw?:ResultRecord)=>[...new Set([...
 export function canAutoValue(candidate?:ResultRecord):boolean {
  if(!candidate)return false;
  const title=resultText(candidate.title,candidate.canonicalTitle,candidate.name,candidate.denomination);
- return Boolean(title)&&candidate.identificationState!=='observation_only'&&!/^(?:unknown|unidentified|unattributed)(?:\s+coin)?(?:[.!]?|\s*[—–-].*)$/i.test(title)&&candidate.identificationState!=='observation_only'
+ return Boolean(title)&&candidate.identificationState!=='observation_only'&&!/^(?:unknown|unidentified|unattributed)(?:\s+coin)?(?:[.!]?|\s*[—–-].*)$/i.test(title) 
   &&!candidate._numista_reference_source;
 }
 export function marketSummary(raw?:ResultRecord){

@@ -2,7 +2,7 @@ import { collectorMembership, type CollectorMembership } from '@/lib/collectorAc
 import { getBackend } from '@/lib/backend';
 import { ANALYSIS_IMAGE_LIMIT,type NumistaAnalysisFace } from '@/lib/photography';
 import { nativeSwishClient, NATIVE_COIN_SPECIALISTS } from '@/lib/nativeSwishInventory';
-import {normalizeCoinCandidate,profileValuation,correctionFields,type Corrections} from '@/lib/coinProfile';
+import {normalizeCoinCandidate,profileValuation,verifiedCatalogue,correctionFields,type Corrections} from '@/lib/coinProfile';
 export type RecordData = Record<string, unknown>;
 export const record = (v: unknown): RecordData => v && typeof v === 'object' && !Array.isArray(v) ? v as RecordData : {};
 export const specialists = NATIVE_COIN_SPECIALISTS;
@@ -100,7 +100,7 @@ export async function identifyCoin(scope:Scope, images:string[], weight?:number,
  const outer=record(result.data),inner=record(outer.result),body=Object.keys(inner).length?inner:outer;
  if(outer.error||outer.success===false||body.error||body.success===false||(!numista&&(outer.unable_to_identify===true||body.unable_to_identify===true)))throw new Error(String(outer.error||body.error||'No reliable identification returned.'));
  const candidates=(Array.isArray(body.candidates)&&body.candidates.length?body.candidates:[body.identification||body]).map(record).filter(c=>typeof (c.title||c.canonicalTitle||c.denomination)==='string');
- if(numista){const v=record(outer.numistaVerification||body.numistaVerification||record(body.identification).numistaVerification);const exact=String(v.typeId||v.numistaN||v.numistaId).replace(/^N#/i,'')===String(numista)&&Array.isArray(v.matchFactors)&&v.matchFactors.some(x=>typeof x==='string'&&x.includes('Exact user-supplied catalogue reference '+ref+' retrieved directly from Numista API'));const title=exact&&typeof v.title==='string'?v.title:'Seller-supplied Numista reference '+ref+' — catalogue not verified';return {candidates:[{title,reference:ref,numista_type_id:numista,numista_url:url,_numista_reference_source:'seller_reference',confidence:0.2,...(exact?{denomination:v.denomination,country:v.country,metal:v.composition}:{}),warnings:['Compare the original photographs and measurements with the exact catalogue record; a reference is not physical authentication.']}],raw:outer,specialistId};}
+ if(numista){const v=record(outer.numistaVerification||body.numistaVerification||record(body.identification).numistaVerification);const exact=String(v.typeId||v.numistaN||v.numistaId).replace(/^N#/i,'')===String(numista)&&Array.isArray(v.matchFactors)&&v.matchFactors.some(x=>typeof x==='string'&&x.includes('Exact user-supplied catalogue reference '+ref+' retrieved directly from Numista API'));if(exact&&verifiedCatalogue(v))return {candidates:[normalizeCoinCandidate({...record(body.identification),title:v.title,numistaVerification:v},outer)],raw:outer,specialistId};const title=exact&&typeof v.title==='string'?v.title:'Seller-supplied Numista reference '+ref+' — catalogue not verified';return {candidates:[{title,reference:ref,numista_type_id:numista,numista_url:url,_numista_reference_source:'seller_reference',confidence:0.2,...(exact?{denomination:v.denomination,country:v.country,metal:v.composition}:{}),warnings:['Compare the original photographs and measurements with the exact catalogue record; a reference is not physical authentication.']}],raw:outer,specialistId};}
  if(!candidates.length)throw new Error('No identifiable candidate returned. Retake the photographs or review manually.');
  return {candidates:candidates.map(c=>normalizeCoinCandidate(c,outer)), raw:outer, specialistId};
 }
@@ -316,6 +316,7 @@ export async function updateCoinProfile(scope:Scope,id:string,patch:{corrections
   const fields:Corrections={...record(record(old.corrections).fields)};
   for(const key of correctionFields){const v=patch.corrections[key];if(typeof v!=='string')continue;if(v.length>4000)throw new Error('Correction is too long.');if(v.trim())fields[key]=v.trim();else delete fields[key];}
   for(const key of ['weight','diameter','valuation'] as const){if(fields[key]&&(!Number.isFinite(Number(fields[key]))||Number(fields[key])<=0))throw new Error('Enter positive numeric measurements and valuation.');}
+  if(fields.currency)fields.currency=fields.currency.toUpperCase();
   if(fields.valuation&&!/^[A-Z]{3}$/.test(fields.currency||''))throw new Error('Enter a three-letter currency for your valuation.');
   next={...next,corrections:{fields,source:'collector',at:new Date().toISOString()}};
  }
