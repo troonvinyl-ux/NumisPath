@@ -16,7 +16,7 @@ async function failService(error:unknown){
  if(context instanceof Response){
   const body=record(await context.clone().json().catch(()=>null));
   if(body.code==='COLLECTOR_RATE_LIMIT')throw new Error('Your free '+String(body.feature||'service')+' allowance has been reached. Try again after the '+String(body.bucket||'usage')+' limit resets.');
-  if(typeof body.error==='string')throw new Error(body.error);
+  if(typeof body.error==='string'){const code=typeof body.code==='string'?body.code:'';if(/^AI_(?:RESPONSE_TRUNCATED|RESPONSE_INVALID|RESULT_INCOMPLETE|TIMEOUT|NETWORK|UNAVAILABLE)$/.test(code))console.warn('SWISH identification service:',code,context.status);throw new Error(code?code+': '+body.error:body.error);}
  }
  fail(error);
 }
@@ -108,10 +108,10 @@ export async function valueCoin(scope:Scope,candidate:RecordData,specialistId:st
  const result=await getBackend().functions.invoke('swish-market-value',{body:{tenantId:scope.tenantId,nicheId:'coins',title:String(candidate.title||candidate.canonicalTitle||candidate.denomination),specialistId,attributes:candidate,identificationConfidence:candidate.confidence,applyToItem:false}});
  await failService(result.error);await verifyScope(scope);const data=record(result.data);if(data.error||data.success===false||data.data_unavailable===true)throw new Error(String(data.error||'Market data unavailable.'));return data;
 }
-export async function saveCoin(scope:Scope,id:string,candidate:RecordData,raw:RecordData,specialistId:string,files:Blob[],weight?:number,diameter?:number,valuation?:RecordData){
+export async function saveCoin(scope:Scope,id:string,candidate:RecordData,raw:RecordData,specialistId:string,files:Blob[],weight?:number,diameter?:number,valuation?:RecordData,onArchiveWarning?:(message:string)=>void){
  const sb=getBackend();await verifyScope(scope);
  if(!specialists.includes(specialistId)||files.length!==2)throw new Error('Invalid coin evidence.');
- if(scope.collector)return saveCollectorCoin(scope,id,candidate,raw,files,weight,diameter,valuation);
+ if(scope.collector)return saveCollectorCoin(scope,id,candidate,raw,files,weight,diameter,valuation,onArchiveWarning);
  const existing=await sb.from('items').select('id').eq('tenant_id',scope.tenantId).eq('id',id).maybeSingle();fail(existing.error);
  if(!existing.data){
   const confidence=typeof candidate.confidence==='number'&&candidate.confidence>=0&&candidate.confidence<=1?candidate.confidence:0;
@@ -138,7 +138,7 @@ export async function saveHooverStudio(scope:Scope,id:string,slots:readonly {ind
 
 
 /** Collector-only save contract. Original bytes and stable capture identity are preserved. */
-async function saveCollectorCoin(scope:Scope,id:string,candidate:RecordData,raw:RecordData,files:Blob[],weight?:number,diameter?:number,valuation?:RecordData){
+async function saveCollectorCoin(scope:Scope,id:string,candidate:RecordData,raw:RecordData,files:Blob[],weight?:number,diameter?:number,valuation?:RecordData,onArchiveWarning?:(message:string)=>void){
  const sb=getBackend();const read=()=>sb.from('items').select('*').eq('tenant_id',scope.tenantId).eq('id',id).maybeSingle();
  for(const file of files){if(!['image/jpeg','image/png','image/webp'].includes(file.type)||!file.size||file.size>5*1024*1024)throw new Error('Use JPEG, PNG or WebP originals under 5 MB per face.');}
  const hashes=await Promise.all(files.map(collectorHash));
@@ -149,7 +149,7 @@ async function saveCollectorCoin(scope:Scope,id:string,candidate:RecordData,raw:
   const v=record(valuation?.valuation),low=v.valuationLow,mid=v.valuationMid,high=v.valuationHigh;
   const currency=typeof v.currency==='string'?v.currency:typeof valuation?.currency==='string'?valuation.currency:undefined;
   const supported=typeof low==='number'&&typeof mid==='number'&&typeof high==='number'&&Number.isFinite(low)&&Number.isFinite(mid)&&Number.isFinite(high)&&low>=0&&low<=mid&&mid<=high&&(!currency||currency==='GBP')&&valuation?.success!==false&&v.data_unavailable!==true&&v.primaryEvidenceSource!=='none';
-  const insert=await sb.from('items').insert({id,tenant_id:scope.tenantId,canonical_title:String(candidate.title||candidate.canonicalTitle||candidate.denomination||'Unattributed coin'),description:String(candidate.description||''),specialist_id:'coins',quantity:1,status:confidence>=0.5?'identified':'review_required',disposition_decision:'hold',identification_confidence:confidence,identification_source:'detected',weight_grams:weight??null,dimensions_mm:diameter?{diameter}:{},material:String(candidate.metal||candidate.alloy||''),country_of_origin:String(candidate.country||''),denomination:String(candidate.denomination||''),catalogue_number:String(candidate.reference||''),...(supported?{valuation_low:low,valuation_mid:mid,valuation_high:high}:{}),media:[],attributes:{...attributes,...(supported&&currency?{valuation_currency:currency}:{}),_capture_session_id:id,_numis_collection:{private:true,original_hashes:hashes},source_scan:{confirmed_candidate:candidate,all_candidates:raw,confirmed_at:new Date().toISOString()}}}).select('id').single();
+  const insert=await sb.from('items').insert({id,tenant_id:scope.tenantId,canonical_title:String(candidate.title||candidate.canonicalTitle||candidate.denomination||'Unattributed coin'),description:String(candidate.description||''),specialist_id:'coins',quantity:1,status:confidence>=0.5?'identified':'review_required',disposition_decision:'hold',identification_confidence:confidence,identification_source:'detected',weight_grams:weight??null,dimensions_mm:diameter?{diameter}:{},material:String(candidate.metal||candidate.alloy||''),country_of_origin:String(candidate.country||''),denomination:String(candidate.denomination||''),catalogue_number:String(candidate.reference||''),...(supported?{valuation_low:low,valuation_mid:mid,valuation_high:high}:{}),media:[],attributes:{...attributes,...(supported&&currency?{valuation_currency:currency}:{}),_capture_session_id:id,_numis_collection:{private:true,original_hashes:hashes,archive_status:'pending'},source_scan:{confirmed_candidate:candidate,all_candidates:raw,confirmed_at:new Date().toISOString()}}}).select('id').single();
   // A timeout or existing ID must reconcile with the same capture, never create another row.
   if(insert.error&&insert.error.code!=='23505')fail(insert.error);
   current=await read();fail(current.error);
@@ -158,7 +158,13 @@ async function saveCollectorCoin(scope:Scope,id:string,candidate:RecordData,raw:
  // The public original pair is the collection's display evidence. Link it before
  // attempting the separate private archive so an archive failure cannot hide both faces.
  await linkCollectorOriginals(scope,id,files,hashes);
- await archiveCollectorOriginals(scope,id,files,hashes);
+ try{await archiveCollectorOriginals(scope,id,files,hashes);}catch(error){
+  // A duplicate private backup is not the primary photo evidence. Both public
+  // originals have already been verified and linked; never pretend the backup succeeded.
+  await collectorPhotoRow(scope,id,hashes);
+  console.warn('NumisPath private archive pending',error instanceof Error&&/42501|row-level security/i.test(error.message)?'RLS_DENIED':'ARCHIVE_WRITE_FAILED');
+  onArchiveWarning?.('Both photographs saved. Private backup pending.');
+ }
  return id;
 }
 
@@ -177,14 +183,16 @@ async function verifyCollectorFile(file:Blob,hash:string){
 }
 async function linkCollectorOriginals(scope:Scope,id:string,files:Blob[],hashes:string[]){
  const sb=getBackend(),storage=sb.storage.from('item-images');
- await collectorPhotoRow(scope,id,hashes);
+ const before=await collectorPhotoRow(scope,id,hashes);
  const urls:string[]=[];
  for(let i=0;i<files.length;i++){
   const file=files[i],path=id+'/originals/'+collectorFilename(file,hashes[i],i);
   await verifyCollectorFile(file,hashes[i]);await verifyScope(scope);
-  const uploaded=await storage.upload(path,file,{contentType:file.type,upsert:false});
-  if(uploaded.error&&!/already exists|duplicate/i.test(uploaded.error.message))throw new Error('Display photo upload failed: '+uploaded.error.message);
   const url=storage.getPublicUrl(path).data.publicUrl;
+  if(!Array.isArray(before.media)||!before.media.includes(url)){
+   const uploaded=await storage.upload(path,file,{contentType:file.type,upsert:false});
+   if(uploaded.error&&!/already exists|duplicate/i.test(uploaded.error.message))throw new Error('Display photo upload failed: '+uploaded.error.message);
+  }
   // Read from the same public URL used by the cabinet rather than requiring
   // a separate authenticated storage SELECT policy on public objects.
   const response=await fetch(url,{cache:'no-store'});
@@ -212,7 +220,7 @@ async function archiveCollectorOriginals(scope:Scope,id:string,files:Blob[],hash
   archives.push({slotId:slot,path,hash:hashes[i],contentType:file.type,bytes:file.size});
  }
  const row=await collectorPhotoRow(scope,id,hashes);
- const linked=await sb.from('items').update({attributes:{...record(row.attributes),_original_archives:archives}}).eq('tenant_id',scope.tenantId).eq('id',id).eq('updated_at',row.updated_at).select('id').maybeSingle();fail(linked.error);
+ const linked=await sb.from('items').update({attributes:{...record(row.attributes),_original_archives:archives,_numis_collection:{...record(record(row.attributes)._numis_collection),archive_status:'verified'}}}).eq('tenant_id',scope.tenantId).eq('id',id).eq('updated_at',row.updated_at).select('id').maybeSingle();fail(linked.error);
  if(!linked.data)throw new Error('Photos linked; private archive association changed. Retry the same capture.');
  const final=await collectorPhotoRow(scope,id,hashes);
  const stored=record(final.attributes)._original_archives;

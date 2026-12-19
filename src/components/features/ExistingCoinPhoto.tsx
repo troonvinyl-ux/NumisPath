@@ -20,7 +20,7 @@ export default function ExistingCoinPhoto({id,original,attributes,label,onSaved}
    const file=await response.blob(),photo=await prepareLocalCoin(file,controller.signal);if(photo.status!=='ready')throw new Error(photo.message);
    if(controller.signal.aborted){URL.revokeObjectURL(photo.url);return;}
    if(url.current)URL.revokeObjectURL(url.current);url.current=photo.url;setPreview(photo.url);setShowOriginal(false);
-   await persistLocalHoover(sb,scope.tenantId,id,[{originalUri:original,original:file,photo}],async()=>{controller.signal.throwIfAborted();await verifyScope(scope);});
+   await persistLocalHoover(sb,scope.tenantId,id,[{originalUri:original,original:file,photo}],async()=>{controller.signal.throwIfAborted();await verifyScope(scope);},!!scope.collector);
    await onSaved();if(!controller.signal.aborted)setMessage('Photo saved.');
   }catch(error){if(!controller.signal.aborted)setMessage('Could not improve photo. Original kept.');}
   finally{active.current=undefined;if(!controller.signal.aborted)setBusy(false);}

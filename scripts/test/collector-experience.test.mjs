@@ -23,6 +23,7 @@ test('coin identification leads, with raw photo diagnostics omitted and recovery
  assert.match(ui,/Estimated value/);assert.match(ui,/View catalogue reference/);
  const {friendlyCoinError}=await load('src/lib/coinResultPresentation.ts');
  assert.equal(friendlyCoinError('HTTP 500 worker internal error','save',true),'Could not finish saving. Retry this coin rather than scanning it again.');
+ assert.equal(friendlyCoinError('AI_RESPONSE_INVALID: invalid JSON','identify'),'The identification service could not finish its response. Both photos are retained — try again.');
  assert.equal(friendlyCoinError('COLLECTION_LIMIT_REACHED','save'),'Your collection limit has been reached.');
 });
 

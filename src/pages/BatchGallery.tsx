@@ -43,10 +43,12 @@ export default function BatchGallery(){
       if(!job.result||!job.prepared)continue;
       patch(job.id,{status:'saving',saveStarted:true,error:undefined});
       const scope=await coinScope(),candidate=job.result.candidates[job.chosen||0];
-      const id=await saveCoin(scope,job.id,candidate,job.result.raw,job.result.specialistId,job.faces);
+      let archiveWarning='';
+      const id=await saveCoin(scope,job.id,candidate,job.result.raw,job.result.specialistId,job.faces,undefined,undefined,undefined,message=>{archiveWarning=message;});
       const slots=job.prepared.flatMap((photo,index)=>photo.status==='ready'?[{index,photo,original:job.faces[index]}]:[]);
-      if(slots.length)await saveHooverStudio(scope,id,slots);
-      patch(job.id,{status:'saved',error:slots.length<2?'Saved; one or both processed photos unavailable.':undefined});
+      let preparedWarning=slots.length<2?'Saved; one or both processed photos unavailable.':'';
+      try{if(slots.length)await saveHooverStudio(scope,id,slots);}catch{preparedWarning='Originals saved; processed photos could not be linked.';}
+      patch(job.id,{status:'saved',error:[archiveWarning,preparedWarning].filter(Boolean).join(' ')||undefined});
       void qc.invalidateQueries({queryKey:['shared-coins']});void qc.invalidateQueries({queryKey:['account-coin-workspace']});
      }
     }catch(error){patch(job.id,{status:'failed',error:error instanceof Error?error.message:'Could not complete this coin.'});}

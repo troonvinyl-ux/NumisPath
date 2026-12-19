@@ -42,7 +42,7 @@ export default function Identify(){
  const another=()=>{reset();setManualTitle('');setFront(undefined);setBack(undefined);setWeight('');setDiameter('');setCaptureKey(k=>k+1);autoAttempt.current='';setCameraFace('Obverse');setCameraOpen(true);};
  const save=()=>run('Saving…',async()=>{
   if(!candidate||!result||!attempt.current)return;const capture=attempt.current;setStartedSave(true);
-  const id=await saveCoin(capture.scope,capture.id,candidate,result.raw,result.specialistId,capture.files,capture.weight,capture.diameter,valuation),settled=await Promise.all([frontStudio.settle(capture.files[0]),backStudio.settle(capture.files[1])]);
+  const id=await saveCoin(capture.scope,capture.id,candidate,result.raw,result.specialistId,capture.files,capture.weight,capture.diameter,valuation,message=>{toast.warning(message);}),settled=await Promise.all([frontStudio.settle(capture.files[0]),backStudio.settle(capture.files[1])]);
   try{const slots=settled.flatMap((photo,index)=>photo?.status==='ready'?[{index,photo,original:capture.files[index]}]:[]);if(slots.length)await saveHooverStudio(capture.scope,id,slots);if(slots.length<2)setStudioLink('Originals saved. One or both prepared photographs were unavailable.');}catch{setStudioLink('Originals saved. Prepared photographs could not be linked.');}
   if(!alive.current)return;setSaved(id);await query.invalidateQueries({queryKey:['shared-coins']});await query.invalidateQueries({queryKey:['account-coin-workspace']});toast.success('Added to collection.');
  });

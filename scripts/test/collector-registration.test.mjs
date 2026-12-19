@@ -42,6 +42,9 @@ test('collector-only module activation, per-tenant read and single-record save p
  assert.ok(s.indexOf('await linkCollectorOriginals(scope,id,files,hashes)')<s.indexOf('await archiveCollectorOriginals(scope,id,files,hashes)'));
  assert.match(s,/JSON\.stringify\(final\.media\)!==JSON\.stringify\(urls\)/);assert.match(s,/export async function recoverCollectorPhotos/);
  assert.match(read('src/components/features/collection/CabinetCoin.tsx'),/return \[prepared\|\|original\]/);
+ assert.match(s,/try\{await archiveCollectorOriginals\(scope,id,files,hashes\);\}catch/);
+ assert.match(s,/onArchiveWarning\?\.\('Both photographs saved\. Private backup pending\.'\)/);
+ assert.match(s,/archive_status:'verified'/);
  assert.match(s,/upsert:false/);assert.match(s,/_capture_session_id:id/);assert.match(s,/swish-islamic-identify/);
  assert.match(read('src/pages/Identify.tsx'),/<NumisSharedScan/);assert.match(read('src/pages/Identify.tsx'),/Record without identification/);
 });
