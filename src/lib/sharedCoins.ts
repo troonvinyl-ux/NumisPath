@@ -2,6 +2,7 @@ import { collectorMembership, type CollectorMembership } from '@/lib/collectorAc
 import { getBackend } from '@/lib/backend';
 import { ANALYSIS_IMAGE_LIMIT,type NumistaAnalysisFace } from '@/lib/photography';
 import { nativeSwishClient, NATIVE_COIN_SPECIALISTS } from '@/lib/nativeSwishInventory';
+import {normalizeCoinCandidate,profileValuation,verifiedCatalogue,correctionFields,type Corrections} from '@/lib/coinProfile';
 export type RecordData = Record<string, unknown>;
 export const record = (v: unknown): RecordData => v && typeof v === 'object' && !Array.isArray(v) ? v as RecordData : {};
 export const specialists = NATIVE_COIN_SPECIALISTS;
@@ -85,37 +86,38 @@ export async function readCoinsForScope(scope:Scope):Promise<CoinEntry[]> {
  return result.items.filter(row=>(NUMISPATH_COIN_SPECIALISTS as readonly string[]).includes(String(row.item.specialist_id))).map(row=>{if(!row.inventoryTab||row.item.tenant_id&&row.item.tenant_id!==scope.tenantId||row.listing?.tenant_id&&row.listing.tenant_id!==scope.tenantId)throw new Error('Canonical inventory scope mismatch.');return {id:row.id,tab:row.inventoryTab,item:row.item,listing:row.listing||{},sortAt:row.sortAt};});
 }
 
-export async function identifyCoin(scope:Scope, images:string[], weight?:number, diameter?:number, islamic=false, suppliedReference='',numistaImages:NumistaAnalysisFace[]=[]){
+export async function identifyCoin(scope:Scope, images:string[], weight?:number, diameter?:number, islamic=false, suppliedReference='',numistaImages:NumistaAnalysisFace[]=[],refinementNotes=''){
  await verifyScope(scope);const specialistId=islamic&&!scope.collector?'islamic_silver':'coins';
  const match=/^(?:N\s*#?\s*)?([1-9]\d{0,8})$/i.exec(suppliedReference.trim())||/^https:\/\/(?:en\.)?numista\.com\/catalogue\/pieces([1-9]\d{0,8})\.html(?:[?#].*)?$/.exec(suppliedReference.trim());
  if(suppliedReference.trim()&&!match)throw new Error('Enter a valid Numista N# or catalogue URL.');
  const numista=match?Number(match[1]):null,ref=numista?'N#'+numista:'',url=numista?'https://en.numista.com/catalogue/pieces'+numista+'.html':'';
  const referenceFields=numista?{catalogueNumber:ref,numistaN:ref,numista_n:ref,numistaTypeId:numista,numistaReference:url,numistaUrl:url,customNotes:'Seller-supplied Numista '+ref+': '+url+'. Resolve exact catalogue record and compare both coin faces and measurements; this is not physical authentication.'}:{};
  if(images.length!==2||images.some(image=>image.length>ANALYSIS_IMAGE_LIMIT))throw new Error('Use two analysis photographs within the safe upload limit. Your originals are unchanged.');
- const requestBody={images,imageLabels:['obverse','reverse'],slots:['obverse','reverse'],captureMode:'item',...(specialistId==='coins'&&numistaImages.length===2?{numistaImages}:{}),existingImageUrls:[],tenantId:scope.tenantId,tenant_id:scope.tenantId,nicheId:'coins',specialistId,acquisitionContext:'NumisPath two-face coin identification',knownAttributes:{weight,weight_g:weight,diameter,diameter_mm:diameter,...referenceFields},reference_url:url||undefined,weight,weight_g:weight,diameter,diameter_mm:diameter,specialist:islamic&&!scope.collector};
+ const requestBody={images,imageLabels:['obverse','reverse'],slots:['obverse','reverse'],captureMode:'item',...(specialistId==='coins'&&numistaImages.length===2?{numistaImages}:{}),existingImageUrls:[],tenantId:scope.tenantId,tenant_id:scope.tenantId,nicheId:'coins',specialistId,acquisitionContext:'NumisPath two-face coin identification. Establish region, ruler and denomination first; analyse each face independently, including visible legend, posture, objects and rotation. Compare catalogue matches and reject contradictions. Distinguish broad type from exact variety. Only where supported, include separate obverseAnalysis/reverseAnalysis (description, inscription, transcription, translation, symbols), historicalContext, shape, edge, mintmark, orientation, mintage and manufacturingMethod within attributes. Never invent references or fill unreadable legends. If reverse uncertain, leave it unconfirmed and explain alternatives. For Gordian III antoniniani, consider Apollo seated, Pax or Securitas only if evidence supports; do not assume any of them.',knownAttributes:{weight,weight_g:weight,diameter,diameter_mm:diameter,...referenceFields,...(refinementNotes?{customNotes:[referenceFields.customNotes, 'Collector hypothesis, not established: '+refinementNotes.slice(0,600)].filter(Boolean).join(' ')}:{})},reference_url:url||undefined,weight,weight_g:weight,diameter,diameter_mm:diameter,specialist:islamic&&!scope.collector};
  if(new TextEncoder().encode(JSON.stringify(requestBody)).byteLength>6_000_000)throw new Error('Analysis photos exceed the safe upload limit. Your originals are unchanged.');
  const result=await getBackend().functions.invoke(islamic&&!scope.collector?'swish-islamic-identify':'swish-identify',{body:requestBody});
  await failService(result.error);await verifyScope(scope);
  const outer=record(result.data),inner=record(outer.result),body=Object.keys(inner).length?inner:outer;
  if(outer.error||outer.success===false||body.error||body.success===false||(!numista&&(outer.unable_to_identify===true||body.unable_to_identify===true)))throw new Error(String(outer.error||body.error||'No reliable identification returned.'));
  const candidates=(Array.isArray(body.candidates)&&body.candidates.length?body.candidates:[body.identification||body]).map(record).filter(c=>typeof (c.title||c.canonicalTitle||c.denomination)==='string');
- if(numista){const v=record(outer.numistaVerification||body.numistaVerification||record(body.identification).numistaVerification);const exact=String(v.typeId||v.numistaN||v.numistaId).replace(/^N#/i,'')===String(numista)&&Array.isArray(v.matchFactors)&&v.matchFactors.some(x=>typeof x==='string'&&x.includes('Exact user-supplied catalogue reference '+ref+' retrieved directly from Numista API'));const title=exact&&typeof v.title==='string'?v.title:'Seller-supplied Numista reference '+ref+' — catalogue not verified';return {candidates:[{title,reference:ref,numista_type_id:numista,numista_url:url,_numista_reference_source:'seller_reference',confidence:0.2,...(exact?{denomination:v.denomination,country:v.country,metal:v.composition}:{}),warnings:['Compare the original photographs and measurements with the exact catalogue record; a reference is not physical authentication.']}],raw:outer,specialistId};}
+ if(numista){const v=record(outer.numistaVerification||body.numistaVerification||record(body.identification).numistaVerification);const exact=String(v.typeId||v.numistaN||v.numistaId).replace(/^N#/i,'')===String(numista)&&Array.isArray(v.matchFactors)&&v.matchFactors.some(x=>typeof x==='string'&&x.includes('Exact user-supplied catalogue reference '+ref+' retrieved directly from Numista API'));if(exact&&verifiedCatalogue(v))return {candidates:[normalizeCoinCandidate({...record(body.identification),title:v.title,numistaVerification:v},outer)],raw:outer,specialistId};const title=exact&&typeof v.title==='string'?v.title:'Seller-supplied Numista reference '+ref+' — catalogue not verified';return {candidates:[{title,reference:ref,numista_type_id:numista,numista_url:url,_numista_reference_source:'seller_reference',confidence:0.2,...(exact?{denomination:v.denomination,country:v.country,metal:v.composition}:{}),warnings:['Compare the original photographs and measurements with the exact catalogue record; a reference is not physical authentication.']}],raw:outer,specialistId};}
  if(!candidates.length)throw new Error('No identifiable candidate returned. Retake the photographs or review manually.');
- return {candidates, raw:outer, specialistId};
+ return {candidates:candidates.map(c=>normalizeCoinCandidate(c,outer)), raw:outer, specialistId};
 }
 export async function valueCoin(scope:Scope,candidate:RecordData,specialistId:string){
  await verifyScope(scope);
- const result=await getBackend().functions.invoke('swish-market-value',{body:{tenantId:scope.tenantId,nicheId:'coins',title:String(candidate.title||candidate.canonicalTitle||candidate.denomination),specialistId,attributes:candidate,identificationConfidence:candidate.confidence,applyToItem:false}});
- await failService(result.error);await verifyScope(scope);const data=record(result.data);if(data.error||data.success===false||data.data_unavailable===true)throw new Error(String(data.error||'Market data unavailable.'));return data;
+ const result=await getBackend().functions.invoke('swish-market-value',{body:{tenantId:scope.tenantId,nicheId:'coins',title:String(candidate.title||candidate.canonicalTitle||candidate.denomination),specialistId,attributes:Object.fromEntries(Object.entries(candidate).filter(([key])=>!key.startsWith('_')&&key!=='source_scan')),identificationConfidence:candidate.confidence,applyToItem:false}});
+ await failService(result.error);await verifyScope(scope);const data=record(result.data);if(data.error||data.success===false||data.data_unavailable===true)throw new Error(String(data.error||'Market data unavailable.'));return profileValuation({...data,_numispath_valued_at:new Date().toISOString()})!;
 }
 export async function saveCoin(scope:Scope,id:string,candidate:RecordData,raw:RecordData,specialistId:string,files:Blob[],weight?:number,diameter?:number,valuation?:RecordData,onArchiveWarning?:(message:string)=>void){
  const sb=getBackend();await verifyScope(scope);
+ candidate=normalizeCoinCandidate(candidate,raw);valuation=profileValuation(valuation);
  if(!specialists.includes(specialistId)||files.length!==2)throw new Error('Invalid coin evidence.');
  if(scope.collector)return saveCollectorCoin(scope,id,candidate,raw,files,weight,diameter,valuation,onArchiveWarning);
  const existing=await sb.from('items').select('id').eq('tenant_id',scope.tenantId).eq('id',id).maybeSingle();fail(existing.error);
  if(!existing.data){
   const confidence=typeof candidate.confidence==='number'&&candidate.confidence>=0&&candidate.confidence<=1?candidate.confidence:0;
-  const inserted=await sb.from('items').insert({id,tenant_id:scope.tenantId,canonical_title:String(candidate.title||candidate.canonicalTitle||candidate.denomination),description:String(candidate.description||''),specialist_id:specialistId,status:confidence>=0.5?'identified':'review_required',disposition_decision:'pending',condition:'Used',identification_confidence:confidence,identification_source:'detected',media:[],tags:['numispath'],acquired_cost:0,weight_grams:weight??null,dimensions_mm:diameter?{diameter}:{},material:String(candidate.metal||candidate.alloy||''),country_of_origin:String(candidate.country||''),denomination:String(candidate.denomination||''),catalogue_number:String(candidate.reference||''),attributes:{...candidate,source_scan:{confirmed_candidate:candidate,all_candidates:raw,confirmed_at:new Date().toISOString()}},warnings:confidence<0.5?['Identification confidence is low; manual review required.']:[]}).select('id').single();fail(inserted.error);
+  const inserted=await sb.from('items').insert({id,tenant_id:scope.tenantId,canonical_title:String(candidate.title||candidate.canonicalTitle||candidate.denomination),description:String(candidate.description||''),specialist_id:specialistId,status:confidence>=0.5?'identified':'review_required',disposition_decision:'pending',condition:'Used',identification_confidence:confidence,identification_source:'detected',media:[],tags:['numispath'],acquired_cost:0,weight_grams:weight??null,dimensions_mm:diameter?{diameter}:{},material:String(candidate.metal||candidate.alloy||''),country_of_origin:String(candidate.country||''),denomination:String(candidate.denomination||''),catalogue_number:String(candidate.reference||''),attributes:{...candidate,_numispath_profile:{version:1,valuation:valuation??null},source_scan:{confirmed_candidate:candidate,all_candidates:raw,confirmed_at:new Date().toISOString()}},warnings:confidence<0.5?['Identification confidence is low; manual review required.']:[]}).select('id').single();fail(inserted.error);
  }
  const urls:string[]=[];
  for(let i=0;i<files.length;i++){await verifyScope(scope);const file=files[i],ext=file.type==='image/png'?'png':file.type==='image/webp'?'webp':'jpg';const path=id+'/'+(i+1)+'_'+(i===0?'obverse':'reverse')+'.'+ext;
@@ -146,10 +148,10 @@ async function saveCollectorCoin(scope:Scope,id:string,candidate:RecordData,raw:
  if(!current.data){
   const confidence=typeof candidate.confidence==='number'&&candidate.confidence>=0&&candidate.confidence<=1?candidate.confidence:0;
   const attributes=Object.fromEntries(Object.entries(candidate).filter(([key])=>key!=='_sale_content'));
-  const v=record(valuation?.valuation),low=v.valuationLow,mid=v.valuationMid,high=v.valuationHigh;
+  const v=Object.keys(record(valuation?.valuation)).length?record(valuation?.valuation):record(valuation),low=v.valuationLow??v.low,mid=v.valuationMid??v.mid,high=v.valuationHigh??v.high;
   const currency=typeof v.currency==='string'?v.currency:typeof valuation?.currency==='string'?valuation.currency:undefined;
-  const supported=typeof low==='number'&&typeof mid==='number'&&typeof high==='number'&&Number.isFinite(low)&&Number.isFinite(mid)&&Number.isFinite(high)&&low>=0&&low<=mid&&mid<=high&&(!currency||currency==='GBP')&&valuation?.success!==false&&v.data_unavailable!==true&&v.primaryEvidenceSource!=='none';
-  const insert=await sb.from('items').insert({id,tenant_id:scope.tenantId,canonical_title:String(candidate.title||candidate.canonicalTitle||candidate.denomination||'Unattributed coin'),description:String(candidate.description||''),specialist_id:'coins',quantity:1,status:confidence>=0.5?'identified':'review_required',disposition_decision:'hold',identification_confidence:confidence,identification_source:'detected',weight_grams:weight??null,dimensions_mm:diameter?{diameter}:{},material:String(candidate.metal||candidate.alloy||''),country_of_origin:String(candidate.country||''),denomination:String(candidate.denomination||''),catalogue_number:String(candidate.reference||''),...(supported?{valuation_low:low,valuation_mid:mid,valuation_high:high}:{}),media:[],attributes:{...attributes,...(supported&&currency?{valuation_currency:currency}:{}),_capture_session_id:id,_numis_collection:{private:true,original_hashes:hashes,archive_status:'pending'},source_scan:{confirmed_candidate:candidate,all_candidates:raw,confirmed_at:new Date().toISOString()}}}).select('id').single();
+  const supported=typeof low==='number'&&typeof mid==='number'&&typeof high==='number'&&Number.isFinite(low)&&Number.isFinite(mid)&&Number.isFinite(high)&&low>=0&&low<=mid&&mid<=high&&!!currency&&/^[A-Z]{3}$/.test(currency)&&valuation?.success!==false&&v.data_unavailable!==true&&v.primaryEvidenceSource!=='none'&&v.valuationConfidence!=='insufficient_data';
+  const insert=await sb.from('items').insert({id,tenant_id:scope.tenantId,canonical_title:String(candidate.title||candidate.canonicalTitle||candidate.denomination||'Unattributed coin'),description:String(candidate.description||''),specialist_id:'coins',quantity:1,status:confidence>=0.5?'identified':'review_required',disposition_decision:'hold',identification_confidence:confidence,identification_source:'detected',weight_grams:weight??null,dimensions_mm:diameter?{diameter}:{},material:String(candidate.metal||candidate.alloy||''),country_of_origin:String(candidate.country||''),denomination:String(candidate.denomination||''),catalogue_number:String(candidate.reference||''),...(supported?{valuation_low:low,valuation_mid:mid,valuation_high:high}:{}),media:[],attributes:{...attributes,_numispath_profile:{version:1,valuation:valuation??null},...(supported&&currency?{valuation_currency:currency}:{}),_capture_session_id:id,_numis_collection:{private:true,original_hashes:hashes,archive_status:'pending'},source_scan:{confirmed_candidate:candidate,all_candidates:raw,confirmed_at:new Date().toISOString()}}}).select('id').single();
   // A timeout or existing ID must reconcile with the same capture, never create another row.
   if(insert.error&&insert.error.code!=='23505')fail(insert.error);
   current=await read();fail(current.error);
@@ -263,7 +265,7 @@ export async function readCollectorPage(scope:Scope,offset:number,limit=40):Prom
  await verifyScope(scope);return rows;
 }
 export async function readCollectorDetail(scope:Scope,id:string):Promise<CoinEntry|null>{
- if(!scope.collector||!id)throw new Error('Verified collector and coin required.');
+ if(!id)throw new Error('Verified coin required.');
  await verifyScope(scope);
  const row=await getBackend().from('items').select('*').eq('tenant_id',scope.tenantId).eq('id',id).in('specialist_id',[...NUMISPATH_COIN_SPECIALISTS]).abortSignal(deadline()).maybeSingle();
  fail(row.error);await verifyScope(scope);
@@ -301,4 +303,38 @@ export async function readCollectorHome(scope:Scope){
  }
  const recent=await readCollectorPage(scope,0,2);await verifyScope(scope);
  return {count,estimates,recent};
+}
+
+/** Owner-scoped profile correction/refinement; preserve original scan, media and all other attributes. */
+export async function updateCoinProfile(scope:Scope,id:string,patch:{corrections?:Corrections;refinement?:{candidate:RecordData;raw:RecordData;notes:string};valuation?:RecordData}){
+ if(!scope.collector)throw new Error('Editing is currently available for private collector records only.');
+ const entry=await readCollectorDetail(scope,id);if(!entry)throw new Error('Coin not found.');
+ const row=entry.item,attrs=record(row.attributes),old=record(attrs._numispath_profile);
+ if(typeof row.updated_at!=='string'||!['identified','review_required'].includes(String(row.status)))throw new Error('This coin cannot safely be edited here.');
+ let next:RecordData={...old,version:1};
+ if(patch.corrections){
+  const fields:Corrections={...record(record(old.corrections).fields)};
+  for(const key of correctionFields){const v=patch.corrections[key];if(typeof v!=='string')continue;if(v.length>4000)throw new Error('Correction is too long.');if(v.trim())fields[key]=v.trim();else delete fields[key];}
+  for(const key of ['weight','diameter','valuation'] as const){if(fields[key]&&(!Number.isFinite(Number(fields[key]))||Number(fields[key])<=0))throw new Error('Enter positive numeric measurements and valuation.');}
+  if(fields.currency)fields.currency=fields.currency.toUpperCase();
+  if(fields.valuation&&!/^[A-Z]{3}$/.test(fields.currency||''))throw new Error('Enter a three-letter currency for your valuation.');
+  next={...next,corrections:{fields,source:'collector',at:new Date().toISOString()}};
+ }
+ if(patch.refinement)next={...next,refinement:{...patch.refinement,source:'SWISH identification',at:new Date().toISOString()}};
+ let valueColumns:RecordData={},valueAttrs:RecordData={};
+ if(patch.valuation){
+  const full=profileValuation(patch.valuation)!,v=Object.keys(record(full.valuation)).length?record(full.valuation):full;
+  const low=v.valuationLow??v.low,mid=v.valuationMid??v.mid,high=v.valuationHigh??v.high,currency=v.currency??full.currency;
+  if(typeof low==='number'&&typeof mid==='number'&&typeof high==='number'&&[low,mid,high].every(Number.isFinite)&&low>0&&low<=mid&&mid<=high&&typeof currency==='string'&&/^[A-Z]{3}$/.test(currency)&&v.data_unavailable!==true&&v.primaryEvidenceSource!=='none'&&v.valuationConfidence!=='insufficient_data'){valueColumns={valuation_low:low,valuation_mid:mid,valuation_high:high};valueAttrs={valuation_currency:currency};}
+  next={...next,valuation:full};
+ }
+ const sb=getBackend();await verifyScope(scope);
+ const result=await sb.from('items').update({...valueColumns,attributes:{...attrs,...valueAttrs,_numispath_profile:next}}).eq('id',id).eq('tenant_id',scope.tenantId).eq('updated_at',row.updated_at).select('id,attributes').maybeSingle();
+ fail(result.error);if(result.data?.id!==id||JSON.stringify(record(result.data.attributes)._numispath_profile)!==JSON.stringify(next)) {
+  // JSONB may reorder keys; read back and compare affected fields structurally instead.
+  const check=await readCollectorDetail(scope,id);
+  const canonical=(v:unknown):string=>JSON.stringify(v,(_k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.entries(x).sort(([a],[b])=>a.localeCompare(b))):x);
+  if(!result.data||canonical(record(check?.item.attributes)._numispath_profile)!==canonical(next))throw new Error('Coin changed before edit was verified. Reload and retry.');
+ }
+ await verifyScope(scope);
 }

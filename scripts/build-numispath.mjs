@@ -194,7 +194,7 @@ try {
   delete env.VITE_SUPABASE_ANON_KEY;
   delete env.VITE_ONSPACE_SUPABASE_ANON_KEY;
   // Use the same local-only photo detector in the generated identification profile.
-  for(const p of ['src/lib/localCoinMask.mjs','src/lib/localCoinMask.d.mts','src/lib/localCoinPhoto.worker.ts','src/lib/localCoinPhoto.ts','src/lib/localHooverPersistence.ts','src/hooks/useCoinStudio.ts','src/types/localCoinPhoto.ts','src/lib/coinResultPresentation.ts','src/components/features/CoinResult.tsx','src/components/features/coin-result.css']){mkdirSync(dirname(join(source,p)),{recursive:true});write(p,readFileSync(join(ROOT,p),'utf8'));}
+  for(const p of ['src/lib/localCoinMask.mjs','src/lib/localCoinMask.d.mts','src/lib/localCoinPhoto.worker.ts','src/lib/localCoinPhoto.ts','src/lib/localHooverPersistence.ts','src/hooks/useCoinStudio.ts','src/types/localCoinPhoto.ts','src/lib/coinResultPresentation.ts','src/lib/coinProfile.ts','src/components/features/CoinProfile.tsx','src/components/features/CoinResult.tsx','src/components/features/coin-result.css']){mkdirSync(dirname(join(source,p)),{recursive:true});write(p,readFileSync(join(ROOT,p),'utf8'));}
   edit('src/pages/Identify.tsx',applyPhotoStudio);
   applyAndroidStudio(edit,replaceOnce);
   // Coin captures in both the seller profile and collector portal retain the full original.

@@ -23,3 +23,15 @@
 
 /* Put identification first and keep the photograph controls below the result. */
 .np-attribution{padding:0 0 12px}.np-attribution h2{margin:0 0 6px}.np-attribution .np-status{display:inline-block}.np-value{margin-top:12px}.np-photo-progress{margin-top:5px}
+
+.np-profile{max-width:840px;margin:auto;line-height:1.6}
+.np-profile .np-attribution{padding:12px 0}
+.np-profile .np-photo-pair{max-width:none}
+.np-profile .np-photo{max-height:none}
+.np-profile-section summary{color:var(--np-gold);font-size:15px}
+.np-profile-section .np-detail-content{font-size:14px;white-space:pre-wrap}
+.np-profile-rows{margin:6px 0;display:grid;gap:0}
+.np-profile-rows>div{display:grid;grid-template-columns:minmax(105px,42%) 1fr;gap:8px;padding:6px 0;border-bottom:1px solid var(--np-border)}
+.np-profile-rows dt{color:var(--np-muted);font-size:12px}.np-profile-rows dd{margin:0;overflow-wrap:anywhere;color:var(--np-ink)}
+.np-value .np-profile-rows{font-size:13px}
+@media print{body:has(.np-print-label) *{visibility:hidden}.np-print-label,.np-print-label *{visibility:visible}.np-print-label{display:block!important;position:absolute;left:0;top:0;width:60mm;padding:4mm;color:#000;background:#fff;font-family:serif;font-size:12pt}.np-print-label img{max-width:24mm;max-height:24mm}.np-print-label h1{font-size:13pt}}

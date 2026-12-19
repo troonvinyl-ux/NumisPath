@@ -45,7 +45,7 @@ test('both NumisPath profiles use the existing real camera and do not replace th
  assert.match(read('src/pages/Identify.tsx'),/<NumisSharedScan autoIdentify/);
  assert.match(read('src/components/features/NumisSharedScan.tsx'),/p.autoIdentify&&p.front/);
  assert.match(read('src/components/features/CameraPreview.tsx'),/<video ref=\{camera.attachVideo\}/);
- assert.match(read('src/pages/Identify.tsx'),/useCoinStudio\(front\?\.original\)/);
+ assert.match(read('src/pages/Identify.tsx'),/useCoinStudio\(front\?\.file\)/);
 });
 test('black still falls back to a visible frame; black fallback is rejected without accepting the coin',async()=>{
  const saved={document:globalThis.document,Image:globalThis.Image,ImageCapture:globalThis.ImageCapture};

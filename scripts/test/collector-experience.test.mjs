@@ -17,10 +17,11 @@ test('returning collectors land on collection-aware home, not first-coin welcome
 });
 test('coin identification leads, with raw photo diagnostics omitted and recovery controls retained',async()=>{
  const ui=read('src/components/features/CoinResult.tsx');
- assert.ok(ui.indexOf('<h2>{title}</h2>')<ui.indexOf('className="np-photo-pair"'));
+ const profile=read('src/components/features/CoinProfile.tsx');
+ assert.match(ui,/<CoinProfile/);assert.match(profile,/<h2>\{p.title\}<\/h2>/);
  assert.doesNotMatch(ui,/\{studioMessage\}|\{warnings\[0\]\}|Retry local cutouts|Identification evidence/);
- assert.match(ui,/Provisional identification/);assert.match(ui,/onClick=\{onPrepare\}/);assert.match(ui,/onClick=\{onSave\}/);
- assert.match(ui,/Estimated value/);assert.match(ui,/View catalogue reference/);
+ assert.match(read('src/lib/coinProfile.ts'),/Provisional attribution/);assert.match(ui,/onClick=\{onPrepare\}/);assert.match(ui,/onClick=\{onSave\}/);
+ assert.match(profile,/Market valuation/);assert.match(profile,/View matched catalogue record/);
  const {friendlyCoinError}=await load('src/lib/coinResultPresentation.ts');
  assert.equal(friendlyCoinError('HTTP 500 worker internal error','save',true),'Could not finish saving. Retry this coin rather than scanning it again.');
  assert.equal(friendlyCoinError('AI_RESPONSE_INVALID: invalid JSON','identify'),'The identification service could not finish its response. Both photos are retained — try again.');
@@ -39,7 +40,7 @@ test('collector home and collection have a compact mobile scan-first layout',()=
 });
 test('money labels never invent a legacy currency; origins and ordering use actual records',async()=>{
  const {coinAmount,collectionOrigins,sortCabinet}=await load('src/lib/collectionPresentation.ts');
- assert.deepEqual(coinAmount(9169.78,'Currency not recorded'),{amount:'9,169.78',qualifier:'Currency unknown'});
+ assert.deepEqual(coinAmount(9169.78,'Currency not recorded'),{amount:'Not available',qualifier:'Currency not recorded'});
  assert.deepEqual(coinAmount(8,'GBP'),{amount:'£8.00',qualifier:''});
  assert.deepEqual(coinAmount(8,'EUR'),{amount:'EUR 8',qualifier:''});
  const coins=[{title:'Penny',quantity:2,country:'United Kingdom',entry:{item:{created_at:'2026-01-01'},sortAt:''}},{title:'Anna',quantity:1,country:'India',entry:{item:{created_at:'2026-01-02'},sortAt:''}}];
