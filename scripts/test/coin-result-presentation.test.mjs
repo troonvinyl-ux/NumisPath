@@ -6,7 +6,7 @@ const source = readFileSync(new URL('../../src/lib/coinResultPresentation.ts', i
 const compiled = ts.transpileModule(source, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
 }).outputText;
-const { canAutoValue, marketSummary } = await import('data:text/javascript;base64,' + Buffer.from(compiled).toString('base64'));
+const { canAutoValue, marketSummary, friendlyCoinError } = await import('data:text/javascript;base64,' + Buffer.from(compiled).toString('base64'));
 
 test('live identification and candidate changes use the same valuation request as the manual action', () => {
   const identify = readFileSync(new URL('../../src/pages/Identify.tsx', import.meta.url), 'utf8');
@@ -33,4 +33,12 @@ test('provisional research remains indicative and a no-data response cannot inve
  assert.equal(marketSummary(valuation).display,'£2.00 – £4.00');
  assert.equal(marketSummary(valuation).verified,false);
  assert.equal(marketSummary({...valuation,data_unavailable:true}).display,'');
+});
+
+test('identification quota distinguishes daily reset, unknown periods and valuation',()=>{
+ const daily=friendlyCoinError('Your free identify allowance has been reached. Try again after the daily limit resets.');
+ assert.match(daily,/daily identification allowance/);
+ assert.match(daily,/record the coin without identification/);
+ assert.doesNotMatch(friendlyCoinError('COLLECTOR_RATE_LIMIT'),/daily|monthly|hourly/);
+ assert.match(friendlyCoinError('Your free value allowance has been reached. Try again after the monthly limit resets.','value'),/monthly valuation allowance/);
 });

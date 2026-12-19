@@ -30,7 +30,11 @@ export function catalogueLink(c:ResultRecord){const value=resultText(c.numista_u
 /** Keep transport and worker diagnostics out of the collector experience. */
 export function friendlyCoinError(message:string,action:'identify'|'save'|'value'='identify',retrySame=false):string{
  if(/collection[ _-]*(?:capacity|limit)|(?:capacity|collection).*(?:full|250)|maximum.*coins/i.test(message))return 'Your collection limit has been reached.';
- if(/COLLECTOR_RATE_LIMIT|allowance|rate[ _-]*limit/i.test(message))return action==='value'?'Your free valuation allowance has been reached.':'Your free usage allowance has been reached.';
+ if(/COLLECTOR_RATE_LIMIT|allowance|rate[ _-]*limit/i.test(message)){
+  const period=/\bdaily\b/i.test(message)?'daily':/\bmonthly\b/i.test(message)?'monthly':/\bhourly\b/i.test(message)?'hourly':'';
+  const feature=action==='value'?'valuation':'identification';
+  return 'Your free '+(period?period+' ':'')+feature+' allowance has been reached. '+(period?'Try again after the '+period+' limit resets. ':'Check back later. ')+(action==='identify'?'Both photographs are retained; you can record the coin without identification.':'Your coin can still be saved.');
+ }
  if(/measurements must be positive/i.test(message))return 'Enter a positive weight and diameter.';
  if(/photo unavailable/i.test(message))return 'Photograph unavailable. Please retake it.';
  if(action==='identify'&&/AI_RESPONSE_TRUNCATED|AI_RESPONSE_INVALID|AI_RESULT_INCOMPLETE|AI_TIMEOUT|AI_NETWORK|AI_UNAVAILABLE|OnSpace AI:/i.test(message))return 'The identification service could not finish its response. Both photos are retained — try again.';

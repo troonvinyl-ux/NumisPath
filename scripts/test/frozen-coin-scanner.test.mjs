@@ -24,3 +24,13 @@ test('blank and malformed photos are not silently accepted',()=>{
  assert.equal(sdk.studio.prepareHooverRaster(new Uint8ClampedArray(128*128*4).fill(255),128,128).ok,false);
  assert.equal(sdk.studio.prepareHooverRaster(new Uint8ClampedArray(4),128,128).ok,false);
 });
+
+test('quality gate rejects a large attached lobe without forcing irregular coins into a circle',()=>{
+ const point=(degree,r)=>({x:200+r*Math.cos(degree*Math.PI/180),y:200+r*Math.sin(degree*Math.PI/180)});
+ const clean=Array.from({length:360},(_,i)=>point(i,100));
+ const lobe=Array.from({length:360},(_,i)=>point(i,i>=35&&i<=115?155:100));
+ const irregular=Array.from({length:360},(_,i)=>point(i,100+17*Math.sin(i*Math.PI/60)+9*Math.sin(i*Math.PI/25)));
+ assert.equal(sdk.studio.hasAttachedBackground(clean),false);
+ assert.equal(sdk.studio.hasAttachedBackground(lobe),true);
+ assert.equal(sdk.studio.hasAttachedBackground(irregular),false);
+});

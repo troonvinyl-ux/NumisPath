@@ -6,6 +6,25 @@ import type { CoinMaskResult } from '@/types/localCoinPhoto';
 
 // Frozen automatic scanner benchmark; the interactive robot lab remains unchanged.
 export const HOOVER_STUDIO_VERSION='pixel-hoover-quad-1.9.0';
+// Independent, conservative quality gate. Reject an attached lobe only when
+// most of the observed perimeter agrees with a single circular rim; do not
+// force hammered, polygonal or irregular coins into circles.
+export function hasAttachedBackground(points:readonly {x:number;y:number}[]):boolean {
+ if(points.length<60)return false;
+ const sample=points.filter((_,i)=>i%Math.max(1,Math.floor(points.length/30))===0);
+ const n=sample.length;
+ for(let i=0;i<n-2;i++)for(let j=i+2;j<n-1;j++)for(let k=j+2;k<n;k++){
+  const a=sample[i],b=sample[j],c=sample[k],bx=b.x-a.x,by=b.y-a.y,cx=c.x-a.x,cy=c.y-a.y;
+  const d=2*(bx*cy-by*cx);
+  if(Math.abs(d)<1e-6)continue;
+  const b2=bx*bx+by*by,c2=cx*cx+cy*cy,x=a.x+(cy*b2-by*c2)/d,y=a.y+(bx*c2-cx*b2)/d,r=Math.hypot(x-a.x,y-a.y);
+  if(r<20||Math.abs(d)<r*r*.6)continue;
+  let inliers=0,outside=0,inside=0,far=0;
+  for(const p of sample){const rel=Math.hypot(p.x-x,p.y-y)/r;if(Math.abs(rel-1)<=.045)inliers++;else if(rel<.90)inside++;else if(rel>1.22){outside++;if(rel>1.40)far++;}}
+  if(inliers>=n*.66&&inside<=n*.05&&outside>=n*.13&&far>=n*.07)return true;
+ }
+ return false;
+}
 export function prepareHooverRaster(pixels:Uint8ClampedArray,width:number,height:number):CoinMaskResult {
  try {
   if(!Number.isInteger(width)||!Number.isInteger(height)||width<64||height<64||width*height>13_000_000||!(pixels instanceof Uint8ClampedArray)||pixels.length!==width*height*4)return {ok:false,reason:'Invalid decoded photograph'};
@@ -20,6 +39,7 @@ export function prepareHooverRaster(pixels:Uint8ClampedArray,width:number,height
   if(bw<Math.min(width,height)*0.12||bh<Math.min(width,height)*0.12||image.width<32||image.width!==image.height||image.width>512)return {ok:false,reason:'No reliable coin outline found. Retake with a contrasting background.'};
   let opaque=0;for(let i=3;i<image.data.length;i+=4)if(image.data[i]===255)opaque++;
   if(opaque<image.width*image.height*0.12||opaque>image.width*image.height*0.95)return {ok:false,reason:'Unclear coin outline. Retake with margin around the coin.'};
+  if(hasAttachedBackground(result.boundaryPolygon))return {ok:false,reason:'Background may still be attached to the coin. Retake on a matte contrasting surface.'};
   const rawSize=Math.max(bw,bh)+32, scale=Math.min(1,512/rawSize);
   const offset={x:(rawSize-bw)*scale/2,y:(rawSize-bh)*scale/2};
   return {ok:true,pixels:image.data,width:image.width,height:image.height,bounds,offset,warnings:[],version:HOOVER_STUDIO_VERSION};
