@@ -140,39 +140,109 @@ export async function saveHooverStudio(scope:Scope,id:string,slots:readonly {ind
 /** Collector-only save contract. Original bytes and stable capture identity are preserved. */
 async function saveCollectorCoin(scope:Scope,id:string,candidate:RecordData,raw:RecordData,files:Blob[],weight?:number,diameter?:number,valuation?:RecordData){
  const sb=getBackend();const read=()=>sb.from('items').select('*').eq('tenant_id',scope.tenantId).eq('id',id).maybeSingle();
- const hashes=await Promise.all(files.map(async file=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('')));
- for(const file of files){if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5*1024*1024)throw new Error('Use JPEG, PNG or WebP originals under 5 MB per face.');}
+ for(const file of files){if(!['image/jpeg','image/png','image/webp'].includes(file.type)||!file.size||file.size>5*1024*1024)throw new Error('Use JPEG, PNG or WebP originals under 5 MB per face.');}
+ const hashes=await Promise.all(files.map(collectorHash));
  let current=await read();fail(current.error);
  if(!current.data){
   const confidence=typeof candidate.confidence==='number'&&candidate.confidence>=0&&candidate.confidence<=1?candidate.confidence:0;
   const attributes=Object.fromEntries(Object.entries(candidate).filter(([key])=>key!=='_sale_content'));
   const v=record(valuation?.valuation),low=v.valuationLow,mid=v.valuationMid,high=v.valuationHigh;
-  const supported=typeof low==='number'&&typeof mid==='number'&&typeof high==='number'&&Number.isFinite(low)&&Number.isFinite(mid)&&Number.isFinite(high)&&low>=0&&low<=mid&&mid<=high&&(!v.currency||v.currency==='GBP')&&valuation?.success!==false&&v.data_unavailable!==true&&v.primaryEvidenceSource!=='none';
-  const insert=await sb.from('items').insert({id,tenant_id:scope.tenantId,canonical_title:String(candidate.title||candidate.canonicalTitle||candidate.denomination||'Unattributed coin'),description:String(candidate.description||''),specialist_id:'coins',quantity:1,status:confidence>=0.5?'identified':'review_required',disposition_decision:'hold',identification_confidence:confidence,identification_source:'detected',weight_grams:weight??null,dimensions_mm:diameter?{diameter}:{},material:String(candidate.metal||candidate.alloy||''),country_of_origin:String(candidate.country||''),denomination:String(candidate.denomination||''),catalogue_number:String(candidate.reference||''),...(supported?{valuation_low:low,valuation_mid:mid,valuation_high:high}:{}),media:[],attributes:{...attributes,_capture_session_id:id,_numis_collection:{private:true,original_hashes:hashes},source_scan:{confirmed_candidate:candidate,all_candidates:raw,confirmed_at:new Date().toISOString()}}}).select('id').single();
+  const currency=typeof v.currency==='string'?v.currency:typeof valuation?.currency==='string'?valuation.currency:undefined;
+  const supported=typeof low==='number'&&typeof mid==='number'&&typeof high==='number'&&Number.isFinite(low)&&Number.isFinite(mid)&&Number.isFinite(high)&&low>=0&&low<=mid&&mid<=high&&(!currency||currency==='GBP')&&valuation?.success!==false&&v.data_unavailable!==true&&v.primaryEvidenceSource!=='none';
+  const insert=await sb.from('items').insert({id,tenant_id:scope.tenantId,canonical_title:String(candidate.title||candidate.canonicalTitle||candidate.denomination||'Unattributed coin'),description:String(candidate.description||''),specialist_id:'coins',quantity:1,status:confidence>=0.5?'identified':'review_required',disposition_decision:'hold',identification_confidence:confidence,identification_source:'detected',weight_grams:weight??null,dimensions_mm:diameter?{diameter}:{},material:String(candidate.metal||candidate.alloy||''),country_of_origin:String(candidate.country||''),denomination:String(candidate.denomination||''),catalogue_number:String(candidate.reference||''),...(supported?{valuation_low:low,valuation_mid:mid,valuation_high:high}:{}),media:[],attributes:{...attributes,...(supported&&currency?{valuation_currency:currency}:{}),_capture_session_id:id,_numis_collection:{private:true,original_hashes:hashes},source_scan:{confirmed_candidate:candidate,all_candidates:raw,confirmed_at:new Date().toISOString()}}}).select('id').single();
   // A timeout or existing ID must reconcile with the same capture, never create another row.
   if(insert.error&&insert.error.code!=='23505')fail(insert.error);
   current=await read();fail(current.error);
  }
  if(!current.data||record(current.data.attributes)._capture_session_id!==id||JSON.stringify(record(record(current.data.attributes)._numis_collection).original_hashes)!==JSON.stringify(hashes))throw new Error('Saved coin could not be reconciled with this capture.');
- const urls:string[]=[],archives:Record<string,unknown>[]=[];
+ // The public original pair is the collection's display evidence. Link it before
+ // attempting the separate private archive so an archive failure cannot hide both faces.
+ await linkCollectorOriginals(scope,id,files,hashes);
+ await archiveCollectorOriginals(scope,id,files,hashes);
+ return id;
+}
+
+const collectorHash=async(file:Blob)=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('');
+const collectorFilename=(file:Blob,hash:string,i:number)=>(i===0?'obverse':'reverse')+'_'+hash+'.'+(file.type==='image/png'?'png':file.type==='image/webp'?'webp':'jpg');
+const captureHashes=(item:RecordData)=>record(record(item.attributes)._numis_collection).original_hashes;
+async function collectorPhotoRow(scope:Scope,id:string,hashes:string[]){
+ await verifyScope(scope);
+ const row=await getBackend().from('items').select('*').eq('tenant_id',scope.tenantId).eq('id',id).maybeSingle();
+ fail(row.error);
+ if(!scope.collector||!row.data?.updated_at||record(row.data.attributes)._capture_session_id!==id||JSON.stringify(captureHashes(row.data))!==JSON.stringify(hashes))throw new Error('Saved coin could not be reconciled with this capture.');
+ return row.data;
+}
+async function verifyCollectorFile(file:Blob,hash:string){
+ if(!['image/jpeg','image/png','image/webp'].includes(file.type)||!file.size||file.size>5*1024*1024||await collectorHash(file)!==hash)throw new Error('Original photo byte verification failed.');
+}
+async function linkCollectorOriginals(scope:Scope,id:string,files:Blob[],hashes:string[]){
+ const sb=getBackend(),storage=sb.storage.from('item-images');
+ await collectorPhotoRow(scope,id,hashes);
+ const urls:string[]=[];
  for(let i=0;i<files.length;i++){
-  const file=files[i],slot=i===0?'obverse':'reverse',ext=file.type==='image/png'?'png':file.type==='image/webp'?'webp':'jpg',filename=slot+'_'+hashes[i]+'.'+ext;
-  for(const [bucket,path] of [['item-originals',id+'/'+filename],['item-images',id+'/originals/'+filename]]){
-   await verifyScope(scope);
-   const storage=sb.storage.from(bucket),upload=await storage.upload(path,file,{contentType:file.type,upsert:false});
-   if(upload.error&&!/already exists|duplicate/i.test(upload.error.message))throw new Error(upload.error.message);
-   const existing=await storage.download(path);if(existing.error||!existing.data)throw new Error(existing.error?.message||'Original photo readback failed.');
-   const bytes=await existing.data.arrayBuffer(),digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
-   if(digest!==hashes[i])throw new Error('Original photo byte verification failed.');
-   if(bucket==='item-images')urls.push(storage.getPublicUrl(path).data.publicUrl);else archives.push({slotId:slot,path,hash:hashes[i],contentType:file.type,bytes:file.size});
-  }
+  const file=files[i],path=id+'/originals/'+collectorFilename(file,hashes[i],i);
+  await verifyCollectorFile(file,hashes[i]);await verifyScope(scope);
+  const uploaded=await storage.upload(path,file,{contentType:file.type,upsert:false});
+  if(uploaded.error&&!/already exists|duplicate/i.test(uploaded.error.message))throw new Error('Display photo upload failed: '+uploaded.error.message);
+  const url=storage.getPublicUrl(path).data.publicUrl;
+  // Read from the same public URL used by the cabinet rather than requiring
+  // a separate authenticated storage SELECT policy on public objects.
+  const response=await fetch(url,{cache:'no-store'});
+  if(!response.ok||await collectorHash(await response.blob())!==hashes[i])throw new Error('Display photo readback failed.');
+  urls.push(url);
  }
- await verifyScope(scope);current=await read();fail(current.error);
- if(!current.data?.updated_at||record(current.data.attributes)._capture_session_id!==id)throw new Error('Coin changed before photo association.');
- const linked=await sb.from('items').update({media:urls,attributes:{...record(current.data.attributes),_original_archives:archives}}).eq('tenant_id',scope.tenantId).eq('id',id).eq('updated_at',current.data.updated_at).select('id').maybeSingle();fail(linked.error);
- if(!linked.data)throw new Error('Coin changed before photo association. Retry the same capture.');
- const final=await read();fail(final.error);if(JSON.stringify(final.data?.media)!==JSON.stringify(urls))throw new Error('Coin photos could not be verified. Retry the same capture.');
- await verifyScope(scope);return id;
+ const row=await collectorPhotoRow(scope,id,hashes);
+ if(JSON.stringify(row.media)!==JSON.stringify(urls)){
+  if(!Array.isArray(row.media)||row.media.some((url:unknown)=>!urls.includes(String(url))))throw new Error('Existing photo association changed; no photos overwritten.');
+  const linked=await sb.from('items').update({media:urls}).eq('tenant_id',scope.tenantId).eq('id',id).eq('updated_at',row.updated_at).select('id').maybeSingle();fail(linked.error);
+  if(!linked.data)throw new Error('Coin changed before photo association. Retry the same capture.');
+ }
+ const final=await collectorPhotoRow(scope,id,hashes);
+ if(JSON.stringify(final.media)!==JSON.stringify(urls))throw new Error('Coin photos could not be verified. Retry the same capture.');
+}
+async function archiveCollectorOriginals(scope:Scope,id:string,files:Blob[],hashes:string[]){
+ const sb=getBackend(),storage=sb.storage.from('item-originals'),archives:Record<string,unknown>[]=[];
+ for(let i=0;i<files.length;i++){
+  const file=files[i],slot=i===0?'obverse':'reverse',path=id+'/'+collectorFilename(file,hashes[i],i);
+  await verifyScope(scope);
+  const upload=await storage.upload(path,file,{contentType:file.type,upsert:false});
+  if(upload.error&&!/already exists|duplicate/i.test(upload.error.message))throw new Error('Photos linked; private archive upload failed: '+upload.error.message);
+  const existing=await storage.download(path);
+  if(existing.error||!existing.data||await collectorHash(existing.data)!==hashes[i])throw new Error('Photos linked; private archive readback failed.');
+  archives.push({slotId:slot,path,hash:hashes[i],contentType:file.type,bytes:file.size});
+ }
+ const row=await collectorPhotoRow(scope,id,hashes);
+ const linked=await sb.from('items').update({attributes:{...record(row.attributes),_original_archives:archives}}).eq('tenant_id',scope.tenantId).eq('id',id).eq('updated_at',row.updated_at).select('id').maybeSingle();fail(linked.error);
+ if(!linked.data)throw new Error('Photos linked; private archive association changed. Retry the same capture.');
+ const final=await collectorPhotoRow(scope,id,hashes);
+ const stored=record(final.attributes)._original_archives;
+ if(!Array.isArray(stored)||stored.length!==archives.length||archives.some((archive,i)=>Object.entries(archive).some(([key,value])=>record(stored[i])[key]!==value)))throw new Error('Photos linked; private archive association could not be verified.');
+}
+
+/** Repair only the same captured bytes, never a catalogue image or another coin. */
+export async function recoverCollectorPhotos(scope:Scope,id:string,supplied:File[]=[]){
+ const entry=await readCollectorDetail(scope,id);
+ const hashes=entry&&captureHashes(entry.item);
+ if(!Array.isArray(hashes)||hashes.length!==2||hashes.some(hash=>typeof hash!=='string'||!/^[a-f0-9]{64}$/.test(hash)))throw new Error('No original capture hashes are available for this record.');
+ await collectorPhotoRow(scope,id,hashes);
+ const sb=getBackend(),files:Blob[]=[];
+ for(let i=0;i<2;i++){
+  let found:Blob|undefined;
+  for(const file of supplied){if(['image/jpeg','image/png','image/webp'].includes(file.type)&&file.size>0&&file.size<=5*1024*1024&&await collectorHash(file)===hashes[i]){found=file;break;}}
+  if(found){files.push(found);continue;}
+  for(const [ext,mime] of [['jpg','image/jpeg'],['png','image/png'],['webp','image/webp']]){
+   const name=(i===0?'obverse':'reverse')+'_'+hashes[i]+'.'+ext;
+   const publicUrl=sb.storage.from('item-images').getPublicUrl(id+'/originals/'+name).data.publicUrl;
+   await verifyScope(scope);
+   const response=await fetch(publicUrl,{cache:'no-store'}).catch(()=>null);
+   if(response?.ok){const blob=new Blob([await response.blob()],{type:mime});if(await collectorHash(blob)===hashes[i]){found=blob;break;}}
+   const archived=await sb.storage.from('item-originals').download(id+'/'+name);
+   if(archived.data){const blob=new Blob([archived.data],{type:mime});if(await collectorHash(blob)===hashes[i]){found=blob;break;}}
+  }
+  if(!found)throw new Error('The '+(i===0?'obverse':'reverse')+' original could not be recovered from storage. Keep this coin record; the missing photograph must be supplied again.');
+  files.push(found);
+ }
+ await linkCollectorOriginals(scope,id,files,hashes);
 }
 
 /** Bounded collector reads; existing seller canonical inventory remains untouched. */

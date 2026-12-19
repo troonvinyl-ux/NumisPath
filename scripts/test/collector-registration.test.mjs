@@ -38,7 +38,10 @@ test('collector-only module activation, per-tenant read and single-record save p
  assert.match(s,/swish_numis_collector_account/);assert.match(s,/swish_open_module/);assert.match(s,/opened\.data!==true/);
  assert.match(s,/await verifyScope\(scope\);return rows/);
  assert.match(s,/quantity:1,status:/);assert.match(s,/disposition_decision:'hold'/);
- assert.match(s,/\['item-originals',id\+'\/'\+filename\],\['item-images',id\+'\/originals\/'\+filename\]/);
+ assert.match(s,/storage=sb\.storage\.from\('item-images'\)/);assert.match(s,/storage=sb\.storage\.from\('item-originals'\)/);
+ assert.ok(s.indexOf('await linkCollectorOriginals(scope,id,files,hashes)')<s.indexOf('await archiveCollectorOriginals(scope,id,files,hashes)'));
+ assert.match(s,/JSON\.stringify\(final\.media\)!==JSON\.stringify\(urls\)/);assert.match(s,/export async function recoverCollectorPhotos/);
+ assert.match(read('src/components/features/collection/CabinetCoin.tsx'),/return \[prepared\|\|original\]/);
  assert.match(s,/upsert:false/);assert.match(s,/_capture_session_id:id/);assert.match(s,/swish-islamic-identify/);
  assert.match(read('src/pages/Identify.tsx'),/<NumisSharedScan/);assert.match(read('src/pages/Identify.tsx'),/Record without identification/);
 });
