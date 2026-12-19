@@ -31,7 +31,7 @@ export function catalogueLink(c:ResultRecord){const value=resultText(c.numista_u
 export function friendlyCoinError(message:string,action:'identify'|'save'|'value'='identify',retrySame=false):string{
  if(/collection[ _-]*(?:capacity|limit)|(?:capacity|collection).*(?:full|250)|maximum.*coins/i.test(message))return 'Your collection limit has been reached.';
  if(/COLLECTOR_RATE_LIMIT|allowance|rate[ _-]*limit/i.test(message)){
-  const period=/\bdaily\b/i.test(message)?'daily':/\bmonthly\b/i.test(message)?'monthly':/\bhourly\b/i.test(message)?'hourly':'';
+  const period=/\b(?:day|daily)\b/i.test(message)?'daily':/\b(?:month|monthly)\b/i.test(message)?'monthly':/\b(?:hour|hourly)\b/i.test(message)?'hourly':/\bminute\b/i.test(message)?'minute':'';
   const feature=action==='value'?'valuation':'identification';
   return 'Your free '+(period?period+' ':'')+feature+' allowance has been reached. '+(period?'Try again after the '+period+' limit resets. ':'Check back later. ')+(action==='identify'?'Both photographs are retained; you can record the coin without identification.':'Your coin can still be saved.');
  }

@@ -36,9 +36,9 @@ test('provisional research remains indicative and a no-data response cannot inve
 });
 
 test('identification quota distinguishes daily reset, unknown periods and valuation',()=>{
- const daily=friendlyCoinError('Your free identify allowance has been reached. Try again after the daily limit resets.');
+ const daily=friendlyCoinError('Your free identify allowance has been reached. Try again after the day limit resets.');
  assert.match(daily,/daily identification allowance/);
  assert.match(daily,/record the coin without identification/);
  assert.doesNotMatch(friendlyCoinError('COLLECTOR_RATE_LIMIT'),/daily|monthly|hourly/);
- assert.match(friendlyCoinError('Your free value allowance has been reached. Try again after the monthly limit resets.','value'),/monthly valuation allowance/);
+ assert.match(friendlyCoinError('Your free value allowance has been reached. Try again after the month limit resets.','value'),/monthly valuation allowance/);
 });
