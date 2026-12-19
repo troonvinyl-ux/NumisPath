@@ -18,5 +18,5 @@ test('collector deletion is explicitly confirmed, scoped and never invokes eBay'
 });
 test('bulk gallery uses same identification and photo pipeline and keeps stable save ids',()=>{
  const s=read('src/pages/BatchGallery.tsx');
- assert.match(s,/type="file" multiple/);assert.match(s,/prepareLocalCoin\(face/);assert.match(s,/identifyCoin\(scope,images/);assert.match(s,/saveCoin\(scope,job\.id/);assert.match(s,/saveHooverStudio\(scope,id,slots\)/);assert.match(s,/Record as unidentified/);
+ assert.match(s,/type="file" multiple/);assert.match(s,/prepareLocalCoin\(photo.file,abort.signal\)/);assert.match(s,/identifyCoin\(scope,images/);assert.match(s,/saveCoin\(scope,job\.id/);assert.match(s,/saveHooverStudio\(scope,id,slots\)/);assert.match(s,/Record as unidentified/);
 });
