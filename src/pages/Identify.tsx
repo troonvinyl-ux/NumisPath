@@ -2,7 +2,7 @@ import { useState,useCallback,useRef,useEffect } from 'react';
 import { toast } from 'sonner';
 import { useAccount } from '@/contexts/AccountContext';
 import { useQueryClient } from '@tanstack/react-query';
-import { combinePhotos,prepareCoinIdentification,type PhotoEvidence } from '@/lib/photography';
+import { combinePhotos,prepareCoinIdentification,isCollectionPhotoCopy,type PhotoEvidence } from '@/lib/photography';
 import NumisSharedScan from '@/components/features/NumisSharedScan';
 import IdentificationCapture from '@/components/features/IdentificationCapture';
 import { coinScope,identifyCoin,valueCoin,saveCoin,saveHooverStudio,type RecordData,type Scope } from '@/lib/sharedCoins';
@@ -21,7 +21,7 @@ export default function Identify(){
  useEffect(()=>()=>{if(front)URL.revokeObjectURL(front.original);},[front]);useEffect(()=>()=>{if(back)URL.revokeObjectURL(back.original);},[back]);
  const frontStudio=useCoinStudio(front?.file),backStudio=useCoinStudio(back?.file),studio=[frontStudio.result,backStudio.result],studioBusy=frontStudio.busy||backStudio.busy,prepared=studio.map(value=>value?.status==='ready'?value.url:undefined);
  const reset=useCallback(()=>{setStudioLink('');pendingValuation.current=undefined;valuationGeneration.current++;setValuing(false);setValuationError('');setResult(undefined);setValuation(undefined);setSaved('');setError('');setStartedSave(false);attempt.current=null;},[]);
- const onFront=useCallback((p:PhotoEvidence)=>{setFront(p);reset();},[reset]),onBack=useCallback((p:PhotoEvidence)=>{setBack(p);reset();},[reset]);
+ const onFront=useCallback((p:PhotoEvidence)=>{setFront(p);reset();if(isCollectionPhotoCopy(p.file))toast.info('Large photograph prepared as a high-quality full-frame JPEG copy.');},[reset]),onBack=useCallback((p:PhotoEvidence)=>{setBack(p);reset();if(isCollectionPhotoCopy(p.file))toast.info('Large photograph prepared as a high-quality full-frame JPEG copy.');},[reset]);
  const run=async(label:string,fn:()=>Promise<void>)=>{if(operation.current)return;operation.current=true;setBusy(label);setError('');try{await fn();}catch(e){if(alive.current){const message=e instanceof Error?e.message:String(e);setError(message);const saving=label.toLowerCase().includes('sav');toast.error(friendlyCoinError(message,saving?'save':'identify',saving&&!!attempt.current));}}finally{operation.current=false;if(alive.current)setBusy('');}};
  const positive=(v:string)=>{if(!v.trim())return undefined;const n=Number(v);if(!Number.isFinite(n)||n<=0)throw new Error('Measurements must be positive numbers.');return n;};
  const requestValue=(scope:Scope,c:RecordData,specialistId:string)=>{

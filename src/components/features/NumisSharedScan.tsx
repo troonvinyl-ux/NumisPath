@@ -24,8 +24,8 @@ export default function NumisSharedScan(p:Props){
   try{
    // Validate the entire selection before changing either face.
    for(const file of files){
-    if(file.size>5*1024*1024)throw new Error('This original exceeds the 5 MB collection limit. Choose a standard JPEG photo.');
-    if(!['image/jpeg','image/png','image/webp'].includes(file.type))throw new Error('Choose JPEG, PNG or WebP originals.');
+    if(!file.size||file.size>20*1024*1024)throw new Error('Choose a photograph up to 20 MB.');
+    if(!['image/jpeg','image/png','image/webp','image/heic','image/heif'].includes(file.type)&&file.type)throw new Error('Choose a supported photograph.');
    }
    for(const file of files)originals.push(await prepareOriginal(file));
    if(!active.current)return;
