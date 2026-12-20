@@ -1,6 +1,6 @@
 import { approximateContour, centralComponent, externalContour } from '@/lib/pixelhoover/contours';
 import { closeMask } from '@/lib/pixelhoover/morphology';
-import { polygonCentroid } from '@/lib/pixelhoover/polygon';
+import { polygonCentroid, simplePolygon } from '@/lib/pixelhoover/polygon';
 import type { RawImageBuffer, Point } from '@/lib/pixelhoover/removeCoinBackground';
 
 type Fence = {originalPolygon:Point[];originalCentroid:Point;candidateCount:number};
@@ -60,6 +60,65 @@ export function chromaticPaperFence(original:RawImageBuffer):Fence|undefined {
    strong<area*.65||selected.candidates>1)return;
   const outline=approximateContour(externalContour(mask,w,h),.65);
   const polygon=outline.map(p=>({x:p.x*sx,y:p.y*sy}));
-  return {originalPolygon:polygon,originalCentroid:polygonCentroid(polygon),candidateCount:0};
+  const refined=refineCoolMetalRim(original,polygon);
+  return {originalPolygon:refined,originalCentroid:polygonCentroid(refined),candidateCount:0};
  }catch{return;}
+}
+
+/** Refine only a few source pixels along the colour-supported perimeter. This
+ * retains metallic highlights that a coarse chroma mask can narrowly miss.
+ * There is no global shrink or shape prior. */
+function refineCoolMetalRim(original:RawImageBuffer,polygon:Point[]):Point[] {
+ const {width:w,height:h,data}=original;
+ const unit=Math.max(1,Math.max(w,h)/1536);
+ const distances=polygon.map((p,i)=>Math.hypot(p.x-polygon[(i+1)%polygon.length].x,p.y-polygon[(i+1)%polygon.length].y));
+ const total=distances.reduce((a,v)=>a+v,0),n=Math.max(60,Math.min(1400,Math.round(total/(3*unit))));
+ const path:Point[]=[];let at=0,travel=0;
+ for(let k=0;k<n;k++){
+  const target=k*total/n;while(at<distances.length-1&&travel+distances[at]<target){travel+=distances[at++];}
+  const p=polygon[at],q=polygon[(at+1)%polygon.length],t=distances[at]?(target-travel)/distances[at]:0;
+  path.push({x:p.x+(q.x-p.x)*t,y:p.y+(q.y-p.y)*t});
+ }
+ const center=polygonCentroid(polygon),shift=new Float32Array(n),support=new Uint8Array(n),normals:Point[]=[];
+ const sample=(x:number,y:number)=>{
+  const xx=Math.max(0,Math.min(w-1,x)),yy=Math.max(0,Math.min(h-1,y)),ix=Math.floor(xx),iy=Math.floor(yy),fx=xx-ix,fy=yy-iy;
+  let r=0,g=0,b=0;
+  for(let dy=0;dy<=1;dy++)for(let dx=0;dx<=1;dx++){
+   const offset=(Math.min(h-1,iy+dy)*w+Math.min(w-1,ix+dx))*4,weight=(dx?fx:1-fx)*(dy?fy:1-fy);
+   r+=data[offset]*weight;g+=data[offset+1]*weight;b+=data[offset+2]*weight;
+  }
+  return {q:(b-r)/Math.max(48,r+g+b),l:(r+g+b)/3};
+ };
+ for(let i=0;i<n;i++){
+  const p=path[i],a=path[(i+n-2)%n],b=path[(i+2)%n],dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);
+  if(!len){normals.push({x:0,y:0});continue;}
+  let nx=dy/len,ny=-dx/len;
+  if(nx*(p.x-center.x)+ny*(p.y-center.y)<0){nx=-nx;ny=-ny;}
+  normals.push({x:nx,y:ny});
+  let best=0,bestShift=0;
+  const local=(r:number)=>{
+   let q=0,l=0;
+   for(const s of [-unit,0,unit]){const v=sample(p.x+nx*r-ny*s,p.y+ny*r+nx*s);q+=v.q;l+=v.l;}
+   return {q:q/3,l:l/3};
+  };
+  for(let t=-4*unit;t<=4*unit;t+=unit*.5){
+   const a=local(t-1.6*unit),b=local(t+1.6*unit),inside=local(t-3.5*unit),outside=local(t+3.5*unit);
+   const dQ=a.q-b.q,wideQ=inside.q-outside.q,dL=b.l-a.l;
+   if(!((dQ>.018&&wideQ>.008)||(dL>26&&inside.q>-.023&&outside.q<.025)))continue;
+   const score=dQ*500+wideQ*180+Math.max(0,dL)*.27-Math.abs(t/unit)*1.5;
+   if(score>best){best=score;bestShift=t;}
+  }
+  if(best>8){support[i]=1;shift[i]=bestShift;}
+ }
+ const refined=path.map((p,i)=>{
+  if(!support[i])return p;
+  const near:number[]=[];
+  for(let k=-2;k<=2;k++){const j=(i+k+n)%n;if(support[j])near.push(shift[j]);}
+  if(near.length<3)return p;
+  const med=quantile(near,.5);
+  if(Math.abs(med-shift[i])>3*unit)return p;
+  const t=(shift[i]+med)*.5;
+  return {x:p.x+normals[i].x*t,y:p.y+normals[i].y*t};
+ });
+ return simplePolygon(refined)?refined:polygon;
 }

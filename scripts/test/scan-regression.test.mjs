@@ -13,7 +13,7 @@ test('automatic cutouts use the frozen evidence-gated algorithm; legacy attachme
  assert.match(source,/experimentalAttachment=false/);assert.match(source,/protectRim&&rimCleanup&&experimentalAttachment\?/);
  assert.match(read('src/lib/pixelhoover/studio.ts'),/removeCoinBackground\(\{width,height,data:pixels\}\)/); 
  assert.match(read('src/lib/pixelhoover/removeCoinBackground.ts'),/closePolarRadiiSmart\(baseRadii,lab,centroid,w,h,bgLab\)/);
- assert.match(read('public/photo-engine.json'),/pixel-hoover-quad-2\.0\.1/);
+ assert.match(read('public/photo-engine.json'),/pixel-hoover-quad-2\.0\.2/);
 });
 test('result image is constrained to its square regardless of portrait or landscape intrinsic dimensions',()=>{
  const css=read('src/components/features/coin-result.css');

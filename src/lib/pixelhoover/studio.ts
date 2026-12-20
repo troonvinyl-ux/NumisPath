@@ -1,12 +1,13 @@
 import { detectHooverCoin } from '@/lib/pixelhoover/detect';
 import { centreHoover } from '@/lib/pixelhoover/render';
 import { PIXEL_HOOVER_VERSION } from '@/lib/pixelhoover/types';
+import { brightMetalFence } from '@/lib/pixelhoover/brightMetalFence';
 import { chromaticPaperFence } from '@/lib/pixelhoover/chromaticPaperFence';
 import { cutoutFromFence, removeCoinBackground } from '@/lib/pixelhoover/removeCoinBackground';
 import type { CoinMaskResult } from '@/types/localCoinPhoto';
 
 // Frozen automatic scanner benchmark; the interactive robot lab remains unchanged.
-export const HOOVER_STUDIO_VERSION='pixel-hoover-quad-2.0.1';
+export const HOOVER_STUDIO_VERSION='pixel-hoover-quad-2.0.2';
 // Independent, conservative quality gate. Reject an attached lobe only when
 // most of the observed perimeter agrees with a single circular rim; do not
 // force hammered, polygonal or irregular coins into circles.
@@ -38,7 +39,7 @@ export function prepareHooverRaster(pixels:Uint8ClampedArray,width:number,height
    minB=Math.min(minB,pixels[i+2]);maxB=Math.max(maxB,pixels[i+2]);
   }
   if(Math.max(maxR-minR,maxG-minG,maxB-minB)<5)return {ok:false,reason:'No reliable coin outline found. Retake with a contrasting background.'};
-  const paperFence=chromaticPaperFence({width,height,data:pixels});
+  const paperFence=chromaticPaperFence({width,height,data:pixels})??brightMetalFence({width,height,data:pixels});
   const result=paperFence?cutoutFromFence({width,height,data:pixels},paperFence):removeCoinBackground({width,height,data:pixels});
   const bounds=result.originalBounds, image=result.image;
   const bw=bounds.right-bounds.left,bh=bounds.bottom-bounds.top;

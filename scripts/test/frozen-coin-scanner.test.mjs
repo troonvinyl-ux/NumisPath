@@ -16,7 +16,7 @@ test('scanner adapter uses frozen engine, returns capped transparent output and 
   data.set(inside?[170+(x+y)%7,142,94,255]:[65,65,65,255],(y*width+x)*4);
  }
  const original=data.slice(),expected=removeCoinBackground({width,height,data}),actual=sdk.studio.prepareHooverRaster(data,width,height);
- assert.ok(actual.ok,actual.reason);assert.equal(actual.version,'pixel-hoover-quad-2.0.1');
+ assert.ok(actual.ok,actual.reason);assert.equal(actual.version,'pixel-hoover-quad-2.0.2');
  assert.equal(actual.width,512);assert.equal(actual.height,512);assert.equal(actual.pixels[3],0);
  assert.deepEqual(actual.pixels,expected.image.data);assert.deepEqual(data,original);
 });
