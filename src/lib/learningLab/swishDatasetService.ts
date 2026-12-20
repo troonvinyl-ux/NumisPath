@@ -47,10 +47,11 @@ export async function approveDatasetPair(options:{original:File;pair:PreparedPai
   // Auth rechecked at each write. Never replace an existing asset.
   await assertLabOwner(operatorId);
   const response=await store.upload(path,blob,{contentType:blob.type,upsert:false});
-  if(response.error){
-   // Safe retry only if the already uploaded private object's bytes match exactly.
-   const found=await store.download(path);
-   if(found.error||!found.data||await sha256(found.data)!==await sha256(blob))throw Error('Private dataset upload failed: '+response.error.message);
+  // Require exact private readback before finalization. On retry, accept an
+  // already-existing object only when the persisted bytes match exactly.
+  const found=await store.download(path);
+  if(found.error||!found.data||await sha256(found.data)!==await sha256(blob)){
+   throw Error(response.error?'Private dataset upload failed: '+response.error.message:'Private dataset readback did not match uploaded bytes.');
   }
  }
  await assertLabOwner(operatorId);
