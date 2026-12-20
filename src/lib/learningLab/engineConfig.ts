@@ -13,3 +13,7 @@ export async function getActiveLabEngine():Promise<LabEngineVersion>{
  if(!isLabEngineVersion(config.active_engine_version))throw Error('Configured engine version is not registered in this build.');
  return config.active_engine_version;
 }
+
+// A build-time release interlock: do not enable until the companion SWISH
+// migration and owner/non-owner real-account tests have passed.
+export const SWISH_DATASET_UPLOADS_ENABLED=false as boolean;

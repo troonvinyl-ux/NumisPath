@@ -2,9 +2,10 @@ import {useCallback,useEffect,useRef,useState,type PointerEvent} from 'react';
 import {Link} from 'react-router-dom';
 import {Brush,Eraser,Undo2,Redo2,Lasso,Upload,ZoomIn,ZoomOut,CheckCircle2,ShieldCheck,Eye,Image as ImageIcon} from 'lucide-react';
 import {MaskEditorEngine,DEFAULT_REFINEMENT,checkDimensions,refineMask,type Point,type Refinement} from '@/lib/learningLab/maskEditorEngine';
-import {ACTIVE_LAB_ENGINE,getActiveLabEngine,type LabEngineVersion} from '@/lib/learningLab/engineConfig';
+import {ACTIVE_LAB_ENGINE,getActiveLabEngine,SWISH_DATASET_UPLOADS_ENABLED,type LabEngineVersion} from '@/lib/learningLab/engineConfig';
 import {approveDatasetPair,sha256,type Morphology,type PreparedPair,type VerifiedManifest} from '@/lib/learningLab/swishDatasetService';
 import {logInference,type InferenceRun} from '@/lib/learningLab/inferenceLog';
+import {buildLocalReviewArchive} from '@/lib/learningLab/localReviewArchive';
 
 type Tool='restore'|'erase'|'lasso-restore'|'lasso-erase';
 type Loaded={file:File;bitmap:ImageBitmap;w:number;h:number;version:LabEngineVersion;editor:MaskEditorEngine};
@@ -41,11 +42,12 @@ export function LearningWorkspace({operatorId}:{operatorId:string}){
  const [settings,setSettings]=useState<Refinement>({...DEFAULT_REFINEMENT}),[zoom,setZoom]=useState(1),[hide,setHide]=useState(false),[overlay,setOverlay]=useState(true);
  const [holdout,setHoldout]=useState(false),[morphology,setMorphology]=useState<Morphology|'unset'>('unset');
  const [checker,setChecker]=useState(false);
+ const [localReviewed,setLocalReviewed]=useState(false);
  const [prepared,setPrepared]=useState<PreparedPair|null>(null),[confirmed,setConfirmed]=useState(false),[saved,setSaved]=useState<VerifiedManifest|null>(null);
  const [revision,setRevision]=useState(0),[lasso,setLasso]=useState<Point[]>([]);
  const input=useRef<HTMLInputElement>(null),base=useRef<HTMLCanvasElement>(null),edit=useRef<HTMLCanvasElement>(null),preview=useRef<(HTMLCanvasElement|null)[]>([]),container=useRef<HTMLDivElement>(null);
  const worker=useRef<Worker|null>(null),resource=useRef<ImageBitmap|null>(null),live=useRef(true),last=useRef<Point|null>(null),raf=useRef(0),loadingFile=useRef(false);
- const invalidate=()=>{setPrepared(null);setConfirmed(false);setSaved(null)};
+ const invalidate=()=>{setPrepared(null);setConfirmed(false);setSaved(null);setLocalReviewed(false)};
  const update=()=>{if(!raf.current)raf.current=requestAnimationFrame(()=>{raf.current=0;setRevision(v=>v+1)})};
  useEffect(()=>{live.current=true;return()=>{live.current=false;worker.current?.terminate();resource.current?.close();cancelAnimationFrame(raf.current)}},[]);
  const openFile=async(file:File)=>{
@@ -74,7 +76,7 @@ export function LearningWorkspace({operatorId}:{operatorId:string}){
   if(loaded||busy){setQueue(q=>[...q,...images]);return;}
   const [first,...rest]=images;setQueue(q=>[...q,...rest]);void openFile(first);
  };
- const selectNext=()=>{if(!queue.length)return;if(loaded&&!saved&&!window.confirm('Leave this unapproved mask and open the next photograph?'))return;const [first,...rest]=queue;setQueue(rest);void openFile(first)};
+ const selectNext=()=>{if(!queue.length)return;if(loaded&&!saved&&!localReviewed&&!window.confirm('Leave this unapproved mask and open the next photograph?'))return;const [first,...rest]=queue;setQueue(rest);void openFile(first)};
  const [pw,ph]=loaded?[Math.max(1,Math.round(loaded.w*Math.min(1,850/Math.max(loaded.w,loaded.h)))),Math.max(1,Math.round(loaded.h*Math.min(1,850/Math.max(loaded.w,loaded.h))))]:[1,1];
  const stageRatio=loaded?Math.min(1,850*zoom/Math.max(loaded.w,loaded.h)):1;
  const sw=loaded?Math.max(1,Math.round(loaded.w*stageRatio)):1,sh=loaded?Math.max(1,Math.round(loaded.h*stageRatio)):1;
@@ -121,14 +123,23 @@ export function LearningWorkspace({operatorId}:{operatorId:string}){
    if(live.current)setPrepared(pair);
   }catch(e){if(live.current)setError(e instanceof Error?e.message:String(e))}finally{if(live.current)setBusy('')}
  };
- const save=async()=>{if(!loaded||!prepared||!confirmed||busy||saved||morphology==='unset')return;setBusy('Saving verified pair to private SWISH storage…');setError('');
+ const save=async()=>{if(!SWISH_DATASET_UPLOADS_ENABLED||!loaded||!prepared||!confirmed||busy||saved||morphology==='unset')return;setBusy('Saving verified pair to private SWISH storage…');setError('');
   try{const manifest=await approveDatasetPair({original:loaded.file,pair:prepared,operatorId,approved:confirmed,engineVersion:loaded.version,holdout,morphology,width:loaded.w,height:loaded.h});if(live.current){setSaved(manifest);setConfirmed(false);}}
   catch(e){if(live.current)setError(e instanceof Error?e.message:String(e))}finally{if(live.current)setBusy('')}
  };
  const download=(blob:Blob,name:string)=>{const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+ const approveLocal=async()=>{
+  if(!loaded||!prepared||!confirmed||busy||morphology==='unset')return;
+  setBusy('Preparing local reviewed ZIP…');setError('');
+  try{
+   const zip=await buildLocalReviewArchive({original:loaded.file,pair:prepared,operatorId,engineVersion:loaded.version,holdout,morphology,width:loaded.w,height:loaded.h,approved:confirmed});
+   if(live.current){download(zip,'NumisEdge-'+loaded.file.name.replace(/\.[^.]+$/,'')+'-review.zip');setLocalReviewed(true);}
+  }catch(e){if(live.current)setError(e instanceof Error?e.message:String(e))}
+  finally{if(live.current)setBusy('')}
+ };
  const locked=!!busy||!!saved;const disabled=!loaded||locked;
  return <main className="nel">
-  <header className="nel-header"><div><Link to="/" className="nel-brand">NUMISPATH</Link><h1>NumisEdge <span>Learning Lab</span></h1></div><div className="nel-badge"><ShieldCheck size={15}/> Owner workspace · {loaded?.version||ACTIVE_LAB_ENGINE}</div></header>
+  <header className="nel-header"><div><Link to="/" className="nel-brand">NUMISPATH</Link><h1>NumisEdge <span>Learning Lab</span></h1></div><div className="nel-badge"><ShieldCheck size={15}/> Owner workspace · {SWISH_DATASET_UPLOADS_ENABLED?'Dataset enabled':'Local test mode'} · {loaded?.version||ACTIVE_LAB_ENGINE}</div></header>
   <div className="nel-body">
    <section className="nel-panel nel-queue" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(!busy)addFiles(e.dataTransfer.files)}}>
     <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={e=>{if(e.target.files)addFiles(e.target.files);e.target.value=''}}/>
@@ -137,7 +148,7 @@ export function LearningWorkspace({operatorId}:{operatorId:string}){
     <button className="nel-button" disabled={!queue.length||!!busy} onClick={selectNext}>Next ({queue.length})</button>
    </section>
    {busy&&<p className="nel-status" role="status">{busy}</p>}{error&&<p className="nel-error" role="alert">{error}</p>}
-   {!loaded?<section className="nel-panel nel-empty"><ImageIcon size={46}/><h2>Start with an original photograph</h2><p>The frozen engine provides an unverified starting mask. No photo is uploaded until you approve it.</p></section>:<>
+   {!loaded?<section className="nel-panel nel-empty"><ImageIcon size={46}/><h2>Start with an original photograph</h2><p>The frozen engine provides an unverified starting mask. {SWISH_DATASET_UPLOADS_ENABLED?'No photo is uploaded until you approve it.':'Your photographs stay on this device.'}</p></section>:<>
     <div className="nel-grid">
      <section className="nel-panel nel-workspace">
       <div className="nel-panel-head"><div><h2>Mask editor</h2><small>{saved?'Verified':prepared?'Final mask preview':'Unverified'} · Pink indicates excluded pixels</small></div>
@@ -164,11 +175,11 @@ export function LearningWorkspace({operatorId}:{operatorId:string}){
     <section className="nel-panel nel-previews"><div className="nel-panel-head"><div><h2>Cutout inspection</h2><small>{prepared?'Exact binary mask, displayed at preview resolution':'Scaled interactive preview · prepare the full-resolution mask before approving'}</small></div>{prepared&&<button className="nel-button" onClick={()=>download(prepared.verifiedPng,'ground_truth_mask.png')}>Download mask</button>}</div>
      <div className="nel-triple">{['Dark','Light','Neutral'].map((name,i)=><figure key={name}><canvas ref={el=>preview.current[i]=el} aria-label={name+' background preview'}/><figcaption>{name}</figcaption></figure>)}</div>
     </section>
-    <section className="nel-panel nel-approval"><div><h2>Dataset approval</h2><p className="nel-muted">Original and both full-resolution masks remain separate. Holdout examples cannot be reassigned to training.</p></div>
-     <div className="nel-approval-fields"><label>Coin morphology<select disabled={locked} value={morphology} onChange={e=>{setMorphology(e.target.value as Morphology|'unset');setConfirmed(false)}}><option value="unset">Select shape</option><option value="round">Round</option><option value="hammered">Hammered</option><option value="square">Square</option><option value="irregular">Irregular</option></select></label>
-      <label className="nel-check"><input type="checkbox" checked={holdout} disabled={locked} onChange={e=>{setHoldout(e.target.checked);setConfirmed(false)}}/> Golden holdout set</label></div>
+    <section className="nel-panel nel-approval"><div><h2>Dataset approval</h2><p className="nel-muted">Original and both full-resolution masks remain separate. {SWISH_DATASET_UPLOADS_ENABLED?'Holdout examples cannot be reassigned to training.':'Test mode: reviewed pairs download as a ZIP on your device. SWISH uploads are disabled until private storage is verified.'}</p></div>
+     <div className="nel-approval-fields"><label>Coin morphology<select disabled={locked} value={morphology} onChange={e=>{setMorphology(e.target.value as Morphology|'unset');setConfirmed(false);setLocalReviewed(false)}}><option value="unset">Select shape</option><option value="round">Round</option><option value="hammered">Hammered</option><option value="square">Square</option><option value="irregular">Irregular</option></select></label>
+      <label className="nel-check"><input type="checkbox" checked={holdout} disabled={locked} onChange={e=>{setHoldout(e.target.checked);setConfirmed(false);setLocalReviewed(false)}}/> Golden holdout set</label></div>
      {saved?<div className="nel-success" role="status"><CheckCircle2 size={20}/> Verified and saved to {saved.is_benchmark_holdout?'Golden Holdout':'Training Set'} · {saved.human_correction_diff_percent.toFixed(3)}% corrected</div>:<>
-     {prepared?<><p className="nel-diff">Correction difference: <strong>{prepared.stats.diffPercent.toFixed(3)}%</strong> of original photograph pixels</p><label className="nel-check"><input disabled={locked} type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/> I have inspected the physical rim and approve this full-resolution mask.</label><button disabled={locked||!confirmed||morphology==='unset'} className="nel-primary nel-button" onClick={()=>void save()}><CheckCircle2 size={18}/> Approve &amp; Save to Learning Lab</button></>:<button disabled={disabled||lasso.length>0} className="nel-primary nel-button" onClick={()=>void prepare()}>Prepare final mask for review</button>}
+     {prepared?<><p className="nel-diff">Correction difference: <strong>{prepared.stats.diffPercent.toFixed(3)}%</strong> of original photograph pixels</p><label className="nel-check"><input disabled={locked} type="checkbox" checked={confirmed} onChange={e=>{setConfirmed(e.target.checked);if(!e.target.checked)setLocalReviewed(false)}}/> I have inspected the physical rim and approve this full-resolution mask.</label><button disabled={locked||!confirmed||morphology==='unset'} className="nel-primary nel-button" onClick={()=>void (SWISH_DATASET_UPLOADS_ENABLED?save():approveLocal())}><CheckCircle2 size={18}/> {SWISH_DATASET_UPLOADS_ENABLED?'Approve & Save to Learning Lab':'Approve & Download Review ZIP'}</button>{localReviewed&&<div className="nel-success" role="status"><CheckCircle2 size={20}/> Local review approved. ZIP prepared for download; nothing uploaded to SWISH.</div>}</>:<button disabled={disabled||lasso.length>0} className="nel-primary nel-button" onClick={()=>void prepare()}>Prepare final mask for review</button>}
      </>}
     </section>
    </>}
