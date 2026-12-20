@@ -1,44 +1,51 @@
-import { Link,NavLink,Navigate,Outlet,useLocation,useNavigate } from 'react-router-dom';
-import { Search,Menu,X,Home,Camera,Library,UserRound } from 'lucide-react';
-import { useState,useEffect } from 'react';
-import { useForm } from 'react-hook-form';
-import { z } from 'zod';
-import { zodResolver } from '@hookform/resolvers/zod';
+import { Link,NavLink,Navigate,Outlet,useLocation } from 'react-router-dom';
+import { Menu,X,Home,Camera,Library,UserRound,Calculator,Compass,Search } from 'lucide-react';
+import { useState,useEffect,Suspense } from 'react';
 import { toast } from 'sonner';
 import { useAccount } from '@/contexts/AccountContext';
-import Brand from '@/components/layout/Brand';
 import { NAVIGATION } from '@/constants/navigation';
-const searchSchema=z.object({q:z.string().max(300,'Search must be under 300 characters.')});
+import './nativeCollectorShell.css';
+
+const tabs=[{label:'Home',path:'/app',Icon:Home},{label:'Collection',path:'/app/collection',Icon:Library}];
+const tabClass=({isActive}:{isActive:boolean})=>'np-tab'+(isActive?' np-tab-active':'');
+function RouteLoading(){return <div className="np-route-loading" role="status"><span className="np-spinner"/>Opening…</div>;}
 export default function AppLayout(){
- const [open,setOpen]=useState(false),[leaving,setLeaving]=useState(false),location=useLocation(),navigate=useNavigate(),a=useAccount(),search=useForm<{q:string}>({resolver:zodResolver(searchSchema),defaultValues:{q:''}});
+ const [open,setOpen]=useState(false),[leaving,setLeaving]=useState(false),location=useLocation(),a=useAccount();
  const logout=async()=>{setLeaving(true);await a.signOut().catch(()=>toast.error('Could not sign out.'));setLeaving(false);};
  useEffect(()=>{const tag=document.createElement('meta');tag.name='robots';tag.content='noindex,nofollow';document.head.append(tag);return()=>tag.remove();},[]);
  useEffect(()=>setOpen(false),[location.pathname]);
  useEffect(()=>{if(!open)return;const close=(e:KeyboardEvent)=>{if(e.key==='Escape')setOpen(false);};document.addEventListener('keydown',close);return()=>document.removeEventListener('keydown',close);},[open]);
- if(a.loading)return <main id="main-content" role="status" className="p-8">Loading…</main>;
+ // Warm only the scanner route after sign-in; never fetch inventory here.
+ const userId=a.session?.user.id;
+ useEffect(()=>{if(!userId||a.recovery)return;const timer=window.setTimeout(()=>{void import('@/pages/Identify').catch(()=>{});},800);return()=>window.clearTimeout(timer);},[userId,a.recovery]);
+ if(a.loading)return <main id="main-content" className="np-loading-screen" role="status"><Compass size={32}/><span>NumisPath</span><span className="np-spinner"/></main>;
  if(a.error)return <main id="main-content" role="alert" className="p-8"><h1 className="text-xl font-semibold">Connection unavailable</h1><Link className="secondary-button mt-3" to="/login">Log in</Link></main>;
  if(!a.session||a.recovery)return <Navigate to={a.recovery?'/reset-password':'/login'} state={{returnTo:location.pathname+location.search}} replace/>;
- const accountPage=location.pathname==='/app/settings',identifying=location.pathname==='/app/identify',collectionPage=location.pathname==='/app/collection';
- return <div className="min-h-screen lg:pl-60">
+ const accountPage=location.pathname==='/app/settings',identifying=location.pathname==='/app/identify',homePage=location.pathname==='/app'||location.pathname==='/app/';
+ const title=homePage?'Home':identifying?'Identify':location.pathname==='/app/identify/batch'?'Batch capture':location.pathname.startsWith('/app/collection/')?'Coin profile':location.pathname.startsWith('/app/tools')?'Tools':NAVIGATION.find(n=>n.path===location.pathname)?.label||'NumisPath';
+ return <div className="np-app-shell">
   <a className="skip-link" href="#main-content">Skip to content</a>
-  {open&&<button className="fixed inset-0 z-40 bg-background/80 lg:hidden" aria-label="Close navigation backdrop" onClick={()=>setOpen(false)}/>}
-  <aside id="app-navigation" aria-label="Collection navigation" className={`${open?'flex':'hidden'} fixed inset-y-0 left-0 z-50 w-60 flex-col overflow-y-auto border-r border-border bg-background p-4 lg:flex`}>
-   <Brand compact/><button className="absolute right-2 top-16 flex h-11 w-11 items-center justify-center lg:hidden" aria-label="Close navigation" onClick={()=>setOpen(false)}><X/></button>
-   <nav className="mt-7 space-y-1">{NAVIGATION.map(({label,path,icon:Icon})=><NavLink key={path} to={path} end={path==='/app'} className={({isActive})=>`flex min-h-11 items-center gap-3 rounded px-3 py-2 text-sm ${isActive?'bg-primary/10 text-primary':'text-muted-foreground hover:bg-muted hover:text-foreground'}`}><Icon size={20} strokeWidth={1.5}/>{label}</NavLink>)}</nav>
-   <div className="mt-auto space-y-2 border-t border-border pt-4">{a.scope?.collector&&<p className="text-sm text-primary">{a.scope.collector.used} / {a.scope.collector.limit} coins</p>}<p className="truncate text-xs text-muted-foreground" title={a.session.user.email}>{a.session.user.email}</p><button className="secondary-button w-full" disabled={leaving} onClick={()=>void logout()}>Sign out</button><div className="flex gap-4"><Link className="inline-flex min-h-11 items-center text-xs text-muted-foreground" to="/privacy">Privacy</Link><Link className="inline-flex min-h-11 items-center text-xs text-muted-foreground" to="/support">Support</Link></div></div>
+  {open&&<button className="np-drawer-backdrop" aria-label="Close navigation backdrop" onClick={()=>setOpen(false)}/>}
+  <aside id="app-navigation" aria-label="Collection navigation" className={'np-sidebar'+(open?' np-sidebar-open':'')}>
+   <div className="np-sidebar-brand"><Link to="/app" className="np-brand" aria-label="NumisPath home"><span className="np-brand-icon"><Compass size={23} strokeWidth={1.6}/></span><span>NUMISPATH</span></Link><button className="np-icon np-close-drawer" aria-label="Close navigation" onClick={()=>setOpen(false)}><X size={22}/></button></div>
+   <Link to="/app/identify" className="np-sidebar-camera"><Camera size={20}/>Identify coin</Link>
+   <nav className="np-sidebar-links">{NAVIGATION.map(({label,path,icon:Icon})=><NavLink key={path} to={path} end={path==='/app'} className={({isActive})=>'np-side-link'+(isActive?' np-side-active':'')}><Icon size={19} strokeWidth={1.7}/>{label}</NavLink>)}</nav>
+   <div className="np-sidebar-footer">{a.scope?.collector&&<p className="np-capacity">{a.scope.collector.used} / {a.scope.collector.limit} coins</p>}<p className="truncate text-xs text-muted-foreground" title={a.session.user.email}>{a.session.user.email}</p><button className="secondary-button w-full" disabled={leaving} onClick={()=>void logout()}>Sign out</button><div className="flex gap-4"><Link className="inline-flex min-h-11 items-center text-xs text-muted-foreground" to="/privacy">Privacy</Link><Link className="inline-flex min-h-11 items-center text-xs text-muted-foreground" to="/support">Support</Link></div></div>
   </aside>
-  <header className="flex min-h-[56px] items-center justify-between gap-2 border-b border-border px-3 sm:px-5">
-   <button className="flex h-11 w-11 shrink-0 items-center justify-center lg:hidden" aria-label="Open navigation" aria-expanded={open} aria-controls="app-navigation" onClick={()=>setOpen(true)}><Menu size={22}/></button>
-   {collectionPage||identifying?<Link to="/app" className="mr-auto font-semibold tracking-tight text-primary">NumisPath</Link>:<form className="flex min-w-0 max-w-lg flex-1 items-center gap-1" onSubmit={search.handleSubmit(v=>navigate('/app/collection'+(v.q?'?q='+encodeURIComponent(v.q):'')),errors=>toast.error(errors.q?.message||'Check your search.'))}><label className="flex min-w-0 flex-1 items-center gap-2"><Search size={19} className="shrink-0 text-muted-foreground"/><span className="sr-only">Search your collection</span><input className="min-h-11 min-w-0 w-full rounded bg-transparent px-1 text-sm" placeholder="Search coins" {...search.register('q')}/></label><button className="hidden min-h-11 px-2 text-sm text-primary sm:inline-flex" type="submit">Search</button></form>}
-   <Link className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-border text-primary" to="/app/settings" aria-label="Account" title="Account"><UserRound size={20}/></Link>
+  <header className="np-app-header">
+   <button className="np-icon np-mobile-menu" aria-label="Open navigation" aria-expanded={open} aria-controls="app-navigation" onClick={()=>setOpen(true)}><Menu size={22}/></button>
+   <Link to="/app" className="np-mobile-brand" aria-label="NumisPath home"><Compass size={23}/><span>NUMISPATH</span></Link>
+   <span className="np-header-title">{title}</span>
+   <div className="np-header-actions"><Link className="np-icon np-desktop-camera" to="/app/identify" aria-label="Open camera"><Camera size={21}/></Link><Link className="np-icon" to="/app/collection" aria-label="Search collection"><Search size={21}/></Link><Link className="np-icon" to="/app/settings" aria-label="Account"><UserRound size={21}/></Link></div>
   </header>
-  <main id="main-content" className={`mx-auto max-w-[1180px] px-3 pt-4 sm:px-6 lg:p-8 ${identifying?'pb-3':'pb-24 lg:pb-8'}`}>
-   {(accountPage||identifying)?<Outlet key={a.session.user.id}/>:a.workspaceLoading?<p className="p-4 text-sm" role="status">Loading collection…</p>:a.workspaceError||!a.scope?<section className="panel p-5" role="alert"><h1 className="text-xl font-semibold">Collection unavailable</h1><p className="my-3">Check your email verification or retry.</p><div className="flex gap-2"><button className="primary-button" onClick={a.retryWorkspace}>Retry</button><Link className="secondary-button" to="/app/settings">Account</Link></div></section>:<Outlet key={a.session.user.id}/>}
+  <main id="main-content" className={'np-app-main'+(identifying?' np-identify-main':'')}>
+   {(homePage||accountPage||identifying||location.pathname.startsWith('/app/tools'))?<Suspense fallback={<RouteLoading/>}><Outlet key={a.session.user.id}/></Suspense>:a.workspaceLoading?<RouteLoading/>:a.workspaceError||!a.scope?<section className="panel p-5" role="alert"><h1 className="text-xl font-semibold">Collection unavailable</h1><p className="my-3">Check your email verification or retry.</p><div className="flex gap-2"><button className="primary-button" onClick={a.retryWorkspace}>Retry</button><Link className="secondary-button" to="/app/settings">Account</Link></div></section>:<Suspense fallback={<RouteLoading/>}><Outlet key={a.session.user.id}/></Suspense>}
   </main>
-  {!identifying&&<nav aria-label="Quick navigation" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-3 items-center gap-2 border-t border-border bg-background px-3 pt-2 pb-[max(8px,env(safe-area-inset-bottom))] lg:hidden">
-   <NavLink to="/app" end className={({isActive})=>`flex min-h-[46px] flex-col items-center justify-center gap-0.5 rounded-md text-xs ${isActive?'text-primary':'text-muted-foreground'}`}><Home size={20}/>Home</NavLink>
-   <Link className="flex min-h-[46px] items-center justify-center gap-2 rounded-md bg-primary px-2 text-sm font-semibold text-primary-foreground" to="/app/identify"><Camera size={21}/>Identify</Link>
-   <NavLink to="/app/collection" className={({isActive})=>`flex min-h-[46px] flex-col items-center justify-center gap-0.5 rounded-md text-xs ${isActive?'text-primary':'text-muted-foreground'}`}><Library size={20}/>Collection</NavLink>
+  {!identifying&&<nav aria-label="Quick navigation" className="np-tab-bar">
+   {tabs.map(({label,path,Icon})=><NavLink key={path} to={path} end={path==='/app'} className={tabClass}><Icon size={21}/><span>{label}</span></NavLink>)}
+   <Link className="np-tab np-camera-tab" to="/app/identify" aria-label="Identify coin"><span className="np-camera-button"><Camera size={25}/></span><span>Identify</span></Link>
+   <NavLink to="/app/tools" className={tabClass}><Calculator size={21}/><span>Tools</span></NavLink>
+   <button className={'np-tab'+(open?' np-tab-active':'')} aria-controls="app-navigation" aria-expanded={open} onClick={()=>setOpen(true)}><Menu size={21}/><span>More</span></button>
   </nav>}
  </div>;
 }

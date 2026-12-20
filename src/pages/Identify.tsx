@@ -22,7 +22,7 @@ export default function Identify(){
  const frontStudio=useCoinStudio(front?.file),backStudio=useCoinStudio(back?.file),studio=[frontStudio.result,backStudio.result],studioBusy=frontStudio.busy||backStudio.busy,prepared=studio.map(value=>value?.status==='ready'?value.url:undefined);
  const reset=useCallback(()=>{setStudioLink('');pendingValuation.current=undefined;valuationGeneration.current++;setValuing(false);setValuationError('');setResult(undefined);setValuation(undefined);setSaved('');setError('');setStartedSave(false);attempt.current=null;},[]);
  const onFront=useCallback((p:PhotoEvidence)=>{setFront(p);reset();if(isCollectionPhotoCopy(p.file))toast.info('Large photograph prepared as a high-quality full-frame JPEG copy.');},[reset]),onBack=useCallback((p:PhotoEvidence)=>{setBack(p);reset();if(isCollectionPhotoCopy(p.file))toast.info('Large photograph prepared as a high-quality full-frame JPEG copy.');},[reset]);
- const run=async(label:string,fn:()=>Promise<void>)=>{if(operation.current)return;operation.current=true;setBusy(label);setError('');try{await fn();}catch(e){if(alive.current){const message=e instanceof Error?e.message:String(e);setError(message);const saving=label.toLowerCase().includes('sav');toast.error(friendlyCoinError(message,saving?'save':'identify',saving&&!!attempt.current));}}finally{operation.current=false;if(alive.current)setBusy('');}};
+ const run=async(label:string,fn:()=>Promise<void>)=>{if(operation.current)return;operation.current=true;setBusy(label);setError('');try{await fn();}catch(e){if(alive.current){const message=e instanceof Error?e.message:String(e);setError(message);if(/workspace changed/i.test(message))account.retryWorkspace();const saving=label.toLowerCase().includes('sav');toast.error(friendlyCoinError(message,saving?'save':'identify',saving&&!!attempt.current));}}finally{operation.current=false;if(alive.current)setBusy('');}};
  const positive=(v:string)=>{if(!v.trim())return undefined;const n=Number(v);if(!Number.isFinite(n)||n<=0)throw new Error('Measurements must be positive numbers.');return n;};
  const requestValue=(scope:Scope,c:RecordData,specialistId:string)=>{
   const generation=++valuationGeneration.current;setValuation(undefined);setValuationError('');setValuing(true);
@@ -31,7 +31,7 @@ export default function Identify(){
  };
  const identify=()=>run('Identifying…',async()=>{
   if(!front||!back)return;reset();const w=positive(weight),d=positive(diameter);
-  const files=[front.file,back.file],{images,numistaImages}=await prepareCoinIdentification(front,back),scope=await coinScope();
+  const files=[front.file,back.file], [{images,numistaImages},scope]=await Promise.all([prepareCoinIdentification(front,back),account.scope?Promise.resolve(account.scope):coinScope()]);
   const capture={id:crypto.randomUUID(),scope,files,originals:[front.original,back.original],weight:w,diameter:d};attempt.current=capture;
   const identified=await identifyCoin(scope,images,w,d,islamic,'',numistaImages);if(!alive.current)return;setSelected(0);setResult(identified);if(canAutoValue(identified.candidates[0]))void requestValue(scope,identified.candidates[0],identified.specialistId);
  });
@@ -39,7 +39,7 @@ export default function Identify(){
  const candidate=result?.candidates[selected],value=()=>{if(candidate&&result&&attempt.current)void requestValue(attempt.current.scope,candidate,result.specialistId);};
  const choose=(i:number)=>{if(!result||!attempt.current||startedSave||i===selected)return;pendingValuation.current=undefined;valuationGeneration.current++;setValuation(undefined);setValuing(false);setValuationError('');setSelected(i);if(canAutoValue(result.candidates[i]))void requestValue(attempt.current.scope,result.candidates[i],result.specialistId);};
  const manual=()=>run('Preparing…',async()=>{
-  if(!front||!back)return;const w=positive(weight),d=positive(diameter),scope=await coinScope();if(!scope.collector)throw new Error('A verified collector account is required.');
+  if(!front||!back)return;const w=positive(weight),d=positive(diameter),scope=account.scope??await coinScope();if(!scope.collector)throw new Error('A verified collector account is required.');
   const files=[front.file,back.file];
   attempt.current={id:crypto.randomUUID(),scope,files,originals:[front.original,back.original],weight:w,diameter:d};setSelected(0);setValuation(undefined);setResult({candidates:[{title:manualTitle.trim()||'Unattributed coin',confidence:0,warnings:['Identification not confirmed; review or identify later.']}],raw:{},specialistId:'coins'});
  });

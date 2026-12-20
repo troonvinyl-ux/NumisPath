@@ -5,6 +5,6 @@ export const NAVIGATION=[
  {label:'Identify',path:'/app/identify',icon:ScanLine},
  {label:'Collection',path:'/app/collection',icon:Library},
  {label:'Transfer',path:'/transfer',icon:FileSpreadsheet},
- {label:'Tools',path:'/tools',icon:Calculator},
+ {label:'Tools',path:'/app/tools',icon:Calculator},
  {label:'Account',path:'/app/settings',icon:Settings},
 ];

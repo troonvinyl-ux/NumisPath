@@ -3,7 +3,7 @@ import { useSearchParams,Link } from 'react-router-dom';
 import { useInfiniteQuery,useQuery } from '@tanstack/react-query';
 import { Grid2X2,List,FileSpreadsheet,RefreshCw,Camera } from 'lucide-react';
 import { useAccount } from '@/contexts/AccountContext';
-import { readCoins,readCollectorPage } from '@/lib/sharedCoins';
+import { readCoinsForScope,readCollectorPage } from '@/lib/sharedCoins';
 import { cabinetCoin,filterCabinet,EMPTY_CABINET_FILTERS,type CabinetFilters as Filters } from '@/lib/collectionModel';
 import { sortCabinet,type CabinetSort } from '@/lib/collectionPresentation';
 import CabinetStatistics from '@/components/features/collection/CabinetStatistics';
@@ -12,7 +12,7 @@ import CabinetCoin from '@/components/features/collection/CabinetCoin';
 export default function Collection(){
  const [params,setParams]=useSearchParams(),[view,setView]=useState<'grid'|'list'>('list'),[sort,setSort]=useState<CabinetSort>('recent'),[filters,setFilters]=useState<Filters>(EMPTY_CABINET_FILTERS),a=useAccount();
  const [visible,setVisible]=useState(40);
- const q=useQuery({queryKey:['shared-coins',a.session?.user.id,a.scope?.tenantId],queryFn:readCoins,enabled:!a.scope?.collector,retry:false,staleTime:300000,gcTime:1800000,refetchOnWindowFocus:false,refetchOnReconnect:false});
+ const q=useQuery({queryKey:['shared-coins',a.session?.user.id,a.scope?.tenantId],queryFn:()=>readCoinsForScope(a.scope!),enabled:!!a.scope&&!a.scope.collector,retry:false,staleTime:300000,gcTime:1800000,refetchOnWindowFocus:false,refetchOnReconnect:false});
  const paged=useInfiniteQuery({queryKey:['shared-coins',a.session?.user.id,a.scope?.tenantId,'pages'],enabled:!!a.scope?.collector,initialPageParam:0,queryFn:({pageParam})=>readCollectorPage(a.scope!,pageParam),getNextPageParam:(last,pages)=>last.length===40?pages.length*40:undefined,retry:false,staleTime:300000,gcTime:1800000,refetchOnWindowFocus:false,refetchOnReconnect:false});
  const collector=!!a.scope?.collector,source=collector?paged:q;
  const coins=useMemo(()=>(collector?[...new Map((paged.data?.pages.flat()||[]).map(row=>[row.id,row])).values()]:q.data||[]).map(cabinetCoin),[collector,paged.data,q.data]);

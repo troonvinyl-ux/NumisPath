@@ -1,27 +1,41 @@
 import { Link } from 'react-router-dom';
-import { Camera,ChevronRight,FileSpreadsheet } from 'lucide-react';
+import { ArrowRight,Camera,ChevronRight,FileSpreadsheet,Library,Layers,Calculator,UserRound } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { useAccount } from '@/contexts/AccountContext';
-import { readCoins,readCollectorHome } from '@/lib/sharedCoins';
-import { cabinetCoin } from '@/lib/collectionModel';
-import { collectionOrigins,sortCabinet,coinAmount } from '@/lib/collectionPresentation';
-import CabinetStatistics from '@/components/features/collection/CabinetStatistics';
+import { readCoinsForScope,readCollectorHome } from '@/lib/sharedCoins';
+import { cabinetCoin,cabinetStatistics } from '@/lib/collectionModel';
+import { sortCabinet,coinAmount } from '@/lib/collectionPresentation';
 import CabinetCoin from '@/components/features/collection/CabinetCoin';
+
+const tools=[{to:'/app/collection',label:'Collection',description:'Browse your coins',Icon:Library},{to:'/app/tools',label:'Tools',description:'Coin calculators',Icon:Calculator},{to:'/transfer',label:'Transfer',description:'Import and export',Icon:FileSpreadsheet},{to:'/app/settings',label:'Account',description:'Your membership',Icon:UserRound}];
 export default function Overview(){
- const a=useAccount(),q=useQuery({queryKey:['shared-coins',a.session?.user.id,a.scope?.tenantId],queryFn:readCoins,enabled:!a.scope?.collector,retry:false,staleTime:300000,gcTime:1800000,refetchOnWindowFocus:false,refetchOnReconnect:false}),active=useMemo(()=>(q.data||[]).filter(r=>r.tab!=='sold'&&r.tab!=='archived').map(cabinetCoin),[q.data]),recent=sortCabinet(active,'recent').slice(0,2),origins=collectionOrigins(active);
- const home=useQuery({queryKey:['shared-coins',a.session?.user.id,a.scope?.tenantId,'summary'],enabled:!!a.scope?.collector,queryFn:()=>readCollectorHome(a.scope!),retry:false,staleTime:300000,gcTime:1800000,refetchOnWindowFocus:false,refetchOnReconnect:false});
- if(a.scope?.collector)return <div className="space-y-4"><h1 className="text-2xl font-semibold">Home</h1><Link to="/app/identify" className="primary-button w-full"><Camera size={23}/>Identify a coin</Link>{home.isPending?<p role="status" className="text-sm text-muted-foreground">Loading totals…</p>:home.isError?<button className="secondary-button" onClick={()=>void home.refetch()}>Retry collection totals</button>:<><section className="panel p-4"><p className="text-xs text-muted-foreground">Estimated value</p>{Object.entries(home.data.estimates).length?Object.entries(home.data.estimates).map(([currency,value])=>{const amount=coinAmount(value,currency);return <p className="text-2xl font-semibold text-primary" key={currency}>{amount.amount} {amount.qualifier&&<span className="text-xs text-muted-foreground">{amount.qualifier}</span>}</p>}):<p className="text-2xl text-primary">—</p>}<p className="mt-2 text-sm">{home.data.count.toLocaleString('en-GB')} coins</p></section><div className="flex items-center justify-between"><h2 className="text-lg font-semibold">Recent coins</h2><Link className="text-primary" to="/app/collection">View collection</Link></div>{home.data.recent.map(row=><CabinetCoin key={row.id} coin={cabinetCoin(row)} compact/>)}</>}</div>;
- return <div className="space-y-4">
-  <h1 className="text-2xl font-semibold">Home</h1>
-  {q.isPending?<p className="py-4 text-sm text-muted-foreground" role="status">Loading collection…</p>:q.isError?<section className="panel p-4" role="alert"><p>Could not load collection.</p><button className="secondary-button mt-2" onClick={()=>void q.refetch()}>Retry</button></section>:<CabinetStatistics coins={active} held/>}
-  <Link to="/app/identify" className="flex min-h-[54px] w-full items-center justify-center gap-3 rounded-lg bg-primary px-4 font-semibold text-primary-foreground hover:opacity-90"><Camera size={23}/>Identify a coin</Link>
-  <section><div className="mb-2 flex items-center justify-between gap-2"><h2 className="text-lg font-semibold">Recent coins</h2><Link className="inline-flex min-h-10 items-center gap-1 text-sm text-primary" to="/app/collection">View all <ChevronRight size={16}/></Link></div>
-   <div className="grid gap-2 lg:grid-cols-2">{recent.map(coin=><CabinetCoin key={coin.entry.id} coin={coin} compact/>)}</div>
-   {q.isSuccess&&q.data.length===0&&<div className="flex flex-wrap gap-2"><p className="w-full text-sm text-muted-foreground">Add your first coin</p><Link className="secondary-button" to="/transfer"><FileSpreadsheet size={17}/>Import preview</Link></div>}
-   {q.isSuccess&&q.data.length>0&&!active.length&&<p className="text-sm text-muted-foreground">No active coins. <Link className="text-primary" to="/app/collection">View all records</Link>.</p>}
+ const a=useAccount(),scope=a.scope,collector=!!scope?.collector;
+ const q=useQuery({queryKey:['shared-coins',a.session?.user.id,scope?.tenantId],queryFn:()=>readCoinsForScope(scope!),enabled:!!scope&&!collector,retry:false,staleTime:300000,gcTime:1800000,refetchOnWindowFocus:false,refetchOnReconnect:false});
+ const home=useQuery({queryKey:['shared-coins',a.session?.user.id,scope?.tenantId,'summary'],enabled:!!scope&&collector,queryFn:()=>readCollectorHome(scope!),retry:false,staleTime:300000,gcTime:1800000,refetchOnWindowFocus:false,refetchOnReconnect:false});
+ const active=useMemo(()=>(q.data||[]).filter(r=>r.tab!=='sold'&&r.tab!=='archived').map(cabinetCoin),[q.data]),stats=useMemo(()=>cabinetStatistics(active),[active]);
+ const recent=collector?(home.data?.recent||[]).map(cabinetCoin):sortCabinet(active,'recent').slice(0,2);
+ const count=collector?home.data?.count:q.isSuccess?stats.physical:undefined,estimates=collector?home.data?.estimates:stats.estimates;
+ const known=Object.entries(estimates||{}).filter(([currency])=>/^[A-Z]{3}$/.test(currency));
+ const pending=a.workspaceLoading||!!scope&&(collector?home.isPending:q.isPending),failed=a.workspaceError||!!scope&&(collector?home.isError:q.isError);
+ const retry=()=>{if(!scope)a.retryWorkspace();else if(collector)void home.refetch();else void q.refetch();};
+ return <div className="np-home">
+  <section className="np-home-actions" aria-label="Capture coins">
+   <Link to="/app/identify" className="np-quick-action"><span className="np-quick-icon"><Camera size={23}/></span><span><strong>Identify a coin</strong><small>Scan both sides and add to your collection</small></span><ArrowRight size={19}/></Link>
+   <Link to="/app/identify/batch" className="np-quick-action secondary"><span className="np-quick-icon"><Layers size={22}/></span><span><strong>Batch capture</strong><small>Upload several coins together</small></span><ArrowRight size={19}/></Link>
   </section>
-  {!!origins.length&&<section className="rounded-lg border border-border p-3"><div className="flex items-center justify-between"><h2 className="text-lg font-semibold">Origins</h2><span className="text-xs text-muted-foreground">{origins.length} recorded</span></div><div className="mt-2 space-y-2">{origins.slice(0,4).map(({country,count})=><div key={country} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3"><span className="truncate text-sm">{country}</span><span className="text-sm font-semibold tabular-nums">{count.toLocaleString('en-GB')}</span><span className="col-span-2 h-1 overflow-hidden rounded-full bg-secondary"><span className="block h-full rounded-full bg-primary" style={{width:100*count/origins[0].count+'%'}}/></span></div>)}</div></section>}
-  <Link className="inline-flex min-h-11 items-center gap-2 text-sm text-primary" to="/transfer"><FileSpreadsheet size={17}/>Collection transfer</Link>
+  <section className="np-hero"><img src="/coin-workspace.webp" alt="" width="960" height="400" decoding="async"/><div className="np-hero-copy"><h1>Your coin cabinet</h1><p>Identify · Understand · Collect</p></div></section>
+  <section className="np-home-metrics" aria-label="Collection summary" aria-busy={pending}>
+   <div><strong>{count===undefined?'—':count.toLocaleString('en-GB')}</strong><span>Coins collected{collector&&scope?.collector?' / '+scope.collector.limit:''}</span></div>
+   <div>{known.length?known.map(([currency,value])=><strong key={currency}>{coinAmount(value,currency).amount}</strong>):<strong>—</strong>}<span>Estimated collection value</span>{Object.keys(estimates||{}).length>known.length&&<span>Some estimates have no confirmed currency.</span>}</div>
+  </section>
+  {pending&&<p className="np-home-notice" role="status">Updating collection totals…</p>}
+  {failed&&<div className="np-home-notice" role="alert">Collection totals unavailable. <button className="text-primary underline" onClick={retry}>Retry</button></div>}
+  <section aria-label="Collector tools"><div className="np-home-tools">{tools.map(({to,label,description,Icon})=><Link key={to} to={to} className="np-tool"><span className="np-tool-icon"><Icon size={19}/></span><span className="min-w-0"><strong>{label}</strong><small>{description}</small></span><ChevronRight size={17}/></Link>)}</div></section>
+  <section><div className="np-home-section-heading"><h2>Recent coins</h2><Link to="/app/collection">View collection <ChevronRight size={16}/></Link></div>
+   <div className="np-home-recent">{recent.map(coin=><CabinetCoin key={coin.entry.id} coin={coin} compact/>)}</div>
+   {((collector&&home.isSuccess&&home.data.count===0)||(!collector&&q.isSuccess&&q.data.length===0))&&<p className="np-home-notice">Your collection is ready for its first coin.</p>}
+   {!collector&&q.isSuccess&&q.data.length>0&&!active.length&&<p className="np-home-notice">No active coins. <Link className="text-primary" to="/app/collection">View all records</Link>.</p>}
+  </section>
  </div>;
 }
