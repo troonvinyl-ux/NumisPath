@@ -7,6 +7,7 @@ import { attachmentEvidence, severThinBridges, refineAttachmentRim } from '@/lib
 import { refineChromaticShadow } from '@/lib/pixelhoover/shadowRim';
 import { refineDarkRim } from '@/lib/pixelhoover/darkRim';
 import { refinePaperRim } from '@/lib/pixelhoover/paperRim';
+import { recoverFrameShadow } from '@/lib/pixelhoover/frameShadow';
 import { refineTextureRim } from '@/lib/pixelhoover/textureRim';
 import type { HooverDetection, HooverPhotoEdge, HooverRaster } from '@/lib/pixelhoover/types';
 export interface PreparedCoin { image:HooverRaster; foreground:Uint8Array; removal:Uint8Array; detection:HooverDetection }
@@ -17,7 +18,7 @@ export function detectHooverCoin(original:HooverRaster,protectRim=false,rimClean
  const bridge=protectRim?bridgePerimeter(selected.mask,difference.width,difference.height,candidates):undefined;
  const cleanup=bridge&&protectedSignal&&rimCleanup?cleanPerimeter(bridge.mask,difference.width,difference.height,protectedSignal.rimEvidence):undefined;
  const coarseOutline=approximateContour(externalContour(cleanup?.mask??bridge?.mask??selected.mask,difference.width,difference.height));
- const textureRim=protectRim&&rimCleanup?refineTextureRim(trim.image,difference.width,difference.height,coarseOutline):undefined,paperRim=protectRim&&rimCleanup&&!textureRim?refinePaperRim(trim.image,difference.width,difference.height,coarseOutline):undefined,darkRim=protectRim&&rimCleanup&&!textureRim&&!paperRim?refineDarkRim(trim.image,difference.width,difference.height,coarseOutline):undefined,baseOutline=textureRim?.outline??paperRim?.outline??darkRim?.outline??coarseOutline,shadowRim=protectRim&&rimCleanup?refineChromaticShadow(trim.image,difference.width,difference.height,baseOutline):undefined,provisional=shadowRim?.outline??baseOutline,attachmentRim=attachment?refineAttachmentRim(provisional,difference.width,difference.height,attachment):undefined,outline=attachmentRim?.outline??provisional;
+ const textureRim=protectRim&&rimCleanup?refineTextureRim(trim.image,difference.width,difference.height,coarseOutline):undefined,paperRim=protectRim&&rimCleanup&&!textureRim?refinePaperRim(trim.image,difference.width,difference.height,coarseOutline):undefined,darkRim=protectRim&&rimCleanup&&!textureRim&&!paperRim?refineDarkRim(trim.image,difference.width,difference.height,coarseOutline):undefined,baseOutline=textureRim?.outline??paperRim?.outline??darkRim?.outline??coarseOutline,shadowRim=protectRim&&rimCleanup?refineChromaticShadow(trim.image,difference.width,difference.height,baseOutline):undefined,provisional=shadowRim?.outline??baseOutline,attachmentRim=attachment?refineAttachmentRim(provisional,difference.width,difference.height,attachment):undefined,preRecoveryOutline=attachmentRim?.outline??provisional,outline=protectRim&&rimCleanup?recoverFrameShadow(trim.image,difference.width,difference.height,preRecoveryOutline):preRecoveryOutline;
  const fullPolygon=outline.map(p=>({x:Math.max(0,Math.min(w,p.x*difference.scaleX)),y:Math.max(trim.top,Math.min(h-trim.bottom,p.y*difference.scaleY+trim.top))})),xs=fullPolygon.map(p=>p.x),ys=fullPolygon.map(p=>p.y),bounds={left:Math.floor(Math.min(...xs)),top:Math.floor(Math.min(...ys)),right:Math.ceil(Math.max(...xs)),bottom:Math.ceil(Math.max(...ys))},centroid=polygonCentroid(fullPolygon),warnings:string[]=[];
  const edgeContacts:HooverPhotoEdge[]=[];
  // Check the polygon itself rather than rounded crop bounds. A frame edge
@@ -27,6 +28,7 @@ export function detectHooverCoin(original:HooverRaster,protectRim=false,rimClean
  if(outline.some(p=>p.y===0))edgeContacts.push('top');
  if(outline.some(p=>p.y===difference.height))edgeContacts.push('bottom');
  if(edgeContacts.length)warnings.push('The detected perimeter reaches the '+edgeContacts.join(', ')+' photograph edge. The visible portion can be exported, but the coin may be clipped or attached background may have been detected. Inspect against the original; no missing material is reconstructed.');
+ if(outline!==preRecoveryOutline)warnings.push('Frame-connected cast shadow removed using the surrounding surface colour and measured metal transition. Inspect against the original.');
  if(textureRim)warnings.push('Texture-aware rim refinement followed the rough-background to smooth-metal transition. Inspect the refined rim against the original; disable rim cleanup to compare.');
  if(paperRim)warnings.push('Smooth-paper rim refinement removed a supported exterior shadow or paper attachment. Deep flan notches remain protected; inspect the result against the original.');
  if(darkRim)warnings.push('Independent luminance rim trace removed a large dark-background attachment using the observed metal edge. Inspect the rim against the original.');
