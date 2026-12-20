@@ -76,5 +76,7 @@ export async function prepareCoinIdentification(front:PhotoEvidence,back:PhotoEv
  return {images,numistaImages};
 }
 export async function combinePhotos(a:PhotoEvidence,b:PhotoEvidence,prepared:readonly (string|undefined)[]=[]):Promise<string>{
- const images=await Promise.all([prepared[0]??a.white,prepared[1]??b.white].map(decodePhotoUrl)),canvas=document.createElement('canvas');canvas.width=2400;canvas.height=1200;const ctx=canvas.getContext('2d');if(!ctx)throw new Error('Canvas unavailable');ctx.fillStyle='white';ctx.fillRect(0,0,2400,1200);images.forEach((image,i)=>ctx.drawImage(image,i*1200,0,1200,1200));return canvas.toDataURL('image/png');
+ const images=await Promise.all([prepared[0]??a.white,prepared[1]??b.white].map(decodePhotoUrl)),canvas=document.createElement('canvas');
+ try{canvas.width=2400;canvas.height=1200;const ctx=canvas.getContext('2d');if(!ctx)throw new Error('Canvas unavailable');ctx.fillStyle='white';ctx.fillRect(0,0,2400,1200);images.forEach((image,i)=>ctx.drawImage(image,i*1200,0,1200,1200));return canvas.toDataURL('image/png');}
+ finally{canvas.width=1;canvas.height=1;}
 }

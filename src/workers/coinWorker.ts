@@ -1,5 +1,5 @@
-import { prepareFrozenPreviewRaster, type FrozenPreviewMaskResult } from '../lib/pixelhoover/frozenPreviewStudio';
-import type { LocalCoinRequest } from '../types/localCoinPhoto';
+import { prepareFrozenPreviewRaster, type FrozenPreviewMaskResult } from '@/lib/pixelhoover/frozenPreviewStudio';
+import type { LocalCoinRequest } from '@/types/localCoinPhoto';
 export interface CoinWorkerRequest extends LocalCoinRequest {requestId:string}
 export interface CoinWorkerResponse {requestId:string;result:FrozenPreviewMaskResult;durationMs:number}
 type Scope={onmessage:((event:MessageEvent<CoinWorkerRequest>)=>void)|null;postMessage:(data:CoinWorkerResponse,transfer:Transferable[])=>void};

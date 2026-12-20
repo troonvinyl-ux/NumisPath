@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
-const TITLES:Record<string,string>={'/':'Your collection. Beautifully organised.','/register':'Register','/auth/callback':'Confirm email','/auth/recovery':'Recover password','/login':'Log in','/forgot-password':'Password recovery','/reset-password':'Reset password','/transfer':'Collection Transfer','/privacy':'Privacy information','/terms':'Terms of use','/support':'Support','/tools':'Free coin collecting tools','/live':'Production readiness'};
+const TITLES:Record<string,string>={'/':'Your collection. Beautifully organised.','/register':'Register','/auth/callback':'Confirm email','/auth/recovery':'Recover password','/login':'Log in','/forgot-password':'Password recovery','/reset-password':'Reset password','/transfer':'Collection Transfer','/privacy':'Privacy information','/terms':'Terms of use','/support':'Support','/tools':'Free coin collecting tools','/live':'Production readiness','/status':'Release status'};
 export default function RouteMetadata(){
  const {pathname}=useLocation();
  useEffect(()=>{

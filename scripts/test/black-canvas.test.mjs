@@ -24,10 +24,10 @@ test('black canvas is display-only and camera guide remains gold',()=>{
  assert.match(read('src/components/features/coin-result.css'),/\.np-photo img,\.np-image-overlay img\{background:#000\}/);
  assert.match(read('src/components/features/captureCamera.css'),/\.capture-frame\.is-coin[^\n]+border:2px solid #dfb96e/);
  assert.match(read('src/components/features/listingStudio.css'),/\.studio-photo-rail img[^\n]+background:#000/);
- assert.match(read('src/pages/Identify.tsx'),/useCoinStudio\(front\?\.file\)/);
+ assert.match(read('src/pages/Identify.tsx'),/useCoinStudio\(front\?\.original\)/);
 });
-test('generated build preserves white eBay defaults and offers both verified photo choices',()=>{
- const s=read('scripts/build-numispath.mjs');
+test('archived seller-profile builder preserves white eBay defaults and both photo choices',()=>{
+ const s=read('scripts/build-legacy-numispath.mjs');
  assert.match(s,/canvas: 'transparent'\|'white'='transparent'/);
  assert.match(s,/\[\.\.\.itemPhotos\(item\),\.\.\.itemPhotos\(item,'white'\)\]/);
  assert.match(s,/itemPhotos\(item,'white'\).map\(photo => photo.presentation\)/);
