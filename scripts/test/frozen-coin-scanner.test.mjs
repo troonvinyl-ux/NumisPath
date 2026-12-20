@@ -7,7 +7,7 @@ const sdk=await loadPixelHoover();after(sdk.dispose);
 const {removeCoinBackground}=await import(sdk.url('removeCoinBackground'));
 const source=readFileSync(new URL('../../src/lib/pixelhoover/removeCoinBackground.ts',import.meta.url));
 test('approved evidence-gated scanner source is frozen',()=>{
- assert.equal(createHash('sha256').update(source).digest('hex'),'8f53c393291802738218d2fe95d561a770eea6949f19ea4bb0d5833a95d7daea');
+ assert.equal(createHash('sha256').update(source).digest('hex'),'5f4e6b5bb9e88f927ecfb67d6428350a678c74375dc4495e207fc9a868259d7f');
 });
 test('scanner adapter uses frozen engine, returns capped transparent output and retains source',()=>{
  const width=800,height=800,data=new Uint8ClampedArray(width*height*4);
@@ -16,7 +16,7 @@ test('scanner adapter uses frozen engine, returns capped transparent output and 
   data.set(inside?[170+(x+y)%7,142,94,255]:[65,65,65,255],(y*width+x)*4);
  }
  const original=data.slice(),expected=removeCoinBackground({width,height,data}),actual=sdk.studio.prepareHooverRaster(data,width,height);
- assert.ok(actual.ok,actual.reason);assert.equal(actual.version,'pixel-hoover-quad-1.9.0');
+ assert.ok(actual.ok,actual.reason);assert.equal(actual.version,'pixel-hoover-quad-2.0.0');
  assert.equal(actual.width,512);assert.equal(actual.height,512);assert.equal(actual.pixels[3],0);
  assert.deepEqual(actual.pixels,expected.image.data);assert.deepEqual(data,original);
 });

@@ -5,7 +5,7 @@ import { removeCoinBackground } from '@/lib/pixelhoover/removeCoinBackground';
 import type { CoinMaskResult } from '@/types/localCoinPhoto';
 
 // Frozen automatic scanner benchmark; the interactive robot lab remains unchanged.
-export const HOOVER_STUDIO_VERSION='pixel-hoover-quad-1.9.0';
+export const HOOVER_STUDIO_VERSION='pixel-hoover-quad-2.0.0';
 // Independent, conservative quality gate. Reject an attached lobe only when
 // most of the observed perimeter agrees with a single circular rim; do not
 // force hammered, polygonal or irregular coins into circles.
@@ -29,7 +29,14 @@ export function prepareHooverRaster(pixels:Uint8ClampedArray,width:number,height
  try {
   if(!Number.isInteger(width)||!Number.isInteger(height)||width<64||height<64||width*height>13_000_000||!(pixels instanceof Uint8ClampedArray)||pixels.length!==width*height*4)return {ok:false,reason:'Invalid decoded photograph'};
   // Do not turn already-transparent source pixels opaque.
-  for(let i=3;i<pixels.length;i+=4)if(pixels[i]!==255)return prepareLegacyFrameRaster(pixels,width,height);
+  let minR=255,minG=255,minB=255,maxR=0,maxG=0,maxB=0;
+  for(let i=0;i<pixels.length;i+=4){
+   if(pixels[i+3]!==255)return prepareLegacyFrameRaster(pixels,width,height);
+   minR=Math.min(minR,pixels[i]);maxR=Math.max(maxR,pixels[i]);
+   minG=Math.min(minG,pixels[i+1]);maxG=Math.max(maxG,pixels[i+1]);
+   minB=Math.min(minB,pixels[i+2]);maxB=Math.max(maxB,pixels[i+2]);
+  }
+  if(Math.max(maxR-minR,maxG-minG,maxB-minB)<5)return {ok:false,reason:'No reliable coin outline found. Retake with a contrasting background.'};
   const result=removeCoinBackground({width,height,data:pixels});
   const bounds=result.originalBounds, image=result.image;
   const bw=bounds.right-bounds.left,bh=bounds.bottom-bounds.top;

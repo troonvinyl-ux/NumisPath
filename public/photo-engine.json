@@ -1,7 +1,7 @@
 {
-  "photoEngine": "pixel-hoover-quad-1.9.0 / studio-auto",
+  "photoEngine": "pixel-hoover-quad-2.0.0 / studio-auto",
   "processing": "on-device",
   "profile": "numispath-source",
   "revision": null,
-  "note": "Frozen evidence-gated polar closing automatic scanner; interactive Pixel Hoover remains 1.8.0. Source marker only; check generated revision after publication."
+  "note": "Recovered Angular Consensus + V3 selective shadow correction; source-resolution binary mask. Interactive Pixel Hoover remains 1.8.0. Source marker only; verify generated revision after publication."
 }
