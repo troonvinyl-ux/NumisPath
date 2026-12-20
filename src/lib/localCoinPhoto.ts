@@ -1,4 +1,4 @@
-import { prepareHooverRaster, HOOVER_STUDIO_VERSION } from './pixelhoover/studio';
+import { prepareHooverRaster, HOOVER_STUDIO_VERSION } from '@/lib/pixelhoover/studio';
 import type { CoinMaskResult, LocalCoinAttempt } from '@/types/localCoinPhoto';
 export type { LocalCoinAttempt } from '@/types/localCoinPhoto';
 export const PHOTO_PIPELINE_VERSION = HOOVER_STUDIO_VERSION + ' / studio-auto';
@@ -23,11 +23,13 @@ export async function decodeLocalRaster(file:Blob,signal:AbortSignal):Promise<Im
   const w=image.naturalWidth,h=image.naturalHeight;
   if(w<64||h<64)throw new Error('Photograph too small (minimum 64 pixels per side).');
   if(w*h>MAX_PIXELS)throw new Error('Choose an original photograph up to 13 megapixels.');
-  const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
-  const context=canvas.getContext('2d',{willReadFrequently:true});
-  if(!context)throw new Error('Browser image canvas unavailable.');
-  context.drawImage(image,0,0,canvas.width,canvas.height);
-  const raster=context.getImageData(0,0,canvas.width,canvas.height);canvas.width=1;canvas.height=1;return raster;
+  const canvas=document.createElement('canvas');
+  try{canvas.width=w;canvas.height=h;
+   const context=canvas.getContext('2d',{willReadFrequently:true});
+   if(!context)throw new Error('Browser image canvas unavailable.');
+   context.drawImage(image,0,0,canvas.width,canvas.height);
+   return context.getImageData(0,0,canvas.width,canvas.height);
+  }finally{canvas.width=1;canvas.height=1;}
  }finally{URL.revokeObjectURL(url);}
 }
 function workerMask(raster:ImageData,signal:AbortSignal):Promise<CoinMaskResult>{
@@ -52,7 +54,7 @@ function png(result:Extract<CoinMaskResult,{ok:true}>,signal:AbortSignal):Promis
  return new Promise((resolve,reject)=>{
   if(signal.aborted){reject(cancelled());return;}
   const canvas=document.createElement('canvas');canvas.width=result.width;canvas.height=result.height;
-  const context=canvas.getContext('2d');if(!context){reject(new Error('PNG canvas unavailable.'));return;}
+  const context=canvas.getContext('2d');if(!context){canvas.width=1;canvas.height=1;reject(new Error('PNG canvas unavailable.'));return;}
   const image=context.createImageData(result.width,result.height);image.data.set(result.pixels);context.putImageData(image,0,0);
   canvas.toBlob(blob=>{canvas.width=1;canvas.height=1;if(signal.aborted)reject(cancelled());else if(blob)resolve(blob);else reject(new Error('PNG export failed.'));},'image/png');
  });

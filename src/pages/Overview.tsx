@@ -18,7 +18,8 @@ export default function Overview(){
  const count=collector?home.data?.count:q.isSuccess?stats.physical:undefined,estimates=collector?home.data?.estimates:stats.estimates;
  const known=Object.entries(estimates||{}).filter(([currency])=>/^[A-Z]{3}$/.test(currency));
  const pending=a.workspaceLoading||!!scope&&(collector?home.isPending:q.isPending),failed=a.workspaceError||!!scope&&(collector?home.isError:q.isError);
- const retry=()=>{if(!scope)a.retryWorkspace();else if(collector)void home.refetch();else void q.refetch();};
+ const retry=()=>{if(!scope||a.workspaceError)a.retryWorkspace();else if(collector)void home.refetch();else void q.refetch();};
+ const refreshing=a.workspaceLoading||(collector?home.isFetching:q.isFetching),hasTotals=count!==undefined;
  return <div className="np-home">
   <section className="np-home-actions" aria-label="Capture coins">
    <Link to="/app/identify" className="np-quick-action"><span className="np-quick-icon"><Camera size={23}/></span><span><strong>Identify a coin</strong><small>Scan both sides and add to your collection</small></span><ArrowRight size={19}/></Link>
@@ -30,7 +31,7 @@ export default function Overview(){
    <div>{known.length?known.map(([currency,value])=><strong key={currency}>{coinAmount(value,currency).amount}</strong>):<strong>—</strong>}<span>Estimated collection value</span>{Object.keys(estimates||{}).length>known.length&&<span>Some estimates have no confirmed currency.</span>}</div>
   </section>
   {pending&&<p className="np-home-notice" role="status">Updating collection totals…</p>}
-  {failed&&<div className="np-home-notice" role="alert">Collection totals unavailable. <button className="text-primary underline" onClick={retry}>Retry</button></div>}
+  {failed&&<div className="np-home-notice" role="alert">{hasTotals?'Could not refresh collection. Showing last loaded totals.':'Collection totals unavailable.'} <button className="min-h-11 px-2 text-primary underline disabled:opacity-50" disabled={refreshing} onClick={retry}>Retry</button></div>}
   <section aria-label="Collector tools"><div className="np-home-tools">{tools.map(({to,label,description,Icon})=><Link key={to} to={to} className="np-tool"><span className="np-tool-icon"><Icon size={19}/></span><span className="min-w-0"><strong>{label}</strong><small>{description}</small></span><ChevronRight size={17}/></Link>)}</div></section>
   <section><div className="np-home-section-heading"><h2>Recent coins</h2><Link to="/app/collection">View collection <ChevronRight size={16}/></Link></div>
    <div className="np-home-recent">{recent.map(coin=><CabinetCoin key={coin.entry.id} coin={coin} compact/>)}</div>
