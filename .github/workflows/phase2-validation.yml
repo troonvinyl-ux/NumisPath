@@ -15,6 +15,7 @@ jobs:
         with:
           node-version: '22'
       - run: node --check scripts/build-numispath.mjs
+      - run: npm install --no-audit --no-fund
       - run: npm run build
       - run: test -f dist/numispath-source.json && test ! -d dist/niche-apps
       - uses: actions/upload-artifact@v4
