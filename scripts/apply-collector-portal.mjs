@@ -6,6 +6,7 @@ export function applyCollectorPortal(root,source,edit,replaceOnce){
  const portal=join(source,'src','collector');
  mkdirSync(portal,{recursive:true});
  cpSync(join(root,'src'),portal,{recursive:true});
+ cpSync(join(root,'public','numisedge-learning-config.json'),join(source,'public','numisedge-learning-config.json'));
  function namespace(dir){
   for(const entry of readdirSync(dir,{withFileTypes:true})){
    const path=join(dir,entry.name);
@@ -53,7 +54,7 @@ export function applyCollectorPortal(root,source,edit,replaceOnce){
  edit('src/App.tsx',s=>{
   s="import CollectorEntry, {useCollectorRoute} from '@/collector/Entry';\n"+s;
   s=replaceOnce(s,'  const tenant=useCurrentTenantId();','  const tenant=useCurrentTenantId();\n  const collector=useCollectorRoute(user);','collector routing');
-  s=replaceOnce(s,"  if (connectionStatus === 'initialising' ||",`  if (/^\\/(?:register|login|forgot-password|reset-password|auth\\/(?:callback|recovery)|transfer|privacy|terms|support|tools|status|live)(?:\\/|$)/.test(location.pathname)) return <CollectorEntry />;
+  s=replaceOnce(s,"  if (connectionStatus === 'initialising' ||",`  if (location.pathname === '/admin/numisedge-lab' || /^\\/(?:register|login|forgot-password|reset-password|auth\\/(?:callback|recovery)|transfer|privacy|terms|support|tools|status|live)(?:\\/|$)/.test(location.pathname)) return <CollectorEntry />;
   if (connectionStatus === 'initialising' ||` ,'early registration and recovery routes');
   s=replaceOnce(s,"  if (!user) return <LoginPage />;",`  if (!user && location.pathname === '/') return <CollectorEntry />;
   if (!user) return <LoginPage />;
@@ -67,3 +68,4 @@ export function applyCollectorPortal(root,source,edit,replaceOnce){
  // The pinned seller login remains a fallback for deep links and old sessions, with a clear free signup link instead of legacy commercial signup.
  edit('src/pages/LoginPage.tsx',s=>replaceOnce(s,"onClick={() => setMode('signup')}","onClick={() => { window.location.assign('/register'); }}",'free signup entry').replace('Create account</button>','Register free</button>'));
 }
+
