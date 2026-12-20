@@ -1,0 +1,9 @@
+.fh-page{max-width:1200px;margin:auto;padding:28px;color:#e8edf4;background:#101a25;min-height:100vh;font-family:system-ui,sans-serif}
+.fh-page header{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.fh-page a{color:#dfbe77}.fh-page h1{font-size:clamp(32px,5vw,52px);margin:32px 0 8px}.fh-page em{font-style:normal;color:#dfbe77}
+.fh-page h2{font-size:16px;font-weight:600;margin:0 0 8px}.fh-page p{color:#a4b2c6}
+.fh-controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:16px;background:#182536;border-radius:14px;margin:24px 0}
+.fh-controls label{font-size:14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}.fh-controls button{background:#263951;border:1px solid #526178;border-radius:8px;color:white;padding:10px 12px;min-height:40px;cursor:pointer}
+.fh-controls input[type=file]{max-width:100%;font-size:14px}
+.fh-results{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+@media(max-width:700px){.fh-page{padding:16px}.fh-results{grid-template-columns:repeat(2,minmax(0,1fr))}.fh-results>div:first-child{grid-column:1/-1}.fh-controls{align-items:flex-start}}

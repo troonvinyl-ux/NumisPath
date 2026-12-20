@@ -6,9 +6,14 @@ import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 const read = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
 const source = read('src/lib/localCoinPhoto.ts');
+const workerClientSource=read('src/lib/pixelhoover/coinWorkerClient.ts');
+const workerClientCompiled=ts.transpileModule(workerClientSource,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText
+  .replaceAll('import.meta.url', JSON.stringify(new URL('../../src/lib/pixelhoover/coinWorkerClient.ts', import.meta.url).href));
+const workerClientUrl='data:text/javascript;base64,'+Buffer.from(workerClientCompiled).toString('base64');
 const compiled = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText
   .replaceAll('import.meta.url', JSON.stringify(new URL('../../src/lib/localCoinPhoto.ts', import.meta.url).href))
-  .replace(/(['"])\.\/pixelhoover\/studio\1/,JSON.stringify(sdk.url('studio')));
+  .replace(/(['"])\.\/pixelhoover\/studio\1/,JSON.stringify(sdk.url('studio')))
+  .replace(/(['"])\.\/pixelhoover\/coinWorkerClient\1/,JSON.stringify(workerClientUrl));
 const { prepareLocalCoin } = await import('data:text/javascript;base64,' + Buffer.from(compiled).toString('base64'));
 const file = () => new Blob(['original evidence'], { type: 'image/jpeg' });
 const signal = () => new AbortController().signal;
@@ -27,8 +32,10 @@ function browser(t, mode = 'ready', encode) {
   constructor(url,options){assert.ok(url.pathname.endsWith('/localCoinPhoto.worker.ts'));assert.equal(options.type,'module');state.started++;}
   postMessage(request,transfer){
    assert.equal(request.width,128);assert.equal(request.height,128);assert.ok(request.pixels instanceof Uint8ClampedArray);assert.equal(transfer[0],request.pixels.buffer);
+   const moved=structuredClone(request,{transfer});
+   assert.equal(request.pixels.byteLength,0);
    if(mode==='pending')return;
-   queueMicrotask(()=>{if(mode==='error')this.onerror();else this.onmessage({data:mode==='fallback'?{ok:false,reason:'Ambiguous boundary.'}:{ok:true,width:1,height:1,pixels:new Uint8ClampedArray([65,57,42,255])}});});
+   queueMicrotask(()=>{if(mode==='error')this.onerror();else this.onmessage({data:{requestId:moved.requestId,durationMs:1,result:mode==='fallback'?{ok:false,reason:'Ambiguous boundary.'}:{ok:true,width:1,height:1,pixels:new Uint8ClampedArray([65,57,42,255])}}});});
   }
   terminate(){state.terminated++;}
  };
@@ -48,7 +55,7 @@ test('typed adapter and result controls use no paid photo calls',()=>{
  }
  const result=read('src/components/features/CoinResult.tsx');
  assert.match(result,/prepared\?:string/);assert.match(result,/View original/);assert.match(result,/studioBusy\?:boolean/);assert.match(source,/export type \{ LocalCoinAttempt \}/);
- assert.match(result,/PHOTO_PIPELINE_VERSION/);assert.match(read('src/lib/localCoinPhoto.worker.ts'),/prepareHooverRaster\(data.pixels,data.width,data.height\)/);assert.match(read('src/pages/Identify.tsx'),/useCoinStudio\(front\?\.file\)/);assert.match(read('src/pages/Identify.tsx'),/saveHooverStudio/);
+ assert.match(result,/PHOTO_PIPELINE_VERSION/);assert.match(read('src/lib/localCoinPhoto.worker.ts'),/workers\/coinWorker/);assert.match(read('src/workers/coinWorker.ts'),/prepareHooverRaster\(data.pixels,data.width,data.height\)/);assert.match(read('src/pages/Identify.tsx'),/useCoinStudio\(front\?\.file\)/);assert.match(read('src/pages/Identify.tsx'),/saveHooverStudio/);
 });
 test('decodes an original and encodes a cutout; terminates worker and releases decode URL',async t=>{
  const s=browser(t),a=await prepareLocalCoin(file(),signal());
@@ -58,9 +65,9 @@ test('unclear boundary returns a fallback, not fabricated image',async t=>{
  const s=browser(t,'fallback'),a=await prepareLocalCoin(file(),signal());
  assert.equal(a.status,'fallback');assert.match(a.message,/Ambiguous boundary/);assert.equal(s.urls,1);assert.equal(s.terminated,1);
 });
-test('worker errors use the same raster locally without any paid retry',async t=>{
+test('worker errors re-decode the original after transfer without any paid retry',async t=>{
  const s=browser(t,'error'),a=await prepareLocalCoin(file(),signal());
- assert.equal(a.status,'ready');assert.equal(s.started,1);assert.equal(s.terminated,1);assert.equal(s.bytes[3],0);assert.equal(s.decoded,1);
+ assert.equal(a.status,'ready');assert.equal(s.started,1);assert.equal(s.terminated,1);assert.equal(s.bytes[3],0);assert.equal(s.decoded,2);
 });
 test('cancellation at PNG export prevents late output URL',async t=>{
  const controller=new AbortController(),s=browser(t,'ready',()=>controller.abort());
@@ -89,3 +96,4 @@ test('direct diagnostic respects pre-cancellation and never starts a Worker',asy
  const a=await prepareLocalCoin(file(),controller.signal,'direct');
  assert.equal(a.status,'fallback');assert.equal(s.started,0);assert.equal(s.decoded,0);
 });
+

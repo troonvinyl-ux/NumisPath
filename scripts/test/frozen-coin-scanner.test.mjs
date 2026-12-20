@@ -18,7 +18,7 @@ test('scanner adapter uses frozen engine, returns capped transparent output and 
  const original=data.slice(),expected=removeCoinBackground({width,height,data}),actual=sdk.studio.prepareHooverRaster(data,width,height);
  assert.ok(actual.ok,actual.reason);assert.equal(actual.version,'pixel-hoover-quad-2.0.0');
  assert.equal(actual.width,512);assert.equal(actual.height,512);assert.equal(actual.pixels[3],0);
- assert.deepEqual(actual.pixels,expected.image.data);assert.deepEqual(data,original);
+ assert.deepEqual(actual.pixels,expected.image.data);assert.deepEqual(actual.geometry.croppedPolygon,expected.boundaryPolygon);assert.deepEqual(actual.geometry.croppedCentroid,expected.centroid);assert.deepEqual(data,original);
 });
 test('blank and malformed photos are not silently accepted',()=>{
  assert.equal(sdk.studio.prepareHooverRaster(new Uint8ClampedArray(128*128*4).fill(255),128,128).ok,false);
@@ -34,3 +34,4 @@ test('quality gate rejects a large attached lobe without forcing irregular coins
  assert.equal(sdk.studio.hasAttachedBackground(lobe),true);
  assert.equal(sdk.studio.hasAttachedBackground(irregular),false);
 });
+

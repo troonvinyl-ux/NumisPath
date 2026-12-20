@@ -1,3 +1,4 @@
+import { runCoinWorker } from './pixelhoover/coinWorkerClient';
 import { prepareHooverRaster, HOOVER_STUDIO_VERSION } from './pixelhoover/studio';
 import type { CoinMaskResult, LocalCoinAttempt } from '@/types/localCoinPhoto';
 export type { LocalCoinAttempt } from '@/types/localCoinPhoto';
@@ -30,24 +31,6 @@ export async function decodeLocalRaster(file:Blob,signal:AbortSignal):Promise<Im
   const raster=context.getImageData(0,0,canvas.width,canvas.height);canvas.width=1;canvas.height=1;return raster;
  }finally{URL.revokeObjectURL(url);}
 }
-function workerMask(raster:ImageData,signal:AbortSignal):Promise<CoinMaskResult>{
- return new Promise((resolve,reject)=>{
-  let worker:Worker|undefined,done=false,timer:ReturnType<typeof setTimeout>|undefined;
-  const finish=(result?:CoinMaskResult,error?:Error)=>{if(done)return;done=true;clearTimeout(timer);signal.removeEventListener('abort',abort);worker?.terminate();if(error)reject(error);else resolve(result!);};
-  const abort=()=>finish(undefined,cancelled());
-  signal.addEventListener('abort',abort,{once:true});
-  try{
-   if(signal.aborted){abort();return;}
-   worker=new Worker(new URL('./localCoinPhoto.worker.ts',import.meta.url),{type:'module'});
-   worker.onmessage=({data}:MessageEvent<CoinMaskResult>)=>finish(data);
-   worker.onerror=()=>finish(undefined,new Error('Worker could not start.'));
-   worker.onmessageerror=()=>finish(undefined,new Error('Worker output unreadable.'));
-   timer=setTimeout(()=>finish(undefined,new Error('Worker timed out.')),25000);
-   // Send a copy; keep the raster available for the no-worker fallback.
-   const pixels=raster.data.slice();worker.postMessage({pixels,width:raster.width,height:raster.height},[pixels.buffer]);
-  }catch{finish(undefined,new Error('Worker unavailable.'));}
- });
-}
 function png(result:Extract<CoinMaskResult,{ok:true}>,signal:AbortSignal):Promise<Blob>{
  return new Promise((resolve,reject)=>{
   if(signal.aborted){reject(cancelled());return;}
@@ -65,7 +48,7 @@ export async function prepareLocalCoin(file:Blob,signal:AbortSignal,mode:LocalCo
   const cached=mode==='auto'?readyCache.get(file):undefined;if(cached)return {...cached,url:URL.createObjectURL(cached.blob)};
   if(!file.size||file.size>20*1024*1024)return fallback('Choose a photograph up to 20 MB.');
   if(file.type&&!['image/jpeg','image/png','image/webp','image/heic','image/heif','application/octet-stream'].includes(file.type))return fallback('Unsupported photo format: '+file.type);
-  stage='Decode';const raster=await decodeLocalRaster(file,signal);dimensions=raster.width+'×'+raster.height;
+  stage='Decode';let raster=await decodeLocalRaster(file,signal);dimensions=raster.width+'×'+raster.height;
   stage='Outline';
   let result:CoinMaskResult;
   const direct=async():Promise<CoinMaskResult>=>{
@@ -78,12 +61,12 @@ export async function prepareLocalCoin(file:Blob,signal:AbortSignal,mode:LocalCo
   if(mode==='direct'){
    result=await direct();
   }else{
-   try{result=await workerMask(raster,signal);}
+   try{result=(await runCoinWorker(raster,signal)).result;}
    catch(error){
     if(signal.aborted)throw cancelled();
     // Worker-only is a diagnostic. Never silently route it through the direct path.
     if(mode==='worker')throw new Error('Worker-only execution failed: '+(error instanceof Error?error.message:String(error)));
-    method='canvas fallback';result=await direct();
+    method='canvas fallback';if(raster.data.byteLength===0)raster=await decodeLocalRaster(file,signal);result=await direct();
    }
   }
   if(signal.aborted)throw cancelled();
@@ -92,3 +75,4 @@ export async function prepareLocalCoin(file:Blob,signal:AbortSignal,mode:LocalCo
   const ready={status:'ready' as const,blob,width:result.width,height:result.height,version:result.version??HOOVER_STUDIO_VERSION,warnings:result.warnings??[]};if(mode==='auto')readyCache.set(file,ready);return {...ready,url:URL.createObjectURL(blob)};
  }catch(e){return fallback((e instanceof Error?e.message:'Local preparation failed.')+' ('+method+')');}
 }
+

@@ -49,7 +49,7 @@ export function prepareHooverRaster(pixels:Uint8ClampedArray,width:number,height
   if(hasAttachedBackground(result.boundaryPolygon))return {ok:false,reason:'Background may still be attached to the coin. Retake on a matte contrasting surface.'};
   const rawSize=Math.max(bw,bh)+32, scale=Math.min(1,512/rawSize);
   const offset={x:(rawSize-bw)*scale/2,y:(rawSize-bh)*scale/2};
-  return {ok:true,pixels:image.data,width:image.width,height:image.height,bounds,offset,warnings:[],version:HOOVER_STUDIO_VERSION};
+  return {ok:true,pixels:image.data,width:image.width,height:image.height,bounds,offset,warnings:[],version:HOOVER_STUDIO_VERSION,geometry:{croppedPolygon:result.boundaryPolygon,croppedCentroid:result.centroid}};
  }catch(error){return {ok:false,reason:error instanceof Error?error.message:'Pixel Hoover could not establish a protected outline.'};}
 }
 
@@ -66,3 +66,4 @@ function prepareLegacyFrameRaster(pixels:Uint8ClampedArray,width:number,height:n
   return {ok:true,pixels:centred.data,width:centred.width,height:centred.height,bounds,offset,warnings:d.warnings,version:PIXEL_HOOVER_VERSION};
  }catch(error){return {ok:false,reason:error instanceof Error?error.message:'Pixel Hoover could not establish a protected outline.'};}
 }
+

@@ -1,0 +1,3 @@
+.fh-canvas{position:relative;width:100%;overflow:hidden;border:1px solid #52617045;border-radius:12px}
+.fh-dark{background:#111318}.fh-light{background:#f8fafc}.fh-transparent{background-color:#e2e8f0;background-image:conic-gradient(#cbd5e1 25%,transparent 0 50%,#cbd5e1 0 75%,transparent 0);background-size:20px 20px}
+.fh-canvas canvas{position:absolute;inset:0;display:block;width:100%;height:100%;pointer-events:none;image-rendering:pixelated}
