@@ -1,4 +1,5 @@
-import { removeCoinBackground } from './frozenCoinEngine';
+import { removeCoinBackground, cutoutFromFence } from './frozenCoinEngine';
+import { chromaticPaperFence } from './chromaticPaperFence';
 import { hasAttachedBackground, HOOVER_STUDIO_VERSION } from './studio';
 import type { CoinMaskReady, CoinMaskFallback } from '../../types/localCoinPhoto';
 import type { Point } from './frozenCoinEngine';
@@ -19,7 +20,8 @@ export function prepareFrozenPreviewRaster(pixels:Uint8ClampedArray,width:number
    minB=Math.min(minB,pixels[i+2]);maxB=Math.max(maxB,pixels[i+2]);
   }
   if(Math.max(maxR-minR,maxG-minG,maxB-minB)<5)return {ok:false,reason:'No reliable coin outline found. Retake with a contrasting background.'};
-  const result=removeCoinBackground({width,height,data:pixels});
+  const paperFence=chromaticPaperFence({width,height,data:pixels});
+  const result=paperFence?cutoutFromFence({width,height,data:pixels},paperFence):removeCoinBackground({width,height,data:pixels});
   const bounds=result.originalBounds,image=result.image,bw=bounds.right-bounds.left,bh=bounds.bottom-bounds.top;
   if(bounds.left<=1||bounds.top<=1||bounds.right>=width-2||bounds.bottom>=height-2)return {ok:false,reason:'The outline reaches the photograph edge. Retake with margin for the frozen-fence preview.'};
   if(bw<Math.min(width,height)*0.12||bh<Math.min(width,height)*0.12||image.width<32||image.width!==image.height||image.width>512)return {ok:false,reason:'No reliable coin outline found. Retake with a contrasting background.'};
