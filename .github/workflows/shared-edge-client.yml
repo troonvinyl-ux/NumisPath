@@ -1,0 +1,31 @@
+name: NumisPath shared SWISH Edge client
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/lib/sharedEdgeCoin.ts'
+      - 'src/types/localCoinPhoto.ts'
+      - 'src/hooks/useCoinStudio.ts'
+      - 'src/lib/localHooverPersistence.ts'
+      - 'src/pages/BatchGallery.tsx'
+      - 'src/components/features/ExistingCoinPhoto.tsx'
+      - 'scripts/overlays/itemStudio.ts'
+      - 'scripts/test/shared-edge-client.test.mjs'
+      - 'scripts/test/studio-recovery.test.mjs'
+      - '.github/workflows/shared-edge-client.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  client:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: node --test scripts/test/shared-edge-client.test.mjs scripts/test/studio-recovery.test.mjs
+      - run: npx tsc --noEmit -p tsconfig.app.json
+      - run: npx vite build
