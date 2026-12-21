@@ -22,16 +22,12 @@ export function useCoinStudio(source?:Source){
   const promise=enqueueStudio(async():Promise<LocalCoinAttempt>=>{
    try{
     const signal=controller.signal;
-    if(signal.aborted)return {status:'fallback',message:'Previous capture discarded.'};
+    if(signal.aborted)return {status:'fallback',message:'Previous capture discarded.',retryDirect:false};
     let file:Blob;
     if(source instanceof Blob)file=source;
     else{const response=await fetch(source,{signal});if(!response.ok)throw new Error('Photograph unavailable');file=await response.blob();}
-    const first=await prepareLocalCoin(file,signal);
-    if(first.status==='ready'||signal.aborted||first.retryDirect===false)return first;
-    // Retry this face alone through the same frozen raster engine, bypassing
-    // the worker/transfer path. Never accept an unvalidated outline.
-    return await prepareLocalCoin(file,signal,'direct');
-   }catch(error){return {status:'fallback',message:error instanceof Error?error.message:'Original retained.'};}
+    return await prepareLocalCoin(file,signal);
+   }catch(error){return {status:'fallback',message:error instanceof Error?error.message:'Original retained.',retryDirect:false};}
   }).then(result=>{
    if(result.status==='ready'){
     if(!active){URL.revokeObjectURL(result.url);return {status:'fallback',message:'Previous capture discarded.'} as LocalCoinAttempt;}

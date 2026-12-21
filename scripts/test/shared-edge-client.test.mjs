@@ -9,6 +9,6 @@ test('all live coin processing entry points route through the shared adapter',()
  assert.match(adapter,/invoke\('swish-edge-remove-background',options\)/);
  assert.match(adapter,/await verifyScope\(scope\)/);assert.match(adapter,/x.sourceHash!==hash/);
  assert.match(adapter,/retryDirect:false/);assert.match(adapter,/swish-edge-originals/);assert.doesNotMatch(adapter,/route:'control'|swish-edge-evolution/);
- assert.match(read('src/hooks/useCoinStudio.ts'),/first.retryDirect===false/);
+ assert.doesNotMatch(read('src/hooks/useCoinStudio.ts'),/prepareLocalCoin\(file,signal,'direct'\)/);assert.doesNotMatch(adapter,/return rollback/);assert.match(adapter,/processingInputHash/);assert.match(adapter,/archived-original/);
  assert.match(read('src/lib/localHooverPersistence.ts'),/photo.edge.sourceHash!==hash/);
 });

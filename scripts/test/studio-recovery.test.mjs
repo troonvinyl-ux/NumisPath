@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import * as nodeModule from 'node:module';
 const read=p=>readFileSync(new URL('../../'+p,import.meta.url),'utf8');
-test('studio serialises full rasters and retries only the failing face',async()=>{
+test('studio serialises full rasters and fails closed without switching engines',async()=>{
  const source=read('src/hooks/useCoinStudio.ts')
   .replace(/import[^\n]+from 'react';/, `const useState=v=>[v,()=>{}],useRef=()=>({}),useCallback=f=>f,useEffect=f=>f();`)
   .replace(/import[^\n]+from '@\/lib\/sharedEdgeCoin';/, `let active=0;export const calls=[];export let peak=0;
@@ -17,9 +17,9 @@ test('studio serialises full rasters and retries only the failing face',async()=
  const mod=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'));
  const front=new File(['a'],'obverse'),back=new File(['b'],'reverse');
  const a=mod.useCoinStudio(front),b=mod.useCoinStudio(back);
- assert.deepEqual(await Promise.all([a.settle(front),b.settle(back)]),[{status:'ready',url:'blob:obverse'},{status:'ready',url:'blob:reverse'}]);
+ assert.deepEqual(await Promise.all([a.settle(front),b.settle(back)]),[{status:'ready',url:'blob:obverse'},{status:'fallback',message:'retry'}]);
  assert.equal(mod.peak,1);
- assert.deepEqual(mod.calls,[['obverse','auto'],['reverse','auto'],['reverse','direct']]);
+ assert.deepEqual(mod.calls,[['obverse','auto'],['reverse','auto']]);
 });
 test('retake keeps the captured opposite side and uses stable original files',()=>{
  const page=read('src/pages/Identify.tsx'),scanner=read('src/components/features/NumisSharedScan.tsx'),ui=read('src/components/features/CoinResult.tsx');
