@@ -12,5 +12,5 @@ export interface CoinMaskFallback { ok: false; reason: string }
 export type CoinMaskResult = CoinMaskReady | CoinMaskFallback;
 export interface LocalCoinRequest { pixels: Uint8ClampedArray; width: number; height: number }
 export type LocalCoinAttempt =
-  | { status: 'ready'; url: string; blob: Blob; width: number; height: number; version: string; warnings: string[] }
-  | { status: 'fallback'; message: string };
+  | { status: 'ready'; url: string; blob: Blob; width: number; height: number; version: string; warnings: string[]; edge?: {engineVersion:string;engineBuildHash:string;sourceHash:string;runId:string} }
+  | { status: 'fallback'; message: string; retryDirect?:false };

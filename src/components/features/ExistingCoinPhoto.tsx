@@ -2,7 +2,7 @@ import {useEffect,useRef,useState} from 'react';
 import {getBackend} from '@/lib/backend';
 import {coinScope,verifyScope} from '@/lib/sharedCoins';
 import {localHooverPresentation,persistLocalHoover} from '@/lib/localHooverPersistence';
-import {prepareLocalCoin} from '@/lib/localCoinPhoto';
+import {prepareSharedCoin as prepareLocalCoin} from '@/lib/sharedEdgeCoin';
 interface Props {id:string;original:string;attributes:Record<string,unknown>;label:string;onSaved:()=>Promise<unknown>}
 export default function ExistingCoinPhoto({id,original,attributes,label,onSaved}:Props){
  const entries=attributes._numispath_pixel_hoover,stored=entries&&typeof entries==='object'?Object.values(entries).map(v=>localHooverPresentation(original,v)).find(Boolean):undefined;

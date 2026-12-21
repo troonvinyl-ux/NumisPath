@@ -2,7 +2,7 @@ import { getSupabaseClientAsync } from '@/lib/supabase';
 import { verifyModuleScope } from '@/lib/moduleScope';
 import { itemPhotos } from '@/lib/itemPhotos';
 import type { CoinPhotoPreparation } from '@/lib/coinStudioContract';
-import { prepareLocalCoin } from '@/lib/localCoinPhoto';
+import {prepareSharedCoin as prepareLocalCoin} from '@/lib/sharedEdgeCoin';
 import { persistLocalHoover,type HooverLinkSlot } from '@/lib/localHooverPersistence';
 interface StudioRequest {userId:string;tenantId:string;itemId:string;original:string;signal:AbortSignal;force?:boolean;}
 async function context(userId:string,tenantId:string,itemId:string,signal:AbortSignal){

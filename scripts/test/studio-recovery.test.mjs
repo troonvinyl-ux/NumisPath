@@ -6,7 +6,7 @@ const read=p=>readFileSync(new URL('../../'+p,import.meta.url),'utf8');
 test('studio serialises full rasters and retries only the failing face',async()=>{
  const source=read('src/hooks/useCoinStudio.ts')
   .replace(/import[^\n]+from 'react';/, `const useState=v=>[v,()=>{}],useRef=()=>({}),useCallback=f=>f,useEffect=f=>f();`)
-  .replace(/import[^\n]+from '@\/lib\/localCoinPhoto';/, `let active=0;export const calls=[];export let peak=0;
+  .replace(/import[^\n]+from '@\/lib\/sharedEdgeCoin';/, `let active=0;export const calls=[];export let peak=0;
    async function prepareLocalCoin(file,signal,mode='auto'){
     calls.push([file.name,mode]);peak=Math.max(peak,++active);
     await new Promise(r=>setTimeout(r,5));active--;

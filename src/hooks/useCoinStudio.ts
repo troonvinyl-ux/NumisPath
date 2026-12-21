@@ -1,5 +1,6 @@
 import { useEffect,useRef,useState,useCallback } from 'react';
-import { prepareLocalCoin,type LocalCoinAttempt } from '@/lib/localCoinPhoto';
+import { prepareSharedCoin as prepareLocalCoin } from '@/lib/sharedEdgeCoin';
+import type {LocalCoinAttempt} from '@/types/localCoinPhoto';
 type Source=string|Blob;
 type Job={source:Source;promise:Promise<LocalCoinAttempt>};
 type State={source?:Source;busy:boolean;result?:LocalCoinAttempt};
@@ -26,7 +27,7 @@ export function useCoinStudio(source?:Source){
     if(source instanceof Blob)file=source;
     else{const response=await fetch(source,{signal});if(!response.ok)throw new Error('Photograph unavailable');file=await response.blob();}
     const first=await prepareLocalCoin(file,signal);
-    if(first.status==='ready'||signal.aborted)return first;
+    if(first.status==='ready'||signal.aborted||first.retryDirect===false)return first;
     // Retry this face alone through the same frozen raster engine, bypassing
     // the worker/transfer path. Never accept an unvalidated outline.
     return await prepareLocalCoin(file,signal,'direct');

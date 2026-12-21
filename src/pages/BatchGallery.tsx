@@ -4,7 +4,8 @@ import {useQueryClient} from '@tanstack/react-query';
 import {useAccount} from '@/contexts/AccountContext';
 import {coinScope,identifyCoin,saveCoin,saveHooverStudio,type RecordData} from '@/lib/sharedCoins';
 import {prepareOriginal,prepareCoinIdentification,isCollectionPhotoCopy} from '@/lib/photography';
-import {prepareLocalCoin,type LocalCoinAttempt} from '@/lib/localCoinPhoto';
+import {prepareSharedCoin as prepareLocalCoin} from '@/lib/sharedEdgeCoin';
+import type {LocalCoinAttempt} from '@/types/localCoinPhoto';
 
 type Job={id:string;faces:File[];status:'queued'|'processing'|'review'|'failed'|'saving'|'saved';result?:Awaited<ReturnType<typeof identifyCoin>>;prepared?:LocalCoinAttempt[];error?:string;chosen?:number;saveStarted?:boolean};
 const fresh=(faces:File[]):Job=>({id:crypto.randomUUID(),faces,status:'queued'});

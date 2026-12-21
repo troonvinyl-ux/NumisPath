@@ -58,8 +58,10 @@ export async function persistLocalHoover(client:SupabaseClient,tenantId:string,i
   const source=new URL(originalUri),prefix='/storage/v1/object/public/item-images/'+itemId+'/';
   if(source.protocol!=='https:'||!decodeURIComponent(source.pathname).startsWith(prefix)||source.search||source.hash)throw new Error('Original is not in the existing item-scoped image bucket.');
   const hash=await digest(await original.arrayBuffer()),key=await digest(new TextEncoder().encode(originalUri).buffer);
+  if(photo.edge&&(photo.edge.sourceHash!==hash||! /^[a-f0-9]{64}$/.test(photo.edge.engineBuildHash)))throw new Error('Shared cutout original association changed.');
+  const derivativeHash=photo.edge?await digest(new TextEncoder().encode(hash+':'+photo.edge.engineBuildHash+':'+await digest(await photo.blob.arrayBuffer())).buffer):hash;
   const collectorPath=immutableCollectorOriginals&&decodeURIComponent(source.pathname).slice(prefix.length).startsWith('originals/');
-  const path=collectorPath?itemId+'/originals/hoover_'+hash.slice(0,20)+'_'+photo.version+'.png':itemId+'/hoover_'+hash.slice(0,20)+'_'+photo.version+'.png';
+  const path=collectorPath?itemId+'/originals/hoover_'+derivativeHash.slice(0,20)+'_'+photo.version+'.png':itemId+'/hoover_'+derivativeHash.slice(0,20)+'_'+photo.version+'.png';
   await verify();const uploaded=await client.storage.from('item-images').upload(path,photo.blob,{contentType:'image/png',upsert:!collectorPath});if(uploaded.error){if(!collectorPath||!(/already exists|duplicate/i.test(uploaded.error.message)))throw new Error(uploaded.error.message);const existing=await client.storage.from('item-images').download(path);if(existing.error||!existing.data||await digest(await existing.data.arrayBuffer())!==await digest(await photo.blob.arrayBuffer()))throw new Error('Prepared image retry could not verify bytes.');}
   const enhancedUri=client.storage.from('item-images').getPublicUrl(path).data.publicUrl;
   const whitePath=path.replace(/\.png$/,'_white.png'),white=await whiteCanvasPng(photo);
@@ -67,7 +69,7 @@ export async function persistLocalHoover(client:SupabaseClient,tenantId:string,i
   const whiteUri=client.storage.from('item-images').getPublicUrl(whitePath).data.publicUrl;
   let thumbnailUri:string|undefined;
   try{const thumb=await thumbnailPng(photo),thumbPath=path.replace(/\.png$/,'_thumb.png');await verify();const thumbUpload=await client.storage.from('item-images').upload(thumbPath,thumb,{contentType:'image/png',upsert:!collectorPath});if(!thumbUpload.error)thumbnailUri=client.storage.from('item-images').getPublicUrl(thumbPath).data.publicUrl;else if(collectorPath&&/already exists|duplicate/i.test(thumbUpload.error.message)){const existing=await client.storage.from('item-images').download(thumbPath);if(existing.data&&await digest(await existing.data.arrayBuffer())===await digest(await thumb.arrayBuffer()))thumbnailUri=client.storage.from('item-images').getPublicUrl(thumbPath).data.publicUrl;}}catch{/* optional thumbnail failure cannot invalidate the verified full PNG */}
-  const metadata={status:'ready',version:photo.version,originalUri,enhancedUri,sourceHash:hash,width:photo.width,height:photo.height,warnings:photo.warnings,background:'transparent',method:'pixel-hoover',whiteCanvasVersion:'white-square-v1',whiteUri,...(thumbnailUri?{thumbnailUri}:{})};
+  const metadata={status:'ready',version:photo.version,originalUri,enhancedUri,sourceHash:hash,width:photo.width,height:photo.height,warnings:photo.warnings,...(photo.edge?{edge:photo.edge}:{}),background:'transparent',method:'pixel-hoover',whiteCanvasVersion:'white-square-v1',whiteUri,...(thumbnailUri?{thumbnailUri}:{})};
   if(localHooverPresentation(originalUri,metadata,'white')!==whiteUri)throw new Error('Local presentation URL could not be verified.');
   for(const oldKey of Object.keys(entries))if(obj(entries[oldKey]).originalUri===originalUri)delete entries[oldKey];
   entries[key]=metadata;expected[key]=metadata;
