@@ -1,4 +1,5 @@
 // Shared SWISH production route; the local frozen core is only a rollback/diagnostic.
+import {archiveOriginalWithRecovery} from './archiveOriginalWithRecovery';
 import {getBackend,SHARED_BACKEND_URL} from '@/lib/backend';
 import {coinScope,verifyScope} from '@/lib/sharedCoins';
 import {prepareLocalCoin as local,decodeLocalRaster,type LocalCoinMode} from '@/lib/localCoinPhoto';
@@ -29,8 +30,7 @@ export async function prepareSharedCoin(file:Blob,signal:AbortSignal,mode:LocalC
   if(status.data.sourceRevision!=='aec502d36ba3acda07e5cc2975c4291d2ee86f20'||!hex(status.data.buildHashes?.[status.data.versionId]))return failed('Shared engine revision needs verification. Your original is safe.');
   if(!['image/jpeg','image/png'].includes(file.type)||!file.size||file.size>20*1024*1024)return failed('Shared cutout needs a JPEG or PNG photograph. Your original is safe.');
   const hash=await digest(file),path=scope.userId+'/'+scope.tenantId+'/'+hash+(file.type==='image/png'?'.png':'.jpg'),storage=sb.storage.from('swish-edge-originals');
-  const up=await storage.upload(path,file,{contentType:file.type,upsert:false});if(up.error&&!/already exists|duplicate/i.test(up.error.message))throw new Error('Original archive upload failed');
-  const back=await storage.download(path);if(back.error||!back.data||await digest(back.data)!==hash)throw new Error('Original archive byte verification failed');
+  await archiveOriginalWithRecovery({signal:controller.signal,upload:()=>storage.upload(path,file,{contentType:file.type,upsert:false}),download:()=>storage.download(path),verify:async blob=>await digest(blob)===hash});
   const imageDataUrl=await processingCopy(file,controller.signal);controller.signal.throwIfAborted();await verifyScope(scope);
   const options={body:{imageDataUrl,originalPath:path,tenantId:scope.tenantId,nicheId:'coins'},signal:controller.signal};
   const result=await sb.functions.invoke('swish-edge-remove-background',options);controller.signal.throwIfAborted();
