@@ -82,3 +82,13 @@
 .numis-camera-step span[aria-current="step"]{color:hsl(var(--studio-accent))}
 .numis-camera-status{font-size:13px;line-height:1.4;text-align:center;color:hsl(var(--studio-text));margin:6px auto;max-width:440px}
 .numis-identify-camera .capture-frame.is-coin{border:2px solid #dfb96e;background:none;box-shadow:0 0 0 1px #0006}
+
+/* The live coin camera keeps manual +/- and automatic framing in the shutter area. */
+.studio-camera-bottom > .capture-zoom.is-compact { flex-wrap:wrap; column-gap:8px; row-gap:4px; }
+.capture-auto-zoom { display:flex; align-items:center; gap:8px; margin-top:6px; }
+.capture-auto-zoom-toggle { flex:0 0 auto; min-height:44px; border:1px solid currentColor; border-radius:22px; padding:4px 12px; font-size:13px; font-weight:600; }
+.capture-auto-zoom-toggle[aria-pressed="true"] { color:hsl(var(--studio-accent, var(--primary))); }
+.capture-auto-zoom > span { min-width:0; font-size:12px; line-height:1.25; color:hsl(var(--studio-subtle, var(--muted-foreground))); }
+.studio-camera-bottom > .capture-zoom.is-compact .capture-auto-zoom { flex:0 0 100%; justify-content:center; margin-top:0; }
+.studio-camera-bottom > .capture-zoom.is-compact .capture-zoom-slider > button { flex:0 0 44px; width:44px; height:44px; }
+.studio-camera-bottom > .capture-zoom.is-compact .capture-zoom-heading { max-width:100px; }
