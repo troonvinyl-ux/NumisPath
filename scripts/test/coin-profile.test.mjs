@@ -38,6 +38,17 @@ test('only compatible verified catalogue outranks image guess, contradictions pr
  const p=buildCoinProfile({...c,numistaVerification:v});assert.equal(p.title,'Catalogue type');assert.equal(p.refs[0],'N#123');assert.match(p.status,/Catalogue matched/);
  const unresolved=buildCoinProfile({...c,numistaVerification:{...v,contradictions:['Reverse legend mismatch']}});assert.match(unresolved.title,/unconfirmed/);assert.deepEqual(unresolved.refs,[]);
 });
+test('saved refinement persists measured dimensions without replacing original evidence',()=>{
+ const original={title:'Silver coin',confidence:.5},refined={title:'Possible silver paisa',confidence:.6},item={weight_grams:2,dimensions_mm:{diameter:20},media:['obverse','reverse'],attributes:{source_scan:{confirmed_candidate:original,all_candidates:{identification:original}},_numispath_profile:{refinement:{candidate:refined,raw:{identification:refined},notes:'Measured by collector',measurements:{weight:'4.25',diameter:'22.5'}}}}};
+ const before=JSON.stringify(item),saved=savedCoinProfile(JSON.parse(before));
+ assert.equal(saved.candidate.title,refined.title);assert.equal(saved.weight,'4.25');assert.equal(saved.diameter,'22.5');assert.deepEqual(saved.original,original);assert.equal(JSON.stringify(item),before);
+ const cleared=JSON.parse(before);cleared.attributes._numispath_profile.refinement.measurements={weight:'',diameter:''};assert.equal(savedCoinProfile(cleared).weight,'');assert.equal(savedCoinProfile(cleared).diameter,'');
+});
+test('measuring a coin or correcting its currency does not imply its attribution was manually edited',()=>{
+ const p=buildCoinProfile({title:'Silver coin',confidence:.6},undefined,undefined,'4.25','22.5',{weight:'4.25',diameter:'22.5',currency:'GBP'});
+ assert.equal(p.status,'Provisional attribution');assert.equal(p.specs.find(([key])=>key==='Actual recorded weight')[1],'4.25 g');
+ assert.match(buildCoinProfile({title:'Silver coin'},{},undefined,undefined,undefined,{title:'Collector attribution'}).status,/Collector amended/);
+});
 test('corrections preserve scan and remain labelled as collector input',()=>{
  const original=fixtures[1][1],item={attributes:{source_scan:{confirmed_candidate:original,all_candidates:{identification:original}},_numispath_profile:{corrections:{fields:{reverse:'Possibly Apollo seated',valuation:'25',currency:'GBP'},source:'collector'}}}};
  const saved=savedCoinProfile(item),p=buildCoinProfile(saved.candidate,saved.raw,saved.valuation,saved.weight,saved.diameter,saved.corrections);assert.equal(p.reverse.description,'Possibly Apollo seated');assert.equal(saved.original.coinFields.reverseDescription,'Seated figure');assert.match(p.status,/Collector amended/);assert.equal(p.manual,25);

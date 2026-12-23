@@ -1,0 +1,3 @@
+import { useEffect,useState } from 'react';
+interface Props {auctionAt:string}
+export default function AuctionCountdown({auctionAt}:Props){const [now,setNow]=useState(Date.now());useEffect(()=>{const timer=setInterval(()=>setNow(Date.now()),60000);return()=>clearInterval(timer);},[]);const diff=Date.parse(auctionAt)-now,days=Math.floor(diff/86400000),hours=Math.floor(diff/3600000)%24;if(!auctionAt||Number.isNaN(diff))return <p className="op-muted">Auction timing unconfirmed</p>;return <p className="op-muted">{diff>0?'Auction starts in '+days+'d '+hours+'h':'Auction start passed · check original lot status'}. Lot closing time may differ.</p>;}

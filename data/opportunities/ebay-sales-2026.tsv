@@ -1,0 +1,466 @@
+# User-supplied eBay listing aggregates, 1 Jan 2026 to 23 Dec 2026. Not independent attribution evidence.
+# Every source row has quantity sold 1 and promoted quantity 0. GBP. Source final-value, advertising, deposit and other fees are all zero.
+# Columns: item ID|exact listing title|total sales/average|postage received|total selling costs|international fees|label costs|insertion fees|optional upgrade fees|fee credits
+# Empty numeric cells transcribe the source's explicit £0.00. Net equals supplied gross minus supplied total costs; item revenue equals gross minus postage. Subscription £194.09 separately.
+388726420311|1897 South Africa 2 Shillings Coin|25.00
+389354346837|United Kingdom 1 Penny 1807 George III Copper Coin Nice Grade|14.00
+389426707777|Mewar 1/16 Rupee Irregular Shape 1858 Silver Coin India|4.99
+389438892581|Roman Republic - Lucius Flaminius Chilo silver denarius.|39.99
+389449972459|George Stuart 1843 Ceylon Wekande Mills Coin Token Rare Coin|8.60
+389450609266|Ottoman Empire 1 Para 1757-V Silver Coin Pierced Good Condition|2.91
+389450622002|Isle of Man ½ penny, Half Penny Token /Triskelion/ • 1831|17.73
+389451485570|1876 Ottoman Empire 2 Kurus Silver Coin 0.833 Fine But Pierced|1.77
+389451553497|ABBASID: temp. Al-Rashid, Dirham, Madinatal-Salam (Baghdad), AH 180|17.00
+389453315758|Netherlands / Low Countries 1578 Daventry Besieged 2 1 Striver|6.95
+389453326864|Spain 4 Reals 1858-6-POINTED Star Isabel Ii Silver Coin|13.02
+389453343105|Kent/Sussex Lamberhurst 1794 L.Gibbs Coin Token One Penny|6.45
+389453446386|Halfpenny - Hampshire Andover / Town 1666 Very Rare Token|20.80
+389453478130|United Kingdom 6 Pence 1935 Silver Coin King George V|1.99
+389453537524|India - British ¼ rupee, Reeded Edge with a groove • 1944-L|1.99
+389453665679|United Kingdom 3 pence, Silver /gray color/. Emblem • 1937|1.99
+389453697759|Papal States 1 Baiocco 1850-B V Coin Copper Rare Coin|1.99
+389453716614|United Kingdom ½ penny, Norfolk - Norwich / Dunham & Yallop • 1792-Y|4.99
+389453726333|United Kingdom 1 shilling, English crest, lion standing atop the crown • 1943|2.84
+389453869803|Spanish Netherlands 1 Oord 1693- Angel Copper Coin Rare|9.50
+389453907967|Sultanates ; Bahamani ; Taj-ud-Din Firuz Shah ; Silver Tanka  : AH 819|17.00
+389459752301|India - British Rupee 1790 Fine Silver Bombay Mint Coin|9.25
+389459927868|1856 Denmark Frederick VII 16 Skilling Rigsmont Coin Silver|3.19
+389459940032|India - Portuguese Rupia 1881 Silver Coin 0.917 Fine Condition|3.99
+389470997211|Sweden, Ore, S.M., 1673, Avesta, VF(20-25), Copper coin. |9.99
+389475686775|C1658 Cromwell Pattern Farthing Interregnum Period Coin|131.00
+389514424604|Silver drachm of Peroz (457-483 AD), Sassanian Empire 2 X Countermarks|9.99
+389514427714|Isle of Man 1 Penny 1786 Copper Coin King George III Nice Grade|7.99
+389514436525|1 Soldino Coin (Copper) - Overseas Colonies of Venice - 1610 Rare|7.99
+389514591289|Yemenite States 1/2 Baiza 1860 Copper Coin KM#1 XF Very Rare|11.57
+389514654297|Valentinianus I (364-375 AD). AR Siliqua Treveri (Trier), 367-375 AD. VRBS ROMA|19.99
+389514853830|1812 1d Token Carmarthen W.grifiths & Co|7.99
+389514855047|Egypt 1937-42 2 Piastres Silver King Farouk Coin  Krause 365|2.91
+389514859067|Canada Edward VII 1903H  10 cents 92.5%  silver   about uncirculated|2.49
+389514861267|Russian Empire Kopek 1842- Kopek Copper Coin Russian Empire Coin|0.99
+389514863391|Valencia Carlos Ii 1665-1700 AE Dinero Bronze Coin Spain|9.99
+389514869268|Dombes 1/12 Ecu 1664 France Coin Silver French Pierced|1.77
+389514877008|Alexander the Great Drachm Ancient Greek Silver Coin Choice 310BC Hercules 4.2g|34.94
+389526826689|Ottoman Empire 100 Para 1808-MN Turkish Empire Silver Coin|11.12
+389527040512|1861 Ottoman Empire 20 Para Coin with Countermark Rare Collectible|15.04
+389530506635|China - Empire 7.2 Candareens 1901- Small Rosettes Silver|37.82
+389530519049|India - British Rupee 1790-M Pierced Silver Coin In Good Condition|16.37
+389530601913|Hyderabad 4 Annas 1906 Rare Silver Coin Fine Condition|16.04
+389534519798|EIC, Bombay Presidency, silver Rupee Coin 1825-31 Year46|19.99
+389534753001|United Kingdom 1 penny, Birmingham -Union Copper Company • 1812|5.99
+389538231665|Trajan, 98 - 117 AD, Silver Denarius with Arabia & Camel|32.98
+389538699511|Hyderabad 1/8 Rupee 1894 Silver Coin 1.4g 0.817 Silver|10.69
+389538753350|Mewar 1/8 rupee Silver Coin• 1858 - Princely state of|1.99
+389539890623|United Kingdom ½ penny, Warwickshire- Wilkinson / Vulcan • 1791|11.78
+389539945542|United Kingdom ½ penny, Middlesex -Palmer's Mail Coach • 1787|0.00
+389541206610|Netherlands (Dutch) East Indies 1 duit Coin • 1736- New crown|5.59
+389541215100|1753 Netherlands Dutch East Indies Voc 1 Duit Copper Coin|4.19
+389541266052|Dutch Republic 2 Stuivers 1751 Silver Coin Holland Netherlands|11.25
+389542659247|Ottoman Empire 5 Para 1861 Copper Coin C/M K#699 Very Fine|5.16
+389543735911|USA Roosevelt 1 Dime 1957 Fine Condition Silver Coin 90% Silver|4.58
+389543743333|1859 Canada Queen Victoria 1 Cent Coin High Grade Coin|3.93
+389543803493|Straits Settlements 1 Cent 1845 East India Company Queen Victoria|5.99
+389543842810|England 1 Farthing 1694 Copper Coin - William and Mary|13.94
+389544003999|Jersey 1/26 shilling • 1866 Queen Victoria Rare Coin XF|4.86
+389546613421|1894 South African Republic 2 Shillings Coin, VGC .925|19.00
+389547973711|United Kingdom 1 Farthing 1730 - George II Copper Coin|4.99
+389554552437|1834-7 Philippines 8 Reales Counterstamp On 1834 Peru 8 Reales|98.00
+389554866883|United Kingdom ½ penny, Middlesex -Palmer's Mail Coach • 1787|15.79
+389558678489|1853 United Kingdom 1/4 Farthing Copper Coin, Britannia Queen Victoria Era|15.00
+389558773429|Aachen 12 Hellers Coin 1760 Germany. C/M Swastica Copper|5.99
+389558799989|British Malta one third Farthing 1866 Bronze Coin Queen Victoria|4.99
+389559081650|Ireland 1 Farthing 1760 George II Copper Coin Good Condition See Photos|15.00
+389568159332|United Kingdom 1 Farthing 1888 Queen Victoria Bronze Coin|3.20
+389574453700|Guernsey 1 Pound 1981 Queen Elizabeth II Coin Nice Example|0.83
+389574787306|INDIA-PRINCELY STATES, HYDERABAD, MIR MAHBUB ALI KHAN II, 1/4 RUPEE, 1899|6.95
+389578964064|Roman Maximianus Post Reform 296-305 AD Silver Denarius|9.99
+389579111915|United Kingdom ½ penny, Yorkshire - Leeds / ARTIS NOSTRÆ CONDITOR • 1791|7.99
+389579142725|United Kingdom Penny Yorkshire -East India House 1792 11g Copper Coin|1.99
+389579240218|1877 H Jersey Victoria 1/12 Shilling Coin Very Good Condition|4.86
+389579260394|1815 George III Ceylon 1 Stiver Coin - 8.6 Grams - Copper Coin|12.39
+389579279418|Dewas Anna Senior Branch 1888 - 6g Copper Coin In Fair Condition|37.79
+389583947592|1870 Queen Victoria Jersey 1/13th Shilling Bronze Coin|9.00
+389583984669|1 Décime Change of The 2 Décimes Lan 5 Coppper Coin France|9.37
+389591183056|British Palestine 20 Mils 1935 High Grade Coin Copper-nickel|16.78|5.00|10.85|0.50|10.35
+389596405960|1 Paisa - Chhatrapati Sambhaji Maharaj - 1664-1680 Copper Coin|18.60
+389598403393|Travancore 1 Cash 1901 Copper 10.5mm 0.65g Coin India|99.99
+389607217843|United Kingdom Farthing 1844 Queen Victoria Coin Nice Condition|1.99
+389607265377|Ceylon 1/48 ridollar • 1802 , 10 Grams Copper Coin - India|5.59
+389607481675|Travancore 1 Cash 1885-One Dot Bodied Figure Rare Copper Coin|2.99
+389614143560|Silesia 3 kreuzer • 1704-FN Austria Breslau Mint Xf Silver Coin|10.69
+389614230339|El Salvador 1 real • 1801 - Silver Coin - Type III Countermark Silver Coin|39.00
+389614240830|Danzig 10 Pfennig 1932 Free City Poland Xf Coin Aluminum-Bronze|4.58
+389614348197|2 X 1 Cash - Moolam Thirunal Rama Varma VI  Travancore 1885-1895|4.78
+389614414195|2 X Travancore 1 Cash 1901 - Copper Coin From Princely State of India|3.40
+389615083090|Tibet 1 Tangka 1930 Silver Coin Chinese. 4.7g.900 Silver|18.88
+389618502927|Canada 10 Cents 1957 Silver(0.800) Coin Queen Elizabeth II|2.71
+389619567649|Spanish Netherlands 1 schelling  Silver• 1640  Lordship of Tournai|0.00||13.03|1.78|11.25
+389619628828|Morocco Silver 1/2 dirham • 1896 - Composition Silver 0.835|9.53
+389619743648|Germany 5 reichsmark, 1st Anniversary Nazi Rule, Potsdam Garrison Church 1934-J|26.73
+389619916842|INDIA, Cholas of Thanjavur (Tanjore). AD 973-985. AR Kahavanu 4.09 g, 9h|80.00
+389621229739|USA Three Cent Silver-Small Star 1851 Very Fine Condition|67.18
+389623664229|England 6 Pence 1683 - Charles II Silver Coin Very Fine|100.37
+389623673396|Hyderabad 1 Rupee - 1893 - India Silver Rupee Coin In Good Condition|17.73
+389623692601|Mewar 1 Rupee 1928 Silver Coin. 10.85 Grams High Grade.|23.00
+389623744040|Central American Republic ½ real • 1847-CR-J•B, ½ Real Type VII Countermark|0.00||25.07|1.13|23.94
+389623863528|Travancore 1 Cash 1901 - Copper Coin India (Princely State)|200.00||10.75||10.75
+389624194018|British East Indies 2 kepings • 1831 - AU (Almost Uncirculated)|23.37
+389627273915|Half Groat / 2 Pence 1649 Commonwealth Silver Coin. Very Fine Example|22.75||2.70||2.70
+389627461386|India - British 2 Annas 1892-B Queen Victoria Silver Coin|9.53
+389628815212|Suriname 1764 Copper Duit EF With Lustre Long Grass Type|81.06
+389631458370|Muscat & Oman 1/4 Anna AH1312 (1895) Faisal bin Turki G|11.26
+389632125218|France 1 Franc 1868-A Napoleon III Silver Coin Fine Condition|24.60|5.00|11.99|0.74|11.25
+389632550888|50 Centimes - France - 1916 Silver Coin In Good Condition|4.99
+389633048106|Portugal 1 Real Branco 1415-L (Lisbon) 1385-1433 Silver Coin|33.21|5.00|12.25|1.00|11.25
+389633284318|1876-1900 Thailand Thai 1 Baht Rama v Silver Coin Collectible|25.29
+389634128342|British East Indies 1 cent • 1786 United East India Company|52.21
+389634143148|United Kingdom 1 penny, Birmingham - Union Copper Company • 1812|25.77
+389634147111|1797 United Kingdom George III Cartwheel Pence 1 Penny Coin|6.26
+389642318086|1907 HALF PICE EDWARD VII BRITISH INDIA COIN|12.00
+389644734896|1803 British East India Company Madras Presidency 5 Cash Coin|10.47
+389699448114|United Kingdom 1 Farthing 1858 Queen Victoria Copper Coin|0.00
+389699448116|WESTERN TURKS: Vakhu Deva (Sandan), very early 7th century, AR drachm|22.00
+389699448124|United Kingdom 6 Pence 1858 Queen Victoria Silver Coin|14.43
+389699448140|Tunstead & Happing 1 One Penny Token 1812|3.43
+389699448141|United Kingdom 1/2 penny, Cheshire - Macclesfield / Charles Roe • 1791|2.00
+389699448147|United Kingdom ½ penny,Gloucestershire - Brimscombe Port • 1795|9.99
+389699448149|United Kingdom 1 Farthing 1886 Queen Victoria Bronze Coin|0.00
+389699448150|United Kingdom ½ penny, Warwickshire- Wilkinson / Pecunia • 1791|3.00
+389699448156|United Kingdom ½ penny, Lancashire - Rochdale / Weaver working at loom • 1792|4.00
+389699448159|United Kingdom 1 Crown 1820 SILVER(0.925) Coin King George III|38.79
+389699448160|Philippines 10 centavos • 1918-S Silver Coin Finnesse 0.7|0.00
+389699448162|Réunion 1 Franc 1896 Rare Collectible Coin French Coin|39.99
+389699448166|Peru 2 reals • 1812-MÆ JP Silver Coin Excellent Condition 0.83 Silver|12.56
+389699448169|Tonga 2 Pa'anga Commonwealth Member 1968 Ms65 Rare Example|3.84
+389699448176|Rupee - Amir Khan - Princely State of Malerkotla 10.99 G..Nice Condition|22.00
+389699448181|Ratlam 1 paisa • 1890 24mm, 2.8g, Copper Coin - India|1.54
+389699448194|Peru 8 Reals 1833- LIMA (Monogram) MM Silver Coin Nice Grade|145.56
+389699448203|Russian Empire 2 kopeks • 1840-СПМ Copper Coin Rare Low Mintage|1.99
+389699448207|Queen Victoria Copper 5 Cents Ceylon/Sri Lanka British Colony Coin 1870-1890|2.99
+389699448259|Spain 16 maravedis • 1662-SR Phillip IV Spain Copper Coin|7.05
+389699448262|Spanish Netherlands 1 liard • 1712 Or Possibly A Jetton Or Token?|2.99
+389699448278|Spain 2 reals, Mintmark "M" - Madrid • 1720-M_JJ Pierced Silver Coin|23.00
+389699448280|Spain 2 Reals 1761-M JP Madrid Silver Coin VF-30 Very Fine|34.94
+389699849206|China - Empire 10 Cash 1905 Brass Coin 7.5g 27mm Diameter|0.99
+389704381719|1743 (Pirate?!)Bolivia Cob 2 Reales Potosi Spain Colonial Silver Coin|0.00
+389704381722|1 Grano Malta 1751 - Manuel Pinto de Fonseca Knights Of St John|34.00
+389704381723|Ancient Greece Katane Litra 415-404 BC Silver Greek Coin Sicily Thunderbolt|13.93||2.70||2.70
+389704381726|Majorca 12 dineros • 1812-Lettering "DEI GRATIA, Large date|12.16
+389704381730|1816 King George III Silver Shilling Coin - Great Britain|14.44
+389704381732|Japan 1 Yen 1908 Silver Coin 26.8g.900 Japanese Meiji Era|63.83
+389704381733|Brazil 40 Reis Countermark On 20 Reis 1781 Emergency Money|19.60
+389704381741|China - Empire 7.2 Candareens 1890 XF-45 Silver (0.8) Coin|10.50
+389704381742|France - Dombes - Douzain 1597 (Trevoux mint) C/M under Louis XIII - Rare|9.45
+389704381755|China - Empire 7.2 candareens • 1901-Small rosettes VF-30|12.70
+389704381757|Jammu and Kashmir 1 rupee • 1864 Silver Indian Coin 10.83g|23.00
+389704381761|Hamburg 1 Schilling 1727-IHL Billon/Silver Coin German States|9.00
+389704381771|Jammu and Kashmir 1 Rupee 1870 Silver Coin Nice Condition|9.00
+389709153571|Morocco 100 Francs 1953 Silver Coin 0.720 Fine Condition|6.73
+389713064620|Liège 1 liard - 1752 - Prince-Bishopric of Liège. Copper Coin.|1.99
+389717020831|Ancient Greece Selge Pisidia Chalkon 200-100 BC Herakles Thunderbolt Bronze Coin|7.88
+389717162308|1820 Santa Marta ¼ Real Siege Coin – Colombian War of Independence – KM B4|17.66
+389717211216|1665-1700 Mallorca Dobler Charles II Spain Billon Hammered Coin KM#19|5.51
+389717363192|Achaea Philip II of Taranto Denier (1307-1313) Medieval Billon Coin Cross & Cstl|18.12
+389717439828|Colombia 2 Centavos 1921-RH Copper Nickel Coin Krause L10|2.99
+389726196520|France 5 Centimes 1854-K Napoleon III Bronze Coin French Empire|1.04
+389729924424|Ancient Greek Silver Tetradrachm Aspendos c.186-185 BC Alexander III Type Zeus|148.37
+389748348198|Timurid (Astarabad) AR Tanka AH 830 (1426-27) - Shahrukh|0.00
+389748348199|FRANCE, HENRI IV, 1/2 FRANC BUSTE LAURÉ 1601 - Angers - Silver - VF|27.40
+389748348206|India - British 2 Annas 1874 Silver 0.9 Coin Nice Grade|0.00
+389748348207|Timurid AR Tanka minted during the reign of Shahrukh (AH 807-850/AD 1405-1447).|0.00
+389748348210|Fribourg 2 Kreuzer 1712 Silver Coin German States Billon|10.69
+389748348224|Baroda 2 Annas 1892 Sayaji Rao III Indian Princely States Silver Coin|17.60
+389748348227|Medieval Spain - Jaime II (1291-1327) Billon Dinero, Aragon|21.25
+389748348239|As struck under Caligula. Rome, 37-38, C/M: (Tiberius Claudius Imperator)|23.99
+389748348241|India - British 20 cash • 1807 Copper Coin Fine Condition|28.17
+389748348244|France - Dombes - Douzain 1599 C/M under Louis XIII - Rare |0.00
+389748348248|East India Company 1 Rupee 1840 - Victoria 1837 - 1901 Silver Coin|0.00
+389748353923|Tonk 1 pice • 1932 India Copper Coin XF (Extremely fine)|1.60
+389748353931|Ottoman Empire 60 Para 1757-9 AD Billon (.465 Silver) Coin|19.60
+389758767758|1911 Kiangnan Province China 20 Fen Silver Dragon Coin Xuantong Emperor Y#147|0.00
+389763268319|1962 Mexico 1 Peso Silver Coin Pope John Paul II 1979 Countermark Papal Visit|0.00
+389779970952|Denmark 2 Skilling 1677 SILVER(0.281) Coin VF-30 Very Fine|7.20
+389779971012|Silver United Kingdom Half Crown 1817 George III Nice Grade|20.53
+389779971086|1920 - Rupee India-British George V Silver AU (Almost Uncirculated)|17.60
+389779971311|1840 1/4 Rupee Victoria British East India Silver Coin|7.20
+389779980149|Tonk 1 Pice 1932 - Indian. Copper Coin -  Almost Uncirculated|1.60
+389779980172|United Kingdom ½ penny, Shropshire -Coalbrook Dale • 1792|9.60
+389779980222|Russian Empire ¼ kopek • 1840-СПМ Rare Copper Coin XF-40|0.00
+389790205003|1821 Colombia 8 Reales Countermarked Silver Crown Republica de Colombia Coin|556.99|28.00|40.64|16.70|23.94
+389794143748|1792 AA France 2 Sols Louis XVI Copper Coin French Revolution Metz Mint KM#603|9.24
+389812974129|Nürnberg Stadt 1 kreuzer • 1694 Very Fine Condition Silver Coin|6.40
+389812980851|United Kingdom 1 Shilling 1887 Jubilee Head Queen Victoria|7.99
+389823468272|1802 East India Company 4 Pice Bombay Presidency KM#201 Large Copper Coin|37.78
+389823669707|1803 Madras Presidency 5 Cash (1 Falus) East India Company Copper Coin KM#316|12.05
+389823726692|1789 Russia 5 Kopecks Catherine II Anninsky Mint Copper Coin Double Eagle|31.49
+389833058215|India Bengal Presidency 1781 1/8 Anna Shah Alam II Coin Persian British India|17.99
+389838625848|1748 Netherlands Utrecht 1 Duit Copper Coin STAD UTRECHT Dutch 18th Century|4.58
+389846375296|India - British 1/2 Pice 1794 Copper Coin In Fine Condition|7.20
+389846729442|1795 Glamorganshire Half Penny Token Jestyn ap Gwrgan Wales Conder Token|19.01
+389859456404|1787 Anglesey Parys Mines 1 Penny Druid Token Conder Token DH-252 Wales|16.00
+389877079963|Bavaria 6 Kreuzer 1831 German States Silver Coin Ludwig I|7.20
+389904148875|1859 India Princely State Silver 1 Rupee XF Victoria Era Rare Type (N#58360)|13.93
+389906060823|Ptolemy IV Bronze Drachm 70g Zeus Eagle Alexandria Egypt Ancient Coin (221–204)|124.33
+389907075180| Indo-Sasanian AR Drachm Devapala Pala Bengal 810-850 AD Silver Medieval  Coin|0.00
+389907075330|Lonian Islands 1 Lepton 1849 Copper Coin - Britannia - XF|7.20
+389916317869|1494 AD Bengal Sultanate Silver Tanka Ala al-Din Husain Shah Fathabad AH 899|28.16
+389933877360|Ancient Celtic Britain Durotriges Billon Stater c. 50 BC Horse Apollo Type #9|85.86
+389937882940|Ottoman Empire 40 Para 1839- 20g Copper Coin About Good|0.00|||0.24||||0.24
+389937882958|Angola 2 macutas, Countermark on 1 macuta • 1785 Large Copper Coin|17.60
+389942099356|Byzantine 12 Nummi Heraclius Alexandria 610-641 AD IB Coin #32|9.25
+389942434150|Antoninus Pius Sestertius Roman Coin Horseback Reverse SC AE #41|45.48
+389945114703|Ancient Greek Coin Mytilene Lesbos AE – ,Countermark Bust Artemis #43|32.02
+389945777027|Silver Tetradrachm of Vespasian – Cyprus – Temple of Aphrodite (AD 71/72) #57|0.00||2.94||2.94
+389969858551|1796 British East India Company India 1 Piece Coin – Early Colonial Issue #115|7.15
+389969959557|1796 British East India Company India 1 Piece Coin – Early Colonial Issue #117 |7.15
+389982813138|Ancient Greek Coin Ebusus Ibiza AE 17mm 200–100 BC Bes Head Punic Bronze #134|10.57
+389982832914|1811 Haverfordwest Wales Silver Shilling Token 1/- Castle Rare 25mm #135|49.56
+389994194664|1640 France Quinzain (15 Deniers) Louis XIII C/M Fleur-de-Lis Medieval Coin|0.00
+389994194668|George V, Shilling (.500 Silver) 1936 Circulated Condition (XF)|5.00
+389994194671|1871 Hyderabad India Silver 1 Rupee Mir Mahbub Ali Khan XF (N#50726) Rare|14.59
+389994194675|1861 Victoria Jersey 1/13 of A Shilling Coin Penny Queen Victoria|4.20
+389994194686|1875 Germany 1 Mark Silver Coin Deutsches Reich Wilhelm I German Empire|0.00
+389994194688|1893 Hyderabad India Silver 1 Rupee Mir Mahbub Ali Khan XF Princely State Coin|18.89
+389994194694|Greece 50 lepta • 1874-A Silver Coin - Albert Desiré Barre (BAPPE)|0.00
+389994194695|Egypt 2 Girsh - 1876 Sliver Egyptian Coin In Good Condition|6.14
+389994194710|1943 Mercury Dime Very Fine (VF) 90% Silver Coin United States America|3.28
+389994202877|India ½ Rupee 1955 Ashoka Lion Early Republic Coin #2|2.50
+389994202879|Ancient China Cash Coin – Sui Dynasty (AD 581–604) – Emperor Wen Ti – #18|9.76
+389994202881|Phoenicia, Sidon Shekel – Baalshillem II (c. 401–366 BC) – Galley / Chariot #13|21.30
+389994202887|1874 India Silver 2 Annas Queen Victoria British India Small Type Coin #4|7.90
+389994202909|Byzantine Follis Alexios I 1081-1118 AD Bronze Coin Christ Facing Ancient #29|9.81
+389994205372|Ancient Spain Castulo AE16 c.50 BC – Male Head / Bull – Iberian Coin #52|10.24
+389994205373|Ancient Greek Silver Tetradrachm – Alexander/Great Type – Herakles /Zeus C/m #59|143.89
+389994205376|Antonia Dupondius Claudius Roman Coin SC Reverse Colchester Find AE #38|24.95
+389994205405|1526 France Jeton Token – Fleur-de-Lis  – “12 Deniers” Early 16th Century #66|10.72
+389994205406|1864 Indian Head Cent Penny – United States – Civil War Era Coin #107|0.00
+389997306816|ANCIENT ROMAN COIN – PHILIP I ‘THE ARAB’? – EMPEROR PORTRAIT – AUTHENTIC #201|8.82
+389997323995|BYZANTINE BRONZE FOLLIS – LARGE “M” – JUSTINIAN I? – AUTHENTIC ANCIENT COIN #202|4.20
+389997341781|ANCIENT ROMAN PROVINCIAL COIN – TURRETED BUST – POSSIBLE TYCHE – AUTHENTIC #203|5.66
+800010463174|Ancient Roman Bronze Coin SC Reverse Eagle Type As/Dupondius 1st–3rd C. AD #132|4.57
+800023198418|ELAGABALUS Roman Provincial COIN EAGLE Rev. EDESSA MESOPOTAMIA 218-222 AD #143|7.37
+800024090816|Medieval India Gadhaiya Paisa c.1200-1300 AD Billon Coin Paramara/Indo-Sassanian|9.00
+800024091776|French Guiana 2 Sous 1789-A Silver COIN(0.200) French Colonies|9.00
+800024102560|Japan Ichishu Gin Silver Coin – Kaei Era (1848–1854) – Samurai Period Money  #24|16.49
+800024102574|1842 British India Silver ¼ Rupee Queen Victoria East India Company Coin #1|9.77
+800024102616|India Sailana 1/4 Anna 1908 Edward VII Copper Coin Princely State KM#15|10.00
+800024102859|Ancient India Kushan Empire Copper Coin c. 200–300 AD Standing Figure #7|18.60
+800024196269|1834 King William IV Three Halfpence Silver Coin 1½ Pence United Kingdom|37.79
+800024196288|1864 Guernsey 8 Doubles Coin Queen Victoria Bronze VF|7.39
+800024401458|1794 Winchelsea Halfpenny Conder Token – Sussex  – Shield & Fish Design #1135|24.33
+800028179320|Ancient Roman Silver Denarius Mark Antony Legionary Coin 32–31 BC Galley VF #307|119.99
+800031988147|1799 Spanish 2 Reales Trinidad C/M Cut Lattice Silver Coin Charles IV #313|28.17
+800032053265|Ancient Greek Bronze Coin Athens Athena Zeus Thunderbolt AΘE AE 18mm 6.9g #314|24.99
+800036829124|Ilkhanid Mongol Bronze Coin Countermarked Stag / Deer Type 13th Century #1155|9.37
+800040962081|China Qing Dynasty Kangxi Tong Bao Cash Coin 1661–1722 #321|6.79
+800041018333|Ancient Armenia Tigranes Bronze Coin Countermarked APK Greek Type 2/100 BC #322|0.00
+800041189392|Roman Coin Magnus Maximus AE Bronze Temple Shrine Reverse 383-388 AD #324|22.53
+800041218222|Ancient Roman Provincial Coin Elagabalus Antioch Tyche Reverse Bronze #1140|6.85
+800041247455|Ancient Greek Bronze Coin Alexander III The Great Herakles Club & Bow #327|0.00
+800045216516|Rare Mysore Gold Pagoda Coin Pre 1761 India Friedberg 280 South Indian Gold 3.4g|397.79
+800045306798|Ancient Roman / Greek Bronze Coin – Unidentified – Authentic – As Found #124|4.50||||||0.35|0.35
+800046692506|Ancient Roman Coin Augustus Spain Ilici AE Bronze COL IVL ILI Authentic #369|23.73
+800046756814|Ancient Greek Coin Alexandria Troas Horse Bronze AE Zeus Head Authentic #371|10.76
+800046849880|Ancient Greek Coin Sigeion Troad Owl Bronze AE c350 BC Athena Head #373|10.19
+800055070029|1772 George III Halfpenny R I Countermark British Coin Britannia Token #403|10.56||0.35|||0.35
+800058458443|Ancient Celtic Britain Silver Unit Caratacus Eagle c. AD 43–51 Atrebates Regini|91.76||0.35|||0.35
+800059055314|Ancient Ptolemaic Egypt Silver Tetradrachm Ptolemy XII Eagle 12.09g #410|103.00|28.00|29.58|3.10|26.13|0.35
+800059265473|Silver Tetradrachm of Vespasian – Cyprus – Temple of Aphrodite (AD 71/72) #1237|140.40|28.95|29.93|4.21|25.37|0.35
+800059672495|Malta Knights of St John AE 4 Tari (Attrib) – Jean Paul Lascaris 1636–1657 #62|11.21||||||0.35|0.35
+800059672546|Roman Coin – Augustus AE from Celsa (Spain) – Bull Reverse, Agrippa #56|33.32||||||0.35|0.35
+800063061297|China Foo-Kien Province 20 Fen Silver Coin Guangxu 1903/08 4 characters |132.98|32.00|30.53|3.98|26.20|0.35
+800063074969|1640 - Spanish Netherlands Escalin Philip IV Hammered Silver Coin Tournai #1239|23.45||0.35|||0.35
+800063093225|Medieval France Denier Charles the Simple Poitou Silver Coin c. 930–1100 AD#1234|40.08||0.35|||0.35
+800063979534|Hand Painted Terracotta Bowl Ancient Style Geometric Pattern Tribal Decorative|3.72||0.35|||0.35
+800064458969|Hadrian AE Drachm Alexandria Egypt 129/130 AD Athena Reverse Roman Coin #1231|248.37|28.00|33.44|7.45|25.64|0.35
+800098193858|1781 East India Company 1/16 Anna Copper Coin British India Antique #1217|44.52||0.35|||0.35
+800098193889|1796 British India 1 Pice Copper Coin – East India Company Era – 6.2g – #1024|5.51||0.35|||0.35
+800098193898|1897-B India British 2 Annas Coin Queen Victoria Silver Rare Old Antique #1057|0.00||0.35|||0.35
+800098193904|1903 Ethiopia 1 Gersh Silver Coin – Menelik II – Lion of Judah – VF #1088|6.45||0.35|||0.35
+800102321656|Byzantine Follis Michael II & Theophilos 820-829 AD Large M 40 Nummi Coin #31|11.68
+800102326776|1877 H Jersey Victoria 1/12 Shilling Coin Queen Victoria|0.00
+800102326852|Theodosius I Roman Coin AE Constantinople 379-395 AD Late Roman Bronze #40|7.90
+800102326875|1887 Queen Victoria Sixpence Jubilee Head Silver Coin AU Great Britain 6d|0.00
+800102326961|India Mysore 20 Cash Krishna Raja Wodeyar III Copper Coin 1811–1833 Elephant|14.08
+800124116594|Samanta Deva Jital c.850-1000 AD Kabul Shahi Dynasty Silver Coin Bull & Horseman|15.00
+800145689134|Egypt 2 Piastres 1944 (1363) Silver Coin King Farouk – Hexagonal XF |3.70
+800157351359|1767 A French Colonies 12 Deniers Coin RF Countermark Scarce Colonial. #1005|26.37
+800157399563|1808 H France 1 Franc Napoleon I Silver Coin Empire Francaise Historic #1006|14.50
+800160884881|1796 Order of Malta 1 scudo, Emmanuel de Rohan Silver Coin Rare Historic  #1015|33.31
+800168877926|1670 Ipswich Farthing Token Suffolk Trade Town Corporation Withers 158 #1028|33.10
+800174733893|Mughal Silver Rupee – Shah Alam II – 1198 AH – India – Authentic #1048|28.17
+800174842894|India Native State Silver (AR) Dump Rupee – 21mm, 10.65g – Counterstamped #1049|33.10
+800179669792|Umayyad Spain Silver Dirham (954 AD) Abd al-Rahman III Madinat al-Zahra #1122|32.98
+800179670414|France 12 deniers, Lettering "ROI DES FRANÇOIS" • 1792-D|5.95
+800184700925|Ring RCB320 Workshop Battery Charger & Jump Starter 12V.|0.00
+800184747013|Makita 18V Brushless Combi Drill DHP483 + 3.0Ah Battery (No Charger)|28.17
+800185194954|British Countermarks on Copper & Bronze Coins – J. Gavin Scott (1975) Spink|0.00
+800190075076|Orascoptic X1 Dental Loupes – Spares/Repair – Untested|76.25
+800192064963|Medieval Austria AR Pfennig - Heraldic Lion Type – c. 1270–1300 (Hoard) #1104|14.08
+800192065100|Ancient Gandhara  (Indo-Greek Influence) c. 1st Century BCE–CE – 11.7g #1092|18.55
+800196728949|Divus Constantine I AE4 Follis – London Mint (PLON), 337–340 AD #1061|30.10
+800196747138|Egypt 1 Qirsh 1293 (1876) – Ottoman Sultan Abdul Hamid II #1062|0.00
+800204111231|Mewar India Hammered Coin c.19th Century Trident Type Princely State #1079|14.86
+800204501623|1869 Thailand 1 Fuang – Silver Coin (Rama IV / Early Siam Currency) #1082|4.65
+800204605159|Ancient India Gadhaiya Paisa – Pratihara/Pala Empire (c. 800–1100 AD) AR #1084|17.62
+800204749700|Roman Sestertius Claudius Drusus Orichalcum 26.3g Ancient Coin AD 41-50#1089|34.90
+800204801469|India – Nawanagar 3 Dokda 1885) – Vibhaji II – Scarce Copper Princely Coin #1091|7.38
+800204949168|Ancient Greek Cilicia– Nike Reverse – Helmet Countermark – 3rd–2nd c BC #1099|24.55
+800205038747|CHARACENE ATTAMBELOS III AE DRACHM ANCIENT COIN 54-71 AD MESOPOTAMIA #1102|9.37
+800205684952|Ancient Roman Provincial Coin Tiberius As Saguntum Spain Galley RPC 202 #1125|0.00||2.94||2.94
+800205897105|1 Stuiver (1660-1712) Dutch Occupation Copper Coin In Fine Condition #1131|14.09
+800218526430|Venice Silver Grosso (Matapan) – Ranieri Zeno 1253–1268 – Hammered Coin– #1195|26.06
+800226355840|1929 Egypt 2 Piastres – King Fuad I – Silver Coin – Nice Detail – VF #1208|8.06
+800226715366|Sweden 5 Öre 1882 – Oscar II – “ALLAN DAHL” Counterstamp #1212|8.06
+800226746388|1653  Westminster Farthing Trade Token – Crossed Shovels – Dickinson 392A #1213|27.16
+800226790989|Philippines 10 Centavos 1918-S – U.S. Administration – Silver Coin #1215|8.06
+800227139319|Mughal Empire Akbar Copper Dam 1556–1605 AD, 10.7g Full Weight, Islamic #1221|8.95
+800227279898|Mughal Empire Akbar Silver Rupee 1556–1605 AD 10.7g Islamic Coin #1235|26.06
+800227294797|Ancient Hellenistic Bronze Coin Tyche Portrait 3rd–1st Century BC 20.5g #1224|18.95
+800227317364|Knights of Malta Copper Coin Grand Master Issue 17th–18th Century #1226|17.06
+800227498271|Roman Constantine I Posthumous AE4 Nummus DV CONSTANTINVS 337–340 AD #1229|8.06
+800233088359|1791 British East India Company 2 Pice – Bombay Presidency – Pierced #1238|22.15
+800244998004|1786 Malta 10 Grani Emmanuel de Rohan Knights of Malta Copper Coin #1243|20.77
+800245271910|Ancient Greek Alexander III AR Tetradrachm Arados Mint c323-315 BC 15.6g #1246|230.10
+800256801448|Ottoman Empire 20 Para -  Abdulmejid I Copper Coin Countermarked 10.2g  #1251|8.27
+800257102602|Salter’s Hat Warehouse Halfpenny Conder Token London 1795 DH47 10.4g #1259|20.77
+800257343590|1791 Anglesey Parys Mines Company Halfpenny Conder Token Druid 27mm 9.5g #1269|15.86||0.35|||0.35
+800257392462|1794 Kent Halfpenny Token Countermarked ‘M’ General Company Copper VF #1265|15.86||0.35|||0.35
+800257502329|Julia Mamaea AE Provincial Bronze Cadi Phrygia Roman Coin AD 222-235 SNG #1279|23.37||0.35|||0.35
+800257542967|Greek Orthodox Church Countermark on Ottoman 40 Para AH1203 Thasos G10.25 #1276|18.60||0.35|||0.35
+800257559525|Medieval Provence Silver Denier Alphonse I AD1112-1148 Crusader Era 0.76g #1275|35.87||0.35|||0.35
+800257629880|Kushan Empire I Silver Drachm AD 191-230 Shiva Reverse Ancient Coin 1.20g #1280|28.13||0.35|||0.35
+800257667528|Roman Empire VRBS ROMA AE3 Nummus 330-335 AD She-Wolf & Twins 2.60g #1277|24.44||0.35|||0.35
+800257675811|Nepal Silver Mohar Prithvi Bir Bikram Shah 1881-1911 AD 5.50g #1281|24.44||0.35|||0.35
+800257969060|1847 Costa Rica Central American Republic ½ Real Silver Coin JB KM# 13 VF #1286|27.16||0.35|||0.35
+800258042996|Roman Republic T. Cloelius Silver Quinarius 98 BC Victory Trophy 1.78g #1289|35.87||0.35|||0.35
+800258275277|Spain Henry IV Cuartillo Billon Hammered Coin Seville Mint 1454-1474 #1299|29.79||0.35|||0.35
+800262343462|Roman Coin Constantine I AE3 Trier VICTORIAE LAETAE Two Victories VOT PR  #316|0.00
+800268273494|Sasanian  Khusro II Silver Drachm AD 590–628 – Ancient Persian Coin – 4g  #1305|33.10||0.35|||0.35
+800268862768|France 1808-M & 1809-BB 10 Centimes Napoleon I Copper Coins Lot of 2 #1306|15.86||0.35|||0.35
+800274648448|Bhutan ½ Rupee 1835 Copper Coin – ‘X’ Above Crescent Variety – KM#276 – #1312|7.44
+800279863722|Abbasid Caliphate Silver Dirham – Islamic Medieval Coin – 2.13g – VF #1317|18.82
+800283607911|1870 Ceylon 5 Cents Queen Victoria Copper Coin KM# 91 Palm Tree #1320|4.65
+800283647546|1703 France Copper Jeton – Maria Adelaide Duchess of Burgundy – PARAT ARMA #1321|23.09
+800288034248|Almohad Caliphate Silver Square Dirham 1163-1269 AD Islamic Medieval Coin #1325|15.79
+800288652884|Medieval Hindu Shahi Bull & Horseman Jital Silver AD 850-1000 #1328|11.26
+800288661046|India Kutch 1 Kori Silver Deshalji II VS1893 (1836 AD) Princely State Coin #1329|18.60
+800288691069|India Mewar State Silver ¼ Rupee VS1915 (1858 AD) Swaroop Singh XF 2.65g #1330|9.37
+800288818756|British Celtic Iceni Silver Unit c. AD 25–38 Horse Type Ancient Coin 0.54g #1332|85.61|19.95|27.94|2.57|25.37
+800294273451|1795 Bristol Gloucestershire Niblock & Hunter Halfpenny Trade Token DH-20 #1334|21.73
+800311687222|1960 Morocco 1 Dirham AH1380 King Mohammed V Silver Coin KM# 54 #1350|5.47
+800317245726|Sasanian Empire Khusro II Silver Drachm 590–628 AD Ancient Persian 2.86g #1357|23.37
+800321715257|Sasanian Empire Khosrow II Silver Drachm 4.20g (AD 590–628) – VF Ancient #1360|29.13
+800321786487|Sasanian Empire Khosrow II Silver Drachm AD 590-628 Ancient Persian Coin #1362|29.13
+800325593024|India Maratha Confederacy Copper 1 Paisa c.1800–1850 AD Coin 26.85g #1366|9.25
+800336116889|Ancient Greece Attica AR Hemiobol c. 454–404 BC | Athena & Owl | 0.62g #1385|84.04
+800348049674|1820 Spain 8 Maravedis – Ferdinand VII – Jubia Mint (J) #1303|3.75
+800348049675|Ancient Greek Silver Drachm Ariarathes X Cappadocia 42-36 BC Athena 3.4g #1172|28.08
+800348049676|Morocco 1278 AH (1861 AD) Falus – Muhammad IV – Fez Mint – Islamic Coin #1094|2.42
+800348049679|1876 Ottoman Empire 10 Para Coin – Sultan Abdul Hamid II – AH 1293 #105|0.00
+800348049689|Ancient Greek Macedon AE18 –Antigonos II Gonatas –Athena /Pan – 277–239 BC #1194|7.82
+800348049691|Cologne 1/4 Stüber 1746 Copper Coin Germany Good Collectible Condition #1161|5.12
+800348049693|1909 Junagadh 1 Dokdo Coin –India Princely State– Persian & Gujarati Script #119|0.00
+800348049696|Netherlands 1 Cent 1822-B Copper Coin VF-30 King William III #1244|2.23
+800348049702|Medieval Cilician Armenia Copper Coin – Armenian Kingdom (Lion Type) – #1190|7.82
+800348049704|1917 Egypt 2 Piastres Silver Coin – Hussein Kamel – 2.6g – VF #1086|2.42
+800348049706|1856 Netherlands East Indies 1 Cent William III Dutch Indonesia Copper #1248|2.23
+800348049718|Ancient Spain Ilipense AS / Fish Grain Ilipa 2nd Century BC 30mm 12.5g #1158|8.16
+800348049721|Ancient Geometric Pottery Bowl Painted Zigzag Decoration Early Mediterranean|0.00
+800348049723|1753 Münster 3 Pfennig German States Silver Billon Coin St Paul Bishopric #1173|5.12
+800348049724|British East Indies 1 keping • 1831-P Copper Coin 1.8g #1114|2.42
+800348049728|1918 British INDIA Silver 1/4 Quarter Rupee George V Collectable Coin #1077|2.42
+800348049731|1780s Switzerland Neuchâtel 1/2 Batzen Silver Coin Holed Swiss Antique #1241|5.12
+800348049733|Spain 8 Maravedís 1636 Copper Coin – Philip IV – Segovia Mint – 28mm, #1313|2.23
+800348049734|1799/1800 AA - 5 Centimes Dupré Copper Coin French Revolution Metz Mint #1022|2.42
+800348049737|1807 Sweden ½ Skilling Coin Gustav IV Adolf Copper Swedish VF 11.5g #1035|2.42
+800348049740|Dutch Republic 1 Duit 1736 - Zeeland Copper Coin In Good Condition #1240|2.42
+800348049741|1814 CJ Spain 1/2 Real Silver. Ferdinand VII Madrid Mint HISPANIARUM REX  #1009|7.82
+800348049746|Gwalior ¼ anna • 1929 Indian Copper Coin Very Worn Condition #1025|2.42
+800348049757|1825 George IV Farthing XF Great Britain Copper Coin KM677 #1045|6.01
+800348049762|1622 K-B Hungary 1 Denár – Ferdinand II – Silver Billon Hammered Coin #1021|5.12
+800348049790|Spain AE Blanca – Ferdinand & Isabella (1475–1504)  – Yoke & Arrows #1095|2.42
+800371398845|Mysia, Pergamon AE Chalkon (1/48 Drachm) Athena & Owl Bronze Coin 80–10 BC #1386|32.98
+800378514987|1667 Abingdon Berkshire Halfpenny Trade Token – Sarah Pleydell – England – #1387|34.90
+800379338528|Roman Egypt Alexandria Hadrian AE Drachm Year 3 Athena & Nike 35mm 25.08g #1389|72.95
+800395945118|Portugal 500 Escudos 1996 Silver Coin Bank of Portugal 150th Anniv#1058|10.14
+800397176223|Hindu Shahi Bull & Horseman Jital c.964-1001 AD Billon Silver Jayapala?  #1393|23.37
+800434360561|Ephesos AR Drachm c.202-133 BC Bee & Stag Silver Greek Ancient Coin Ionia #1395|95.48
+800439199603|Ancient Nepal Licchavi Kingdom Narendradeva Æ Unit “Pashupati” Type #1331|23.37
+800465417420|Mughal Empire Shah Alam II Silver Half Rupee 1759–1806 AD 5.57g #1369|13.58
+800465417463|Ancient Ptolemaic Egypt Bronze Coin Zeus-Ammon Eagle on Thunderbolt 32.5g #1046|0.00||2.94||2.94
+800465417465|Ancient Greek Kyrene Kyrenaica Bronze Coin Silphium Plant Zeus Head 3rd/C #1141|23.99
+800465417467|Ancient Roman Silver Denarius T Carisius 46 BC Juno Moneta Mint Tools 3.6g #1134|38.10
+800465417499|1756 Spanish Colonial Mexico ½ Real Silver Coin Ferdinand VI 2.76g #1033|14.84
+800465417600|Ancient Roman AR Antoninianus Philip I (244–249 AD) FIDES EXERCITVS – 4.5g #1138|33.30
+800465417604|Shaybanid Khanate Silver Akche c.1500–1599 AD Central Asia Islamic Coin #1359|13.58
+800465417605|France Louis XIV Copper Jetton Grand Conseil c.1650s 6.1g French Token #1261|7.93
+800465417607|Ancient Roman Silver Denarius Septimius Severus Fortuna Redux 193–211 AD #1139|33.30
+800465417619|1887 Great Britain Silver Shilling - Queen Victoria Jubilee Head - EF - 1391|6.94
+800465417623|1601 Ireland Elizabeth I Irish Penny Silver Coin Harp Reverse  #1294|16.55
+800465417625|Roman Empire Constantine I AE Follis MARTI CONSERVATORI c.AD 310-313 5.35g #1262|12.22
+800465417626|Ancient Roman Coin Gordian III Sestertius 238–244 AD IMP GORDIANVS Bronze #1250|7.93
+800465417627|Hyderabad Silver Rupee AH1288 (1871–72) – Asaf Jahi Nizam – India Peirced #1388|8.81
+800465417628|British East India Company 2 Kepings – 1787 – Heart – Sumatra – Copper #1075|21.31
+800465417634|1855 Tasmania Lewis Abrahams Penny Token Countermarked “T. COKER” #1159|61.95|28.00|28.06|1.86|26.20
+800465417649|Malta 3 Piccioli Alof de Wignacourt 1602-1622 Knights Hospitaller KM#8 #1189|13.03
+800465417656|1587 France Double Tournois – Henry IV (Henri IV)  Fleur-de-Lis – VG #1206|8.53
+800465417657|Coinage of the Artaxiads of Armenia – Paul Z. Bedoukian – RNS Publication|0.00
+800465417663|1885 Hyderabad Silver 1 Rupee AH1292 Mir Mahbub Ali Khan Bank Marks 11.02g #1288|12.72
+800497191472|Roman Silver Denarius – Domitian as Caesar – Pegasus – RIC 921 – AD 76–77 #1143|33.30
+800502082275|Byzantine Manuel I Comnenus Aspron Trachy 1143-1180 AD Christ & Theodore #1284|0.00
+800753372712|LEGO The Hobbit (Xbox 360) - PAL PEGI 7 - Multiplayer - Case|2.71
+800753385445|Codemasters DiRT 3 Complete Edition (Xbox 360) - PAL PEGI 12 - Split-Screen|6.00
+800753398976|LEGO The Lord of the Rings (Xbox 360) - PAL PEGI 7 - Manual Included - 2012|7.38
+800753416140|World Snooker Championship 2007 Xbox 360 PAL Game with Manual|5.10
+800815329256|Provisional Maratha Confederacy Copper Paisa - 8.84g, 20.5mm|14.81|2.95|2.90||2.90
+800926377676|The Specials The Specials 12" Vinyl LP Ska Chrysalis CHR 1265 1980|4.11
+800939987662|Curved Air Airconditioning Vinyl, LP, Album, Picture Disc, Reissue 1970 Warner|25.45|2.95|3.75||3.75
+800951708238|Ancient Greek Coin Portrait Head Obverse, Reverse tripod, 7.77g 20mm|0.00
+800952030039|Serbia Stefan III Uros (1240-1272) Silver Coin 1.87g Uncertified|61.51|17.95|15.05|1.85|13.20
+800966191670|Provisional: Roman Empire Nummus, Possible Constantius II, FEL TEMP REPARATIO|21.49|2.95|2.90||2.90
+800967256405|Provisional: Ottoman Empire Mahmud II 20 Para AH 1223 (1808 AD)|48.48|15.95|26.82|1.45|25.37
+800974205206|Provisional: Malta 1 Grano 1757 - Possible Manuel Pinto da Fonseca|14.11|2.95|2.90||2.90
+800979726619|Provisional: Oxford 17th Century Trade Token - Humphrey Bodlicott (W124)|59.59|2.95|2.90||2.90
+801003453941|Attributed to Byzantine|21.55|2.95|2.90||2.90
+801008033975|Tetrachalkon - Philip II Control A - 359 BC - 336 BC Kingdom Of Macedonia|53.45|19.95|26.98|1.61|25.37
+801008253841|Mysore India Copper 25 Cash Coin 1799 -, BN - Uncertified|11.12
+801008405432|Mixed Ancient Coin Lot of 4 – Mixed Coins as Pictured – Greek,roman,Persia |53.18|17.95|1.60|1.60
+801008412500|Lot of 4 Ancient Greek Coins — Unidentified Assortment, Mixed Sizes/Conditions|57.02
+801008422517|Ancientl Coin Lot of 4 – 96–235 AD – Includes “GERMANICVS”  Ptolemy Uncertified|145.14|17.95|21.86|4.36|17.50
+801011374963|Ancient Roman Bronze Coins Lot of 4 Mixed Types Uncleaned Bulk|34.55|19.95|26.40|1.03|25.37
+801011387415|Provisional: 4 Ancient Islamic Coins - Arabic/South Asian, Sq Punches|7.76
+801011410606|Ancient Coin Lot of 4 – Mixed Types – 1 Arabic-Style Script Uncertified|34.65|17.95|18.54|1.04|17.50
+801011578312|1812-H Saxony 1/48 Thaler Silver Coin – Kingdom of Saxony – German States #1081|7.25
+801011578327|1896 Morocco ½ Dirham Silver Coin (AH 1312) – Islamic / North Africa #1083|3.43
+801011578337|1797 Kingdom of Naples 5 Tornesi Copper Coin – Ferdinand IV – 12.5g #1129|7.25
+801011578360|1796 Bengal Presidency 1 Pice Copper Coin – East India Company 8.45g #1254|3.16
+801011578368|India Bhopal State Shah Jahan Begum Copper 1 Anna 31g 1868-1901 #1296|6.74
+801011578377|1796 British India 1 Pice – Bengal Presidency – East India Company – #1230|3.43
+801011578382|1837 Silver One Shilling – King William IV – Final Year – Collectible Coin #404|7.25
+801011578387|Aachen 12 Heller 1792 – Free Imperial City – Holy Roman Empire Coin #1216|3.43
+801011578393|Zanzibar 1 Pysa 1882 – Sultan Barghash bin Said Historic East African Coin #1209|3.43
+801011578396|1813 Catalonia Spain 6 Quartos Ferdinand VII Peninsular War Copper Coin VF #1337|2.98
+801011578404|1871 Prince Edward Island 1 Cent Victoria Canada Colonial Coin #1055|3.52
+801011578408|Ottoman Empire 20 Para AH1277/4 (1864) Silver Coin – Abdulaziz – Const. #1311|6.50
+801011578446|Greek bronze coin (AE), dating to the Hellenistic period, circa 277–238 BC #1136|4.78
+801011578448|Ancient Sriksetra Silver Coin c. 750–832 AD – Pyu Kingdom Myanmar Temple #1182|10.57
+801011689291|France Louis XIV Brass Jetton 1661 Peace of the Pyrenees RACINE  6.5g #1258|17.99
+801011689300|Illyria Apollonia AR Silver Drachm c.200–30 BC Greek Coin 2.02g #1370|20.53
+801011689320|1840 East India Company Silver Rupee Victoria Young Head 11.73g #1227|19.53
+801011689322|Ancient Greek Obol c. 4th–2nd C) BC Radiate Head & Grain Ears 10mm 0.92g #1256|17.99
+801011964772|Roman Imperial Lot of 2 Coins – 10.3g 30mm & 5.5g 23mm – Uncertified|31.01
+801012065593|Ottoman Empire 40 Para Coin AH 1255 (41.19) 4 x counter mark |73.10|17.95|19.70|2.20|17.50
+801015981560|Lot of 4 Ancient Roman /greek  Bronze Coins Mixed Sizes Uncertified Ungraded|14.43
+801016004931|Byzantine Empire Bronze Coin Lot (2) · Mixed Types · Uncertified|4.78
+801016113247|Lot of 4 Ancient Islamic Bronze Coins – Arabic Script – Uncertified, Ungraded|4.78
+801016159180|Ancient Roman Provincial AE32 Bronze Coin Severus Alexander? 17.08g 32mm|16.62
+801022595621|Roman Republic Silver Denarius, Attributed to Mark Antony (Provisional)|203.79|28.95|31.48|6.11|25.37
+801027990686|Roman Provincial AE38 Plautilla Adana Countermarked – Provisional Attribution|35.04
+801028193636|Byzantine Bronze Ancient Coin · Bust/Monogram Type · 35mm 14.82g · Uncertified|6.01
+801028268682|Roman Imperial Bronze Sestertius – 96–235 AD – Roman Provenance – Uncertified|42.89
+801035321906|Possible France 1809 B 2 Francs - Napoleon I (Empire Français) - Attr|14.12|2.95|2.90||2.90
+801035417998|Mexico 1 Peso 1962 with Pope John Paul II 1979 Visit Countermark (Provisional)|30.95|2.95|2.90||2.90
+801042936290|Joan Armatrading Track Record Vinyl, LP, Compilation 1983 A&M Records JA 2001|4.94|2.95
+801042936310|Colin McRae: DiRT (Xbox 360, Classics Edition, PAL) disc + booklet|4.94|2.95|2.90||2.90
+801042937610|1931 Great Britain Silver Threepence George V UK 3d Coin #1378|1.99
+801042937618|Title: Power Devil Orbital Sander 135W PDX4S – Used with Original Box|1.99
