@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { LAUNCH_CHECKLIST_SECTIONS as sections, LAUNCH_CHECKLIST_EVIDENCE as evidence } from '@/constants/launchChecklist';
+import { LAUNCH_CODE_TASKS } from '@/constants/launchCodeWork';
+import LaunchCodeProgress from '@/components/features/LaunchCodeProgress';
 
 type Progress = Record<string, boolean>;
 // Do not reuse v1, which contained automatic approvals and unsupported evidence.
@@ -35,7 +37,7 @@ export default function LiveChecklist() {
  const percent = Math.round(done / total * 100);
  const toggle = (id: string, index: number, value: boolean) => setChecked(old => ({...old,[taskKey(id,index)]:value,...(!value ? {[signKey(id)]:false} : {})}));
  function download() {
-  const text = ['NumisPath manual production readiness checklist', 'Recorded: ' + new Date().toISOString(), 'Local operator entries only — not independent verification of deployment, accounts, storage or legal approval.', done + '/' + total + ' tasks; ' + approved + '/' + sections.length + ' sections approved', ...sections.map(([id,title,items]) => '\n' + title + '\nContext: ' + evidence[id] + '\n' + items.map((item,i) => (checked[taskKey(id,i)]?'[x] ':'[ ] ')+item).join('\n') + '\n' + (checked[signKey(id)] && count(id,items) === items.length ? '[x]':'[ ]') + ' Signed off')].join('\n');
+  const text = ['NumisPath manual production readiness checklist', 'Recorded: ' + new Date().toISOString(), 'Local operator entries only — not independent verification of deployment, accounts, storage or legal approval.', done + '/' + total + ' production tasks; ' + approved + '/' + sections.length + ' sections approved', '\nSOURCE IMPLEMENTATION — NOT PRODUCTION SIGN-OFF', ...LAUNCH_CODE_TASKS.map(task=>'[x] Code implemented: '+task.section+' task '+(task.task+1)+' — '+task.work+' Production test pending.'), '\nMANUAL PRODUCTION ACCEPTANCE', ...sections.map(([id,title,items]) => '\n' + title + '\nContext: ' + evidence[id] + '\n' + items.map((item,i) => (checked[taskKey(id,i)]?'[x] ':'[ ] ')+item).join('\n') + '\n' + (checked[signKey(id)] && count(id,items) === items.length ? '[x]':'[ ]') + ' Signed off')].join('\n');
   const url = URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));
   const a = document.createElement('a'); a.href = url; a.download = 'NumisPath-launch-progress.txt'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url),1000);
   toast.success('Checklist download requested.');
@@ -49,6 +51,7 @@ export default function LiveChecklist() {
    <progress value={done} max={total} className="mt-4 h-3 w-full" aria-label="Completed tasks"/>
    <div className="mt-2 flex flex-wrap justify-between gap-2 text-muted-foreground"><span>{done} of {total} tasks completed</span><span role="status">{saved ? 'Saved on this device' : 'Storage unavailable — download your progress'}</span></div>
   </section>
+  <LaunchCodeProgress/>
   <div className="my-6 flex flex-wrap items-center justify-between gap-3"><label className="flex min-h-11 cursor-pointer items-center gap-3"><input className="h-5 w-5 accent-primary" type="checkbox" checked={remainingOnly} onChange={e=>setRemainingOnly(e.target.checked)}/> Unfinished only</label><button className="primary-button" type="button" onClick={download}>Download progress</button></div>
   <div className="grid items-start gap-4 lg:grid-cols-2">
    {sections.map(([id,title,items],index) => {

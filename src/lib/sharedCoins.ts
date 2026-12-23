@@ -324,7 +324,7 @@ export async function readCollectorHome(scope:Scope){
 }
 
 /** Owner-scoped profile correction/refinement; preserve original scan, media and all other attributes. */
-export async function updateCoinProfile(scope:Scope,id:string,patch:{corrections?:Corrections;refinement?:{candidate:RecordData;raw:RecordData;notes:string};valuation?:RecordData}){
+export async function updateCoinProfile(scope:Scope,id:string,patch:{corrections?:Corrections;refinement?:{candidate:RecordData;raw:RecordData;notes:string;measurements?:{weight:string;diameter:string}};valuation?:RecordData}){
  if(!scope.collector)throw new Error('Editing is currently available for private collector records only.');
  const entry=await readCollectorDetail(scope,id);if(!entry)throw new Error('Coin not found.');
  const row=entry.item,attrs=record(row.attributes),old=record(attrs._numispath_profile);
@@ -338,12 +338,17 @@ export async function updateCoinProfile(scope:Scope,id:string,patch:{corrections
   if((fields.valuation||fields.currency)&&!/^[A-Z]{3}$/.test(fields.currency||''))throw new Error('Enter a three-letter currency for your valuation.');
   next={...next,corrections:{fields,source:'collector',at:new Date().toISOString()}};
  }
- if(patch.refinement)next={...next,refinement:{...patch.refinement,source:'SWISH identification',at:new Date().toISOString()}};
  let valueColumns:RecordData={},valueAttrs:RecordData={};
+ if(patch.refinement){
+  // A new attribution cannot inherit the old type's estimate. Keep the evidence for audit.
+  next={...next,previousValuation:old.valuation??attrs.valuation??null,valuation:{data_unavailable:true},refinement:{...patch.refinement,source:'SWISH identification',at:new Date().toISOString()}};
+  valueColumns={valuation_low:null,valuation_mid:null,valuation_high:null};valueAttrs={valuation_currency:null};
+ }
  if(patch.valuation){
+  valueColumns={valuation_low:null,valuation_mid:null,valuation_high:null};valueAttrs={valuation_currency:null};
   const full=profileValuation(patch.valuation)!,v=Object.keys(record(full.valuation)).length?record(full.valuation):full;
   const low=v.valuationLow??v.low,mid=v.valuationMid??v.mid,high=v.valuationHigh??v.high,currency=v.currency??full.currency;
-  if(typeof low==='number'&&typeof mid==='number'&&typeof high==='number'&&[low,mid,high].every(Number.isFinite)&&low>0&&low<=mid&&mid<=high&&typeof currency==='string'&&/^[A-Z]{3}$/.test(currency)&&v.data_unavailable!==true&&v.primaryEvidenceSource!=='none'&&v.valuationConfidence!=='insufficient_data'){valueColumns={valuation_low:low,valuation_mid:mid,valuation_high:high};valueAttrs={valuation_currency:currency};}
+  if(full.success!==false&&full.data_unavailable!==true&&typeof low==='number'&&typeof mid==='number'&&typeof high==='number'&&[low,mid,high].every(Number.isFinite)&&low>0&&low<=mid&&mid<=high&&typeof currency==='string'&&/^[A-Z]{3}$/.test(currency)&&v.data_unavailable!==true&&v.primaryEvidenceSource!=='none'&&v.valuationConfidence!=='insufficient_data'){valueColumns={valuation_low:low,valuation_mid:mid,valuation_high:high};valueAttrs={valuation_currency:currency};}
   next={...next,valuation:full};
  }
  const sb=getBackend();await verifyScope(scope);
