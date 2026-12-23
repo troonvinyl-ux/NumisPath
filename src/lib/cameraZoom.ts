@@ -42,3 +42,6 @@ export function containedCameraSize(width: number, height: number, availableWidt
   return { width: width * scale, height: height * scale };
 }
 export const DIGITAL_CAMERA_ZOOM: CameraRange = { min: 1, max: 4, step: 0.1 };
+
+/** Practical coin-scanner starting view; users can zoom out for larger coins. */
+export const COIN_CAMERA_START_ZOOM = 3;

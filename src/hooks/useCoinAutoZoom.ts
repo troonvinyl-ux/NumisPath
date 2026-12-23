@@ -20,8 +20,9 @@ interface Input {
 
 /** Inspect small live preview frames, only in coin mode. Never auto-capture. */
 export function useCoinAutoZoom(input: Input, coin: boolean) {
-  const [enabled, setEnabled] = useState(coin), enabledRef = useRef(coin);
-  const [status, setStatus] = useState('Find coin');
+  // Fixed startup magnification is the default; adaptive framing is opt-in.
+  const [enabled, setEnabled] = useState(false), enabledRef = useRef(false);
+  const [status, setStatus] = useState('Manual zoom');
   const latest = useRef(input); latest.current = input;
   const autoZoomBusy = useRef(false);
   const setAutoZoomEnabled = useCallback((value: boolean) => {
@@ -32,7 +33,7 @@ export function useCoinAutoZoom(input: Input, coin: boolean) {
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     if (!ctx) return;
-    let last: CoinFrame | null = null, stable = 0, misses = 0, lastAdjustment = 0, automaticallyZoomed = false;
+    let last: CoinFrame | null = null, stable = 0, misses = 0, lastAdjustment = 0, automaticallyZoomed = input.zoom > Math.max(input.zoomRange.min, 1) + input.zoomRange.step / 2;
     let stopped = false;
     const adjust = (target: number) => {
       const current = latest.current;
