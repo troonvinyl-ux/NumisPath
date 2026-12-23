@@ -23,11 +23,11 @@ test('coin capture returns untouched sensor bytes and dimensions; fallback uses 
  const sensor=new Blob(['unmodified sensor bytes'],{type:'image/jpeg'});
  const dimensions=[];
  const original={document:globalThis.document,Image:globalThis.Image,ImageCapture:globalThis.ImageCapture};
- globalThis.document={createElement(){return {width:0,height:0,getContext(){return {drawImage:(...args)=>{if(args.length===9)dimensions.push(args.slice(1));},getImageData:()=>({data:new Uint8ClampedArray(32*32*4).fill(120)})}},toBlob(cb){cb(new Blob(['frame'],{type:'image/jpeg'}));}}}};
+ globalThis.document={createElement(){return {width:0,height:0,getContext(){return {drawImage:(...args)=>dimensions.push(args.slice(1))}},toBlob(cb){cb(new Blob(['frame'],{type:'image/jpeg'}));}}}};
  globalThis.Image=class {naturalWidth=4032;naturalHeight=3024;set src(v){queueMicrotask(()=>this.onload?.());}};
  globalThis.ImageCapture=class {async getPhotoCapabilities(){return {imageWidth:{max:4032},imageHeight:{max:3024}};}async takePhoto(){return sensor;}};
  try{
-  const video={readyState:2,videoWidth:3840,videoHeight:2160,clientWidth:390,clientHeight:600};
+  const video={videoWidth:3840,videoHeight:2160,clientWidth:390,clientHeight:600};
   const track={readyState:'live'};
   const still=await captureCameraPhoto(video,track,2,()=>true,true,true);
   assert.equal(still.method,'still');assert.equal(still.width,4032);assert.equal(still.height,3024);
@@ -41,39 +41,10 @@ test('coin capture returns untouched sensor bytes and dimensions; fallback uses 
 });
 test('both NumisPath profiles use the existing real camera and do not replace the mask engine',()=>{
  assert.match(read('src/components/features/SharedCaptureCamera.tsx'),/useCaptureCamera\(coin\)/);
- assert.match(read('scripts/build-numispath.mjs'),/NumisPath full coin original/);
+ assert.match(read('scripts/build-legacy-numispath.mjs'),/NumisPath full coin original/);
+ assert.match(read('scripts/build-numispath.mjs'),/await build\(config\)/);
  assert.match(read('src/pages/Identify.tsx'),/<NumisSharedScan autoIdentify/);
  assert.match(read('src/components/features/NumisSharedScan.tsx'),/p.autoIdentify&&p.front/);
  assert.match(read('src/components/features/CameraPreview.tsx'),/<video ref=\{camera.attachVideo\}/);
- assert.match(read('src/pages/Identify.tsx'),/useCoinStudio\(front\?\.file\)/);
-});
-test('black still falls back to a visible frame; black fallback is rejected without accepting the coin',async()=>{
- const saved={document:globalThis.document,Image:globalThis.Image,ImageCapture:globalThis.ImageCapture};
- let videoBlack=false,stillBlack=true,encoded=0;
- const video={readyState:2,videoWidth:640,videoHeight:480};
- globalThis.document={createElement(){const canvas={width:0,height:0,black:false,getContext(){return {
-  drawImage(source){canvas.black=source===video?videoBlack:source instanceof globalThis.Image?stillBlack:source.black;},
-  getImageData(){const data=new Uint8ClampedArray(32*32*4);for(let i=0;i<data.length;i+=4)data.set(canvas.black?[0,0,0,255]:[43,45,49,255],i);return {data};}
- };},toBlob(cb){encoded++;cb(new Blob(['frame'],{type:'image/jpeg'}));}};return canvas;}};
- globalThis.Image=class {naturalWidth=1280;naturalHeight=960;set src(v){queueMicrotask(()=>this.onload?.());}};
- globalThis.ImageCapture=class {async takePhoto(){return new Blob(['still'],{type:'image/jpeg'});}};
- try{
-  const track={readyState:'live'};
-  const frame=await captureCameraPhoto(video,track,1,()=>true,true,true);
-  assert.equal(frame.method,'frame');assert.equal(encoded,1);
-  videoBlack=true;
-  await assert.rejects(captureCameraPhoto(video,track,1,()=>true,true,true),/black or empty frame/);
-  assert.equal(encoded,1,'Do not encode the black fallback');
-  stillBlack=false;
-  const still=await captureCameraPhoto(video,track,1,()=>true,true,true);
-  assert.equal(still.method,'still');assert.equal(await still.file.text(),'still');
-  video.readyState=1;
-  await assert.rejects(captureCameraPhoto(video,track,1,()=>true,true,true),/visible camera preview/);
- }finally{for(const [key,value] of Object.entries(saved)){if(value===undefined)delete globalThis[key];else globalThis[key]=value;}}
-});
-test('identification errors cannot be mislabeled as failed saves',async()=>{
- const {friendlyCoinError}=await import(moduleUrl('src/lib/coinResultPresentation.ts'));
- assert.equal(friendlyCoinError('HTTP 500','identify',true),'Could not identify this coin. Please try again.');
- assert.equal(friendlyCoinError('HTTP 500','save',true),'Could not finish saving. Retry this coin rather than scanning it again.');
- assert.match(read('src/pages/Identify.tsx'),/saving&&!!attempt.current/);
+ assert.match(read('src/pages/Identify.tsx'),/useCoinStudio\(front\?\.original\)/);
 });

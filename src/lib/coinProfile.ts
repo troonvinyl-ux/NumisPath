@@ -34,7 +34,7 @@ export function profileValuation(raw?:ResultRecord):ResultRecord|undefined{
  // Do not infer GBP merely from a nested valuation or UK locale.
  const low=positive(v.valuationLow??v.low),high=positive(v.valuationHigh??v.high);
  const evidence=list(obj(raw.recommendation).keyFactors);
- const gbp=low!==undefined&&high!==undefined&&evidence.some(line=>{const m=/^Valuation: £([\d.]+)[–-]£([\d.]+)$/.exec(line);return !!m&&Number(m[1])===low&&Number(m[2])===high;});
+ const gbp=low!==undefined&&high!==undefined&&evidence.some(line=>{const m=/^Valuation:\s*(?:£|GBP\s+)([\d,]+(?:\.\d+)?)\s*[–—-]\s*(?:£|GBP\s+)?([\d,]+(?:\.\d+)?)$/i.exec(line.trim());return !!m&&Number(m[1].replace(/,/g,''))===low&&Number(m[2].replace(/,/g,''))===high;});
  const currency=/^[A-Z]{3}$/.test(explicit)?explicit:!explicit&&gbp?'GBP':'';
  return {...raw,...(Object.keys(n).length?{valuation:{...n,...(currency?{currency}:{})}}:{}),...(currency?{currency}:{}),_numispath_valued_at:clean(raw._numispath_valued_at,obj(raw.auditTrail).timestamp,raw.valuationDate)};
 }
@@ -49,10 +49,13 @@ export function savedCoinProfile(item:ResultRecord){
  const transfer=obj(obj(attrs._numispath_transfer).fields);
  const candidate=normalizeCoinCandidate({...legacyAttrs,...source,title:clean(source.title,source.canonicalTitle,item.canonical_title),country:clean(source.country,item.country_of_origin,transfer.country),year:clean(source.year,source.period,transfer.year),metal:clean(source.metal,item.material,transfer.composition),denomination:clean(source.denomination,item.denomination),reference:clean(source.reference,item.catalogue_number,transfer.catalogue)},raw);
  const corrections=obj(obj(profile.corrections).fields) as Corrections;
- const valuation=profileValuation(obj(profile.valuation)); 
+ const stored=Object.keys(obj(profile.valuation)).length?obj(profile.valuation):obj(attrs.valuation);
+ let valuation=Object.keys(stored).length?profileValuation(stored):undefined;
  const legacyCurrency=clean(item.valuation_currency,attrs.valuation_currency);
- const legacy=positive(item.valuation_mid)!==undefined?{valuation:{valuationLow:item.valuation_low,valuationMid:item.valuation_mid,valuationHigh:item.valuation_high,currency:legacyCurrency}}:undefined;
- return {candidate,raw,corrections,valuation:valuation&&Object.keys(obj(profile.valuation)).length?valuation:legacy,weight:clean(corrections.weight,item.weight_grams),diameter:clean(corrections.diameter,obj(item.dimensions_mm).diameter),original,correctionAt:clean(obj(profile.corrections).at)};
+ const legacy=positive(item.valuation_mid)!==undefined?profileValuation({valuation:{valuationLow:item.valuation_low,valuationMid:item.valuation_mid,valuationHigh:item.valuation_high,currency:legacyCurrency},recommendation:attrs.recommendation}):undefined;
+ // An explicitly recorded currency can repair the same legacy estimate, not an unrelated range.
+ if(valuation&&legacy?.currency){const n=obj(valuation.valuation),v=Object.keys(n).length?n:valuation;const mid=v.valuationMid??v.mid??v.median??v.fairMarketValue??v.estimated_value;if(!clean(v.currency,valuation.currency)&&(mid===undefined||mid===item.valuation_mid))valuation={...valuation,currency:legacy.currency,...(Object.keys(n).length?{valuation:{...n,currency:legacy.currency}}:{})};}
+ return {candidate,raw,corrections,valuation:valuation??legacy,weight:clean(corrections.weight,item.weight_grams),diameter:clean(corrections.diameter,obj(item.dimensions_mm).diameter),original,correctionAt:clean(obj(profile.corrections).at)};
 }
 export function buildCoinProfile(candidate:ResultRecord,raw?:ResultRecord,valuation?:ResultRecord,weight?:string,diameter?:string,corrections:Corrections={}){
  const c=normalizeCoinCandidate(candidate,raw),f=obj(c.coinFields),a=obj(c.attributes),v=verification(c,raw),matched=verifiedCatalogue(v),obs=obj(c.observedCharacteristics),ci=obj(c.candidateIdentification);
@@ -61,7 +64,9 @@ export function buildCoinProfile(candidate:ResultRecord,raw?:ResultRecord,valuat
  ['Country / issuer',get('country',c.country)],['Ruler / authority',get('ruler',c.ruler)],['Denomination',get('denomination',c.denomination)],['Issue date',get('year',c.year)],['Mint',get('mint',c.mint)],['Mintmark',clean(c.mintmark,f.mintmark,a.mintmark)],['Composition',clean(c.metal)],['Metal purity',clean(c.purity,f.purity,a.purity)],['Catalogue weight',clean(matched&&v.weight!=null?v.weight+' g':undefined,a.catalogue_weight,a.catalogueWeightGrams)],['Catalogue diameter',clean(matched&&v.diameter!=null?v.diameter+' mm':undefined,a.catalogue_diameter,a.catalogueDiameterMm)],['Actual recorded weight',weight?weight+' g':''],['Actual recorded diameter',diameter?diameter+' mm':''],['Thickness',clean(matched&&v.thickness!=null?v.thickness+' mm':undefined,a.thickness)],['Shape',clean(c.shape,f.shape,a.shape)],['Edge',clean(c.edge,f.edge,a.edge,obs.edge)],['Orientation',clean(c.orientation,f.orientation,a.orientation)],['Mintage',clean(c.mintage,f.mintage,a.mintage)],['Manufacturing method',clean(c.manufacturingMethod,f.manufacturingMethod,a.manufacturingMethod)],['Grade (estimated unless corrected)',get('grade',c.grade)]
  ] as [string,string][]).filter(row=>!!row[1]);
  const side=(face:'obverse'|'reverse')=>{const data=obj(a[face+'Analysis']??c[face+'Analysis']??f[face+'Analysis']);return {description:get(face,c[face],data.description),details:[['Inscription',clean(data.inscription,a[face+'Inscription'])],['Transcription',clean(data.transcription,a[face+'Transcription'])],['Translation',clean(data.translation,a[face+'Translation'])],['Symbols / features',clean(data.symbols,data.distinguishingFeatures)]].filter(row=>row[1])};};
- const market=marketSummary(profileValuation(valuation)),manual=positive(Number(corrections.valuation)),manualCurrency=clean(corrections.currency).toUpperCase();
+ const manualCurrency=clean(corrections.currency).toUpperCase(),manual=positive(Number(corrections.valuation));
+ const corrected=valuation&&/^[A-Z]{3}$/.test(manualCurrency)?{...valuation,currency:manualCurrency,...(Object.keys(obj(valuation.valuation)).length?{valuation:{...obj(valuation.valuation),currency:manualCurrency}}:{})}:valuation;
+ const market=marketSummary(profileValuation(corrected));
  const refs=matched?[...new Set([clean(v.numistaN,v.typeId&&'N#'+v.typeId),...list(v.references)])].filter(Boolean):[];
  const alternatives=[...new Set([...list(ci.alternativeCandidates),...list(c.coinCandidates),...list(v.alternatives),...list(raw?.candidates)])].filter(x=>x!==title);
  if(c._numispath_broad_type){const old=clean(c._numispath_original_title);if(old&&old!==title&&!alternatives.includes(old))alternatives.unshift(old);}

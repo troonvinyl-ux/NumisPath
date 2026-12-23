@@ -56,7 +56,10 @@ function png(result:Extract<CoinMaskResult,{ok:true}>,signal:AbortSignal):Promis
   const canvas=document.createElement('canvas');canvas.width=result.width;canvas.height=result.height;
   const context=canvas.getContext('2d');if(!context){canvas.width=1;canvas.height=1;reject(new Error('PNG canvas unavailable.'));return;}
   const image=context.createImageData(result.width,result.height);image.data.set(result.pixels);context.putImageData(image,0,0);
-  canvas.toBlob(blob=>{canvas.width=1;canvas.height=1;if(signal.aborted)reject(cancelled());else if(blob)resolve(blob);else reject(new Error('PNG export failed.'));},'image/png');
+  let done=false;const finish=(blob?:Blob,error?:Error)=>{if(done)return;done=true;clearTimeout(timer);signal.removeEventListener('abort',abort);canvas.width=1;canvas.height=1;if(error)reject(error);else if(blob?.size)resolve(blob);else reject(new Error('PNG export failed. Retry Improve photo.'));};
+  const abort=()=>finish(undefined,cancelled()),timer=setTimeout(()=>finish(undefined,new Error('PNG export timed out. Retry Improve photo.')),15000);
+  signal.addEventListener('abort',abort,{once:true});if(signal.aborted){abort();return;}
+  try{canvas.toBlob(blob=>finish(blob??undefined),'image/png');}catch(error){finish(undefined,error instanceof Error?error:new Error('PNG export failed.'));}
  });
 }
 export async function prepareLocalCoin(file:Blob,signal:AbortSignal,mode:LocalCoinMode='auto'):Promise<LocalCoinAttempt>{

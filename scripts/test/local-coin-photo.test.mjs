@@ -8,7 +8,7 @@ const read = path => readFileSync(new URL('../../' + path, import.meta.url), 'ut
 const source = read('src/lib/localCoinPhoto.ts');
 const compiled = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText
   .replaceAll('import.meta.url', JSON.stringify(new URL('../../src/lib/localCoinPhoto.ts', import.meta.url).href))
-  .replace(/(['"])\.\/pixelhoover\/studio\1/,JSON.stringify(sdk.url('studio')));
+  .replace(/(['"])(?:\.\/|@\/lib\/)pixelhoover\/studio\1/,JSON.stringify(sdk.url('studio')));
 const { prepareLocalCoin } = await import('data:text/javascript;base64,' + Buffer.from(compiled).toString('base64'));
 const file = () => new Blob(['original evidence'], { type: 'image/jpeg' });
 const signal = () => new AbortController().signal;
@@ -53,6 +53,13 @@ test('typed adapter and result controls use no paid photo calls',()=>{
 test('decodes an original and encodes a cutout; terminates worker and releases decode URL',async t=>{
  const s=browser(t),a=await prepareLocalCoin(file(),signal());
  assert.equal(a.status,'ready');assert.equal(a.url,'blob:local-2');assert.deepEqual(s.bytes,new Uint8ClampedArray([65,57,42,255]));assert.equal(s.decoded,1);assert.equal(s.terminated,1);assert.deepEqual(s.revoked,['blob:local-1']);
+});
+test('cached automatic cutouts avoid another decode and worker but own separate URLs',async t=>{
+ const s=browser(t),original=file(),first=await prepareLocalCoin(original,signal()),second=await prepareLocalCoin(original,signal());
+ assert.equal(first.status,'ready');assert.equal(second.status,'ready');assert.equal(first.blob,second.blob);
+ assert.notEqual(first.url,second.url);assert.equal(s.decoded,1);assert.equal(s.started,1);assert.equal(s.urls,3);
+ const diagnostic=await prepareLocalCoin(original,signal(),'worker');
+ assert.equal(diagnostic.status,'ready');assert.equal(s.decoded,2);assert.equal(s.started,2);
 });
 test('unclear boundary returns a fallback, not fabricated image',async t=>{
  const s=browser(t,'fallback'),a=await prepareLocalCoin(file(),signal());

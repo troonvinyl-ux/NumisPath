@@ -6,6 +6,7 @@ import {coinScope,identifyCoin,saveCoin,saveHooverStudio,type RecordData} from '
 import {prepareOriginal,prepareCoinIdentification,isCollectionPhotoCopy} from '@/lib/photography';
 import {prepareSharedCoin as prepareLocalCoin} from '@/lib/sharedEdgeCoin';
 import type {LocalCoinAttempt} from '@/types/localCoinPhoto';
+import {refreshCollectionRecord} from '@/lib/refreshCollectionRecord';
 
 type Job={id:string;faces:File[];status:'queued'|'processing'|'review'|'failed'|'saving'|'saved';result?:Awaited<ReturnType<typeof identifyCoin>>;prepared?:LocalCoinAttempt[];error?:string;chosen?:number;saveStarted?:boolean};
 const fresh=(faces:File[]):Job=>({id:crypto.randomUUID(),faces,status:'queued'});
@@ -33,24 +34,34 @@ export default function BatchGallery(){
       patch(job.id,{status:'processing',error:undefined});
       const evidence:Awaited<ReturnType<typeof prepareOriginal>>[]=[];const prepared:LocalCoinAttempt[]=[];
       try{
-       for(const face of job.faces){const photo=await prepareOriginal(face);evidence.push(photo);const cut=await prepareLocalCoin(photo.file,abort.signal);if(cut.status==='ready'){urls.current.add(cut.url);if(!alive.current)URL.revokeObjectURL(cut.url);}prepared.push(cut);}
+       const faces=await Promise.allSettled(job.faces.map(face=>prepareOriginal(face)));
+       for(const face of faces)if(face.status==='fulfilled')evidence.push(face.value);
+       const failed=faces.find(face=>face.status==='rejected');if(failed?.status==='rejected')throw failed.reason;
        if(abort.signal.aborted)break;
-       patch(job.id,{prepared,faces:evidence.map(photo=>photo.file)});
-       const {images,numistaImages}=await prepareCoinIdentification(evidence[0],evidence[1]);const scope=await coinScope();
-       const result=await identifyCoin(scope,images,undefined,undefined,false,'',numistaImages);
-       patch(job.id,{status:'review',result,prepared,chosen:0,error:prepared.some(p=>p.status==='fallback')?'One or both cutouts failed. Originals are retained.':undefined});
+       patch(job.id,{faces:evidence.map(photo=>photo.file)});
+       // Both faces prepare concurrently; shared identification runs alongside cutouts.
+       const cuts=Promise.all(evidence.map(async photo=>{
+        const cut=await prepareLocalCoin(photo.file,abort.signal).catch((error:unknown):LocalCoinAttempt=>({status:'fallback',message:error instanceof Error?error.message:'Photo processing unavailable. Original retained.'}));
+        if(cut.status==='ready'){urls.current.add(cut.url);if(!alive.current)URL.revokeObjectURL(cut.url);}return cut;
+       }));
+       try{
+        const [{images,numistaImages},scope]=await Promise.all([prepareCoinIdentification(evidence[0],evidence[1]),account.scope?Promise.resolve(account.scope):coinScope()]);
+        const result=await identifyCoin(scope,images,undefined,undefined,false,'',numistaImages);
+        prepared.push(...await cuts);
+        patch(job.id,{status:'review',result,prepared,chosen:0,error:prepared.some(p=>p.status==='fallback')?'One or both cutouts failed. Originals are retained.':undefined});
+       }finally{if(!prepared.length)prepared.push(...await cuts);patch(job.id,{prepared});}
       }finally{for(const photo of evidence)URL.revokeObjectURL(photo.original);}
      }else{
       if(!job.result||!job.prepared)continue;
       patch(job.id,{status:'saving',saveStarted:true,error:undefined});
-      const scope=await coinScope(),candidate=job.result.candidates[job.chosen||0];
+      const scope=account.scope??await coinScope(),candidate=job.result.candidates[job.chosen||0];
       let archiveWarning='';
       const id=await saveCoin(scope,job.id,candidate,job.result.raw,job.result.specialistId,job.faces,undefined,undefined,undefined,message=>{archiveWarning=message;});
       const slots=job.prepared.flatMap((photo,index)=>photo.status==='ready'?[{index,photo,original:job.faces[index]}]:[]);
       let preparedWarning=slots.length<2?'Saved; one or both processed photos unavailable.':'';
       try{if(slots.length)await saveHooverStudio(scope,id,slots);}catch{preparedWarning='Originals saved; processed photos could not be linked.';}
       patch(job.id,{status:'saved',error:[archiveWarning,preparedWarning].filter(Boolean).join(' ')||undefined});
-      void qc.invalidateQueries({queryKey:['shared-coins']});void qc.invalidateQueries({queryKey:['account-coin-workspace']});
+      await refreshCollectionRecord(qc,scope,id).catch(()=>setMessage('Coins saved. Refresh your collection if recent changes are not yet visible.'));
      }
     }catch(error){patch(job.id,{status:'failed',error:error instanceof Error?error.message:'Could not complete this coin.'});}
    }
@@ -59,7 +70,7 @@ export default function BatchGallery(){
  return <div className="space-y-4"><Link className="text-sm text-primary" to="/app/identify">Back to scanner</Link><h1 className="text-2xl font-semibold">Batch gallery upload</h1><p className="text-sm text-muted-foreground">Select all your coin photos in obverse/reverse order. Review pairs before identifying them together.</p>
  <label className="secondary-button w-full cursor-pointer">Choose multiple photos<input className="sr-only" type="file" multiple accept="image/jpeg,image/png,image/webp,image/heic,image/heif" disabled={busy} onChange={e=>{add(Array.from(e.target.files||[]));e.target.value='';}}/></label>
  {message&&<p role="status">{message}</p>}
- {!!files.length&&<section className="panel p-3 space-y-2"><p className="font-medium">{files.length} images · {Math.floor(files.length/2)} complete pairs</p>{files.map((file,index)=><div className="flex items-center gap-2 text-sm" key={index}><GalleryPreview file={file}/><span className="min-w-0 flex-1 truncate">{index%2?'Reverse':'Obverse'} {Math.floor(index/2)+1}: {file.name}</span><button disabled={busy||index===0} aria-label={'Move '+file.name+' up'} onClick={()=>move(index,-1)}>↑</button><button disabled={busy||index===files.length-1} aria-label={'Move '+file.name+' down'} onClick={()=>move(index,1)}>↓</button><button disabled={busy} onClick={()=>setFiles(old=>old.filter((_,i)=>i!==index))}>Remove</button></div>)}<button className="primary-button w-full" disabled={busy||files.length<2} onClick={makePairs}>Confirm pairs</button>{files.length%2===1&&<p className="text-xs text-muted-foreground">The unpaired final photo will remain for the next upload.</p>}</section>}
+ {!!files.length&&<section className="panel p-3 space-y-2"><p className="font-medium">{files.length} images · {Math.floor(files.length/2)} complete pairs</p>{files.map((file,index)=><div className="flex items-center gap-2 text-sm" key={index}><GalleryPreview file={file}/><span className="min-w-0 flex-1 truncate">{index%2?'Reverse':'Obverse'} {Math.floor(index/2)+1}: {file.name}</span><button className="secondary-button min-h-11 min-w-11" disabled={busy||index===0} aria-label={'Move '+file.name+' up'} onClick={()=>move(index,-1)}>↑</button><button className="secondary-button min-h-11 min-w-11" disabled={busy||index===files.length-1} aria-label={'Move '+file.name+' down'} onClick={()=>move(index,1)}>↓</button><button className="secondary-button min-h-11" disabled={busy} onClick={()=>setFiles(old=>old.filter((_,i)=>i!==index))}>Remove</button></div>)}<button className="primary-button w-full" disabled={busy||files.length<2} onClick={makePairs}>Confirm pairs</button>{files.length%2===1&&<p className="text-xs text-muted-foreground">The unpaired final photo will remain for the next upload.</p>}</section>}
  {!!jobs.length&&<><div className="flex flex-wrap gap-2"><button className="primary-button" disabled={busy||!jobs.some(j=>j.status==='queued'||j.status==='failed'&&!j.saveStarted)} onClick={()=>void run('identify',jobs.filter(j=>j.status==='queued'||j.status==='failed'&&!j.saveStarted))}>Identify queued coins</button><button className="secondary-button" disabled={busy||!jobs.some(j=>j.status==='review')} onClick={()=>void run('save',jobs.filter(j=>j.status==='review'))}>Save reviewed coins</button></div>
  <p role="status" className="text-sm text-muted-foreground">{jobs.filter(j=>j.status==='saved').length} of {jobs.length} saved{busy?' · processing queue…':''}</p>
  {jobs.map((job,index)=><section className="panel p-4 space-y-3" key={job.id}><div className="flex justify-between gap-2"><h2 className="font-semibold">Coin {index+1}</h2><span className="text-sm capitalize text-primary">{job.status}</span></div><p className="text-xs text-muted-foreground">{job.faces.map(f=>f.name).join(' · ')}</p>{!job.prepared&&<div className="flex gap-2">{job.faces.map((file,i)=><GalleryPreview key={i} file={file}/>)}</div>}<div className="flex gap-2">{job.prepared?.map((p,i)=>p.status==='ready'?<img className="h-28 w-1/2 object-contain coin-photo-surface" key={i} src={p.url} alt={i?'Reverse':'Obverse'}/>:<span key={i} className="text-xs">Cutout unavailable</span>)}</div>

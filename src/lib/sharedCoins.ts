@@ -3,6 +3,7 @@ import { getBackend } from '@/lib/backend';
 import { ANALYSIS_IMAGE_LIMIT,isCollectionPhotoCopy,type NumistaAnalysisFace } from '@/lib/photography';
 import { nativeSwishClient, NATIVE_COIN_SPECIALISTS } from '@/lib/nativeSwishInventory';
 import {normalizeCoinCandidate,profileValuation,verifiedCatalogue,correctionFields,type Corrections} from '@/lib/coinProfile';
+import { coinQuantity, recordedCoinEstimate } from '@/lib/collectionValuation';
 export type RecordData = Record<string, unknown>;
 export const record = (v: unknown): RecordData => v && typeof v === 'object' && !Array.isArray(v) ? v as RecordData : {};
 export const specialists = NATIVE_COIN_SPECIALISTS;
@@ -119,10 +120,9 @@ export async function saveCoin(scope:Scope,id:string,candidate:RecordData,raw:Re
   const confidence=typeof candidate.confidence==='number'&&candidate.confidence>=0&&candidate.confidence<=1?candidate.confidence:0;
   const inserted=await sb.from('items').insert({id,tenant_id:scope.tenantId,canonical_title:String(candidate.title||candidate.canonicalTitle||candidate.denomination),description:String(candidate.description||''),specialist_id:specialistId,status:confidence>=0.5?'identified':'review_required',disposition_decision:'pending',condition:'Used',identification_confidence:confidence,identification_source:'detected',media:[],tags:['numispath'],acquired_cost:0,weight_grams:weight??null,dimensions_mm:diameter?{diameter}:{},material:String(candidate.metal||candidate.alloy||''),country_of_origin:String(candidate.country||''),denomination:String(candidate.denomination||''),catalogue_number:String(candidate.reference||''),attributes:{...candidate,_numispath_profile:{version:1,valuation:valuation??null},source_scan:{confirmed_candidate:candidate,all_candidates:raw,confirmed_at:new Date().toISOString()}},warnings:confidence<0.5?['Identification confidence is low; manual review required.']:[]}).select('id').single();fail(inserted.error);
  }
- const urls:string[]=[];
- for(let i=0;i<files.length;i++){await verifyScope(scope);const file=files[i],ext=file.type==='image/png'?'png':file.type==='image/webp'?'webp':'jpg';const path=id+'/'+(i+1)+'_'+(i===0?'obverse':'reverse')+'.'+ext;
-  const uploaded=await sb.storage.from('item-images').upload(path,file,{upsert:true,contentType:file.type});fail(uploaded.error);urls.push(sb.storage.from('item-images').getPublicUrl(path).data.publicUrl);
- }
+ const urls=await Promise.all(files.map(async(file,i)=>{await verifyScope(scope);const ext=file.type==='image/png'?'png':file.type==='image/webp'?'webp':'jpg';const path=id+'/'+(i+1)+'_'+(i===0?'obverse':'reverse')+'.'+ext;
+  const uploaded=await sb.storage.from('item-images').upload(path,file,{upsert:true,contentType:file.type});fail(uploaded.error);return sb.storage.from('item-images').getPublicUrl(path).data.publicUrl;
+ }));
  await verifyScope(scope);
  const updated=await sb.from('items').update({media:urls}).eq('tenant_id',scope.tenantId).eq('id',id).select('id').single();fail(updated.error);return id;
 }
@@ -186,9 +186,8 @@ async function verifyCollectorFile(file:Blob,hash:string){
 async function linkCollectorOriginals(scope:Scope,id:string,files:Blob[],hashes:string[]){
  const sb=getBackend(),storage=sb.storage.from('item-images');
  const before=await collectorPhotoRow(scope,id,hashes);
- const urls:string[]=[];
- for(let i=0;i<files.length;i++){
-  const file=files[i],path=id+'/originals/'+collectorFilename(file,hashes[i],i);
+ const urls=await Promise.all(files.map(async(file,i)=>{
+  const path=id+'/originals/'+collectorFilename(file,hashes[i],i);
   await verifyCollectorFile(file,hashes[i]);await verifyScope(scope);
   const url=storage.getPublicUrl(path).data.publicUrl;
   if(!Array.isArray(before.media)||!before.media.includes(url)){
@@ -199,8 +198,8 @@ async function linkCollectorOriginals(scope:Scope,id:string,files:Blob[],hashes:
   // a separate authenticated storage SELECT policy on public objects.
   const response=await fetch(url,{cache:'no-store'});
   if(!response.ok||await collectorHash(await response.blob())!==hashes[i])throw new Error('Display photo readback failed.');
-  urls.push(url);
- }
+  return url;
+ }));
  const row=await collectorPhotoRow(scope,id,hashes);
  if(JSON.stringify(row.media)!==JSON.stringify(urls)){
   if(!Array.isArray(row.media)||row.media.some((url:unknown)=>!urls.includes(String(url))))throw new Error('Existing photo association changed; no photos overwritten.');
@@ -211,16 +210,16 @@ async function linkCollectorOriginals(scope:Scope,id:string,files:Blob[],hashes:
  if(JSON.stringify(final.media)!==JSON.stringify(urls))throw new Error('Coin photos could not be verified. Retry the same capture.');
 }
 async function archiveCollectorOriginals(scope:Scope,id:string,files:Blob[],hashes:string[]){
- const sb=getBackend(),storage=sb.storage.from('item-originals'),archives:Record<string,unknown>[]=[];
- for(let i=0;i<files.length;i++){
-  const file=files[i],slot=i===0?'obverse':'reverse',path=id+'/'+collectorFilename(file,hashes[i],i);
+ const sb=getBackend(),storage=sb.storage.from('item-originals');
+ const archives=await Promise.all(files.map(async(file,i)=>{
+  const slot=i===0?'obverse':'reverse',path=id+'/'+collectorFilename(file,hashes[i],i);
   await verifyScope(scope);
   const upload=await storage.upload(path,file,{contentType:file.type,upsert:false});
   if(upload.error&&!/already exists|duplicate/i.test(upload.error.message))throw new Error('Photos linked; private archive upload failed: '+upload.error.message);
   const existing=await storage.download(path);
   if(existing.error||!existing.data||await collectorHash(existing.data)!==hashes[i])throw new Error('Photos linked; private archive readback failed.');
-  archives.push({slotId:slot,path,hash:hashes[i],contentType:file.type,bytes:file.size});
- }
+  return {slotId:slot,path,hash:hashes[i],contentType:file.type,bytes:file.size};
+ }));
  const row=await collectorPhotoRow(scope,id,hashes);
  const linked=await sb.from('items').update({attributes:{...record(row.attributes),_original_archives:archives,_numis_collection:{...record(record(row.attributes)._numis_collection),archive_status:'verified'}}}).eq('tenant_id',scope.tenantId).eq('id',id).eq('updated_at',row.updated_at).select('id').maybeSingle();fail(linked.error);
  if(!linked.data)throw new Error('Photos linked; private archive association changed. Retry the same capture.');
@@ -255,13 +254,25 @@ export async function recoverCollectorPhotos(scope:Scope,id:string,supplied:File
  await linkCollectorOriginals(scope,id,files,hashes);
 }
 
+/** Cabinet projection excludes original scan responses, archives and private backup hashes. */
+const CABINET_COLUMNS='id,tenant_id,specialist_id,canonical_title,created_at,updated_at,status,quantity,material,country_of_origin,denomination,catalogue_number,valuation_low,valuation_mid,valuation_high,acquired_cost,media,valuation_currency:attributes->>valuation_currency,profile_valuation:attributes->_numispath_profile->valuation,corrections:attributes->_numispath_profile->corrections->fields,refined_candidate:attributes->_numispath_profile->refinement->candidate,candidate:attributes->source_scan->confirmed_candidate,hoover:attributes->_numispath_pixel_hoover,smart:attributes->_smart_studio_images,transfer:attributes->_numispath_transfer,legacy_valuation:attributes->valuation,recommendation:attributes->recommendation';
+// Summary projection omits comparables, raw identification and all photographs.
+const SUMMARY_COLUMNS='id,quantity,valuation_low,valuation_mid,valuation_high,currency:attributes->>valuation_currency,corrections:attributes->_numispath_profile->corrections->fields,profile_low:attributes->_numispath_profile->valuation->valuationLow,profile_mid:attributes->_numispath_profile->valuation->valuationMid,profile_high:attributes->_numispath_profile->valuation->valuationHigh,profile_currency:attributes->_numispath_profile->valuation->currency,profile_success:attributes->_numispath_profile->valuation->success,profile_unavailable:attributes->_numispath_profile->valuation->data_unavailable,profile_nested:attributes->_numispath_profile->valuation->valuation,profile_factors:attributes->_numispath_profile->valuation->recommendation->keyFactors,legacy_valuation:attributes->valuation->valuation,legacy_low:attributes->valuation->valuationLow,legacy_mid:attributes->valuation->valuationMid,legacy_high:attributes->valuation->valuationHigh,legacy_currency:attributes->valuation->currency,legacy_success:attributes->valuation->success,legacy_unavailable:attributes->valuation->data_unavailable,legacy_factors:attributes->valuation->recommendation->keyFactors,factors:attributes->recommendation->keyFactors';
+function summaryAttributes(row:RecordData):RecordData {
+ const valuation=(prefix:string,nested:unknown)=>({valuationLow:row[prefix+'_low'],valuationMid:row[prefix+'_mid'],valuationHigh:row[prefix+'_high'],currency:row[prefix+'_currency'],success:row[prefix+'_success'],data_unavailable:row[prefix+'_unavailable'],recommendation:{keyFactors:row[prefix+'_factors']},...(Object.keys(record(nested)).length?{valuation:nested}:{})});
+ const profilePresent=['profile_low','profile_mid','profile_high','profile_currency','profile_success','profile_unavailable','profile_nested'].some(key=>row[key]!=null);
+ return {valuation_currency:row.currency,valuation:valuation('legacy',row.legacy_valuation),recommendation:{keyFactors:row.factors},_numispath_profile:{valuation:profilePresent?valuation('profile',row.profile_nested):null,corrections:{fields:row.corrections}}};
+}
+function cabinetAttributes(row:RecordData):RecordData {
+ return {valuation_currency:row.valuation_currency??row.currency,valuation:row.legacy_valuation,recommendation:row.recommendation,_numispath_profile:{valuation:row.profile_valuation,corrections:{fields:row.corrections},refinement:{candidate:row.refined_candidate}},source_scan:{confirmed_candidate:row.candidate},_numispath_pixel_hoover:row.hoover,_smart_studio_images:row.smart,_numispath_transfer:row.transfer};
+}
 /** Bounded collector reads; existing seller canonical inventory remains untouched. */
 export async function readCollectorPage(scope:Scope,offset:number,limit=40):Promise<CoinEntry[]> {
  if(!scope.collector||!Number.isSafeInteger(offset)||offset<0||!Number.isSafeInteger(limit)||limit<1||limit>100)throw new Error('Verified collector and bounded page required.');
  await verifyScope(scope);
- const page=await getBackend().from('items').select('*').eq('tenant_id',scope.tenantId).in('specialist_id',[...NUMISPATH_COIN_SPECIALISTS]).order('created_at',{ascending:false}).order('id',{ascending:false}).range(offset,offset+limit-1).abortSignal(deadline());
+ const page=await getBackend().from('items').select(CABINET_COLUMNS).eq('tenant_id',scope.tenantId).in('specialist_id',[...NUMISPATH_COIN_SPECIALISTS]).order('created_at',{ascending:false}).order('id',{ascending:false}).range(offset,offset+limit-1).abortSignal(deadline());
  fail(page.error);
- const rows=(page.data||[]).map(item=>{if(item.tenant_id!==scope.tenantId||typeof item.id!=='string'||!NUMISPATH_COIN_SPECIALISTS.includes(item.specialist_id))throw new Error('Coin collection scope mismatch.');return {id:item.id,tab:'stock',item,listing:{},sortAt:String(item.created_at||'')};});
+ const rows:CoinEntry[]=(page.data||[]).map(projected=>{const item=record(projected);if(item.tenant_id!==scope.tenantId||typeof item.id!=='string'||!(NUMISPATH_COIN_SPECIALISTS as readonly unknown[]).includes(item.specialist_id))throw new Error('Coin collection scope mismatch.');return {id:item.id,tab:'stock',item:{...item,attributes:cabinetAttributes(item)},listing:{},sortAt:String(item.created_at||'')};});
  await verifyScope(scope);return rows;
 }
 export async function readCollectorDetail(scope:Scope,id:string):Promise<CoinEntry|null>{
@@ -289,20 +300,27 @@ export async function deleteCollectorCoin(scope:Scope,id:string):Promise<void>{
  if(await readCollectorDetail(scope,id))throw new Error('Deletion readback failed.');
 }
 
-export async function readCollectorHome(scope:Scope){
+export async function readCollectorSummary(scope:Scope){
  if(!scope.collector)throw new Error('Verified collector required.');
  await verifyScope(scope);
- let count=0;const estimates:Record<string,number>={};
- const sb=getBackend();
- // Exact totals use narrow value/quantity metadata only, never original images or scan payloads.
- for(let offset=0;;offset+=100){
-  const page=await sb.from('items').select('id,quantity,valuation_mid,currency:attributes->>valuation_currency').eq('tenant_id',scope.tenantId).in('specialist_id',[...NUMISPATH_COIN_SPECIALISTS]).order('id',{ascending:true}).range(offset,offset+99).abortSignal(deadline());
+ const sb=getBackend();let count=0;const estimates:Record<string,number>={};
+ // Totals never download originals or scan histories, and never block the recent-photo query.
+ let recordCount:number|undefined;
+ for(let offset=0;;){
+  const page=await sb.from('items').select(SUMMARY_COLUMNS,{count:offset===0?'exact':undefined}).eq('tenant_id',scope.tenantId).in('specialist_id',[...NUMISPATH_COIN_SPECIALISTS]).order('id',{ascending:true}).range(offset,offset+999).abortSignal(deadline());
   fail(page.error);const rows=page.data||[];
-  for(const row of rows){const quantity=typeof row.quantity==='number'&&Number.isSafeInteger(row.quantity)&&row.quantity>0?row.quantity:1;count+=quantity;if(typeof row.valuation_mid==='number'&&Number.isFinite(row.valuation_mid)&&row.valuation_mid>=0){const currency=typeof row.currency==='string'&&/^[A-Z]{3}$/.test(row.currency)?row.currency:'Currency unknown';estimates[currency]=(estimates[currency]||0)+row.valuation_mid*quantity;}}
-  if(rows.length<100)break;
+  if(offset===0&&typeof page.count==='number')recordCount=page.count;
+  for(const projected of rows){const row=record(projected),quantity=coinQuantity(row),estimate=recordedCoinEstimate({...row,attributes:summaryAttributes(row)});count+=quantity;if(estimate.value!==undefined){const currency=estimate.currency||'Currency unknown';estimates[currency]=(estimates[currency]||0)+estimate.value*quantity;}}
+  offset+=rows.length;
+  if(recordCount!==undefined&&offset>=recordCount)break;
+  if(!rows.length){if(recordCount!==undefined&&offset<recordCount)throw new Error('Collection changed while totals were loading. Retry totals.');break;}
  }
- const recent=await readCollectorPage(scope,0,2);await verifyScope(scope);
- return {count,estimates,recent};
+ await verifyScope(scope);return {count,estimates,recent:[] as CoinEntry[]};
+}
+/** Compatibility entry point for callers that require both; UI uses independent queries. */
+export async function readCollectorHome(scope:Scope){
+ const [summary,recent]=await Promise.all([readCollectorSummary(scope),readCollectorPage(scope,0,2)]);
+ return {...summary,recent};
 }
 
 /** Owner-scoped profile correction/refinement; preserve original scan, media and all other attributes. */
@@ -317,7 +335,7 @@ export async function updateCoinProfile(scope:Scope,id:string,patch:{corrections
   for(const key of correctionFields){const v=patch.corrections[key];if(typeof v!=='string')continue;if(v.length>4000)throw new Error('Correction is too long.');if(v.trim())fields[key]=v.trim();else delete fields[key];}
   for(const key of ['weight','diameter','valuation'] as const){if(fields[key]&&(!Number.isFinite(Number(fields[key]))||Number(fields[key])<=0))throw new Error('Enter positive numeric measurements and valuation.');}
   if(fields.currency)fields.currency=fields.currency.toUpperCase();
-  if(fields.valuation&&!/^[A-Z]{3}$/.test(fields.currency||''))throw new Error('Enter a three-letter currency for your valuation.');
+  if((fields.valuation||fields.currency)&&!/^[A-Z]{3}$/.test(fields.currency||''))throw new Error('Enter a three-letter currency for your valuation.');
   next={...next,corrections:{fields,source:'collector',at:new Date().toISOString()}};
  }
  if(patch.refinement)next={...next,refinement:{...patch.refinement,source:'SWISH identification',at:new Date().toISOString()}};

@@ -1,6 +1,65 @@
 # NumisPath — consolidation and launch-readiness report
 
-Date: 16 December 2026. Release decision: **P0 NOT ACCEPTED — do not distribute QR codes as a fully operational free service yet.**
+Updated: 23 December 2026. Release decision: **Production acceptance remains pending. Source implementation is not deployment or device verification.**
+
+## Collection speed, currency and checklist completion — 23 December
+
+Implemented in the current frontend:
+
+- Collector browsing uses 40-record metadata projections instead of complete scan histories; verified prepared PNG thumbnails are preferred and photographs lazy-load. Legacy coins without thumbnails still require a processed image or original fallback; no claim that every legacy image is now compact.
+- Home requests true quantity/value totals and two recent coins independently. Summary reads exclude photographs, raw scan histories and comparable-sales lists, request up to 1,000 records, and advance by the actual returned row count to accommodate lower server caps. Home and Identify do not wait for full inventory. Existing sellers retain the unchanged canonical inventory path; paging improvements apply to private collectors.
+- Collection query data stays in memory for up to 30 minutes, fresh for five minutes, scoped by user and tenant. URL filters/view/sort and list/scroll position are restored within this session. Account changes clear cached private data; navigation cleanup cannot recreate another account's position state. There is no IndexedDB/localStorage private inventory cache, service-worker private cache or indefinite offline persistence.
+- Verified add/edit/delete readbacks patch the existing collector cache, quantity count and currency-grouped totals instead of refetching the whole collection. Repeated same-record updates are idempotent; the latest cached version takes precedence over stale component snapshots. Auth/workspace checks reject late updates after sign-out.
+- A durable original-pair save no longer waits for optional market research or processed-photo linking. Optional work continues afterward with a scoped single-record cache refresh. Batch face preparation overlaps shared identification; failed jobs retain stable capture IDs for individual retries.
+- Explicit saved currencies and matching labelled valuation ranges repair legacy missing-currency amounts. No country, locale or account setting is used to invent a currency. Unavailable/insufficient evidence is rejected, unrelated amounts cannot borrow a historical currency, and currency groups are never converted or combined.
+- Missing-currency coins have a review filter and direct correction form using React Hook Form/zod. Confirming a three-letter currency updates the existing profile, detail display and collection totals without converting the amount. Corrections remain labelled as collector input.
+- `/live` displays **18 code tasks implemented** separately from the unchanged manual production checklist. Its download includes both lists; existing v2 manual operator entries are preserved. No production checkbox, section sign-off, pricing decision or legal approval is automatically set. QR/phone tests, segmentation acceptance, two-account tests and live end-to-end persistence must still be performed.
+
+Added/updated regression suites: `collection-cache-valuation.test.mjs`, `collection-summary.test.mjs`, `launch-progress.test.mjs`, query-context compatibility and checklist/browser source checks. They cover currency evidence, unavailable values, manual corrections, pagination offsets, idempotent mutation deltas and late-account protection. Existing CI discovers them via `node --test scripts/test/*.test.mjs`.
+
+**Execution status:** this editor has no test runner, build runner, Git push or deployment tool. Tests and build were not executed; no passing result or performance benchmark is claimed. Preview network inspection returned no requests, so actual timings/payloads remain unmeasured. No backend was provisioned, no SQL/functions were deployed, no Stripe changes were made and no eBay listings were published.
+
+Run the commands below, then measure authenticated mobile journeys with 250 and 1,000+ genuine coins. Verify first-page usability, cached return, camera start and ordinary-coin workflow against the owner's targets; record actual timings and the deployed revision before signing off.
+
+## Current release preparation
+
+- `vite.config.ts` now uses the release-asset plugin. `npx vite build` and the restored `scripts/build-numispath.mjs` entry point build the actual workspace shown in OnSpace. The former pinned-source builder is archived as `scripts/build-legacy-numispath.mjs`, is not invoked by default, and is not a verified alternative release path. No second frontend is fetched for the current release.
+- Builds emit `numispath-source.json` with a source-derived fingerprint/build ID, available Git revision and dirty-worktree status, shared backend origin, photo-engine version and hashes for the emitted HTML, JavaScript, CSS and generated deployment files. `.env` contents are excluded. A fingerprint is not a signed release or proof of GitHub Actions success. Missing Git metadata stays unknown.
+- `/photo-engine.json` is emitted from the source versions and tied to the same build ID. The existing read-only public marker is overridden in generated build output, not edited.
+- The build also emits a public sitemap, private-path robots exclusions, manifest/icon, SPA fallback and host header configuration. `_headers` and `_redirects` are host-specific inputs; presence in an artifact does not establish enforcement on OnSpace or another host.
+- `/live` starts with no approvals, does not migrate unsupported v1 approvals, gates section approval on every task and stores only manual operator entries on that browser. Its download identifies entries as manual evidence. The checklist is not tied to a revision; repeat it for every release and retain the tested revision with the downloaded record.
+- CI now runs source tests, TypeScript, `npx vite build`, local release verification and desktop/mobile Chromium plus mobile WebKit smoke checks against `vite preview`. It retains a revision-labelled build artifact on success and browser diagnostics when available. Browser tests do not submit registrations or mutate live inventory.
+- **No tests, builds, GitHub Actions runs, fresh accounts, live storage checks or deployments were executed or verified by this editor.** The existing SWISH backend, authentication, entitlements and production segmentation are unchanged by this release-preparation pass.
+
+### Build, test and publish sequence
+
+Run from the exported/connected project with its synchronized dependencies:
+
+```sh
+node --test scripts/test/*.test.mjs
+npx tsc --noEmit -p tsconfig.app.json
+npx vite build
+node scripts/verify-launch.mjs
+npx playwright install --with-deps chromium webkit
+npx playwright test -c scripts/launch-playwright.config.mjs
+```
+
+The last command starts the built preview at port 4173 when `NUMISPATH_BASE_URL` is unset. Any failure blocks approval; a skipped real-workbook test is not acceptance. Resolve package/lock synchronization through the platform rather than replacing the shared backend.
+
+1. In GitHub, check the actual current main SHA and the completed Actions run for that exact SHA. Retain its `numispath-dist-<SHA>` artifact. This editor has not verified repository synchronization or that run.
+2. Complete the live account, tenant-isolation, capacity, storage, deletion, legal/operator-contact and physical-phone tests listed below; record failures as blockers. Import commits and new premium payments remain unavailable. A limited public-tools release needs an explicit owner decision and accurate capability disclosures.
+3. Use the project's top-right **Publish** control. For `numispath.com`, choose **Add Existing Domain** and use only the DNS values supplied by OnSpace. Do not replace SWISH auth redirect allow-lists or other product settings; add approved callback/recovery origins through the existing backend administration workflow.
+4. Against the checked build run:
+
+```sh
+node scripts/verify-launch.mjs --url=https://numispath.com
+NUMISPATH_BASE_URL=https://numispath.com npx playwright test -c scripts/launch-playwright.config.mjs
+```
+
+The verifier fails on stale/missing markers, changed assets, inconsistent photo markers, wrong deep-link entry scripts and missing checked HTTP policies. It compares served bundle bytes, not just homepage wording. A pass is build-integrity evidence only, not account/legal/camera acceptance or deployment provenance. Host policies and HTTPS must actually be enforced; configure them through the host if `_headers` is ignored. Header checks do not replace a full CSP/security review.
+5. Repeat the real phone/printed-QR collector journey on the published URL and sign off `/live` for that tested revision. Do not declare full collection launch acceptance from frontend source or an artifact alone.
+
+The remainder records prior consolidation findings, updated where the current source differs; historical repository hashes are not current-main evidence.
 
 This report describes source changes, not verified production deployment. No replacement backend, authentication service, identification engine, Stripe account or inventory database has been created. Neither SWISH repository was modified.
 
@@ -29,7 +88,7 @@ This report describes source changes, not verified production deployment. No rep
 - Uses the existing SWISH Supabase-compatible singleton and `swish_auth` storage key; no duplicate login system.
 - React Hook Form / zod registration and login fields, verification resend, forgotten-password and dedicated reset route.
 - Recovery uses the centralized auth state. Existing SWISH credentials are accepted by the same sign-in service; live non-admin verification is still required.
-- Registration metadata is NumisPath-specific, **never a membership grant**. Free registration remains explicitly disabled until the existing shared backend enforces NumisPath-only access, tenant creation and capacity without granting other niches.
+- Registration metadata is NumisPath-specific, **never a membership grant**. Current source exposes genuine signup with email verification and validates collector membership through the existing `swish_numis_collector_account` RPC. `freeRegistrationVerified` remains false as an evidence flag, not a signup-disable switch. Live product-specific access, tenant creation and capacity acceptance are still required; no backend membership changes were made here.
 - Welcome page offers identify first coin, import collection and explore; no compulsory tutorial, eBay connection or payment.
 - Account UI reports genuine current membership state and retains existing subscriptions. Payment and destructive account-deletion controls remain disabled; no unverified endpoint is called.
 
@@ -57,15 +116,15 @@ This report describes source changes, not verified production deployment. No rep
 - Positioning guide, manual capture, capability-based continuous focus / torch / hardware zoom, device-camera and library fallbacks, obverse/reverse sequence, stream cleanup and route/modal focus handling.
 - Identification begins after both originals arrive. Existing local preparation starts independently for each face; the original is used for the shared identification request.
 - DOM image decoding fallback avoids requiring createImageBitmap on Safari. Parent retains original object URLs across results and manages cleanup.
-- **No claim that a verified production NumisEdge replacement is available:** current source labels NumisEdge 0.5.0 experimental. The existing protected Pixel Hoover 1.8.0 production adapter remains unchanged rather than silently reverting or substituting an unverified experiment. Its result is composited on white for display / combined export; originals and transparent prepared assets remain separate.
+- **No claim that a verified production NumisEdge replacement is available:** NumisEdge and the frozen-Hoover lab remain separate experiments. The current studio version is derived from `src/lib/pixelhoover/studio.ts` and the local adapter, rather than asserted from older documentation. Existing production segmentation, transparent prepared assets, original photographs and separate display/export choices are preserved.
 - Rim accuracy, shadows, ancient-coin retention and real mobile camera operation require real-photo inspection. No accuracy or timing benchmark is claimed.
 
 ## Existing backend functions and contracts reused
 
 Unchanged existing adapters use:
 
-- Authentication: signInWithPassword, signUp (gated), resend signup verification, resetPasswordForEmail, updateUser for recovery, local signOut.
-- Tenant / membership: `tenants`, `swish-check-subscription`, `swish_is_platform_owner` fallback, `swish_open_module`, `swish_current_module`.
+- Authentication: signInWithPassword, signUp with email verification, verifyOtp, resend signup verification, resetPasswordForEmail, updateUser for recovery, local signOut.
+- Tenant / membership: `swish_numis_collector_account`, `tenants`, `swish-check-subscription`, `swish_is_platform_owner` fallback, `swish_open_module`, `swish_current_module`. Server authorization remains authoritative.
 - Inventory: `swish_inventory_tab_counts`, `swish_inventory_canonical_rows`, existing `items` original save path and CAS metadata association.
 - Identification: `swish-identify` / `swish-islamic-identify`; market evidence: `swish-market-value`.
 - Existing photo asset storage: `item-images`; existing local preparation/metadata link only.
@@ -81,15 +140,15 @@ The available editor Cloud provisioning tool would create/initialize a backend a
 3. Private storage: current adapters obtain `/storage/v1/object/public/item-images/` URLs. Tenant row filters do not make those images private. Audit bucket visibility and object policies, provide authenticated/signed read contracts compatible with existing SWISH, and approve any cross-platform migration. Do not claim current public URLs are private.
 4. Import contract: authenticated server preview/commit keyed by tenant + source + stable specimen key, atomic all-or-nothing capacity/validation checks, unique database constraint for idempotency, original source fields / authoritative N# metadata, quantity policy and no listing creation. Import receipts must record inserted permanent item IDs. Safe rollback may remove only unchanged/import-owned records with no subsequent photos, edits or listing/order links; fail closed otherwise. A browser read-before-insert loop is insufficient.
 5. Account deletion: verified shared-account deletion/export/retention process; disclose other product implications. Operator support contact and legal documents approved.
-6. Auth redirects and delivery: add exact existing-backend allow-list entries for `https://numispath.com/login`, `/reset-password`, and approved www equivalents / preview origins. Verify required confirmation email templates and delivery. Do not replace existing SWISH allow-lists or production OAuth domains.
+6. Auth redirects and delivery: add exact existing-backend allow-list entries for `https://numispath.com/auth/callback`, `https://numispath.com/auth/recovery`, existing login/reset routes as needed, and approved www equivalents / preview origins. Verify required confirmation email templates and delivery. Do not replace existing SWISH allow-lists or production OAuth domains.
 7. Real NumisEdge release selection and device photo acceptance: owner must identify the proven latest photographic implementation and provide its release/fixtures. Do not integrate experimental 0.5.0 as if commercially verified.
 
-`src/constants/launch.ts` keeps free registration, import commits, private-storage assertion and payments closed until these conditions have genuine evidence. These switches are UI controls only, not authorization. Flipping a boolean alone does not complete the backend.
+`src/constants/launch.ts` records unverified registration/storage/legal acceptance and keeps import commits and payments unavailable until their contracts are ready. These switches are UI controls only, not authorization. Flipping a boolean alone does not complete the backend.
 
 ## Tests supplied, not executed in this session
 
 - `scripts/test/transfer.test.mjs`: repeated headers, quoted/multiline CSV, reference validation, quantities, repeat previews, identical occurrences and **synthetic** 86-row / 84-reference / 33-column structural regression. This is not the real KeenOnCoins workbook and not live import idempotency acceptance.
-- `scripts/browser/launch.spec.mjs` + `scripts/launch-playwright.config.mjs`: public routes, disabled unverified registration/import, CSV preview, anonymous auth redirect and responsive overflow; optional actual workbook preview when provided.
+- `scripts/browser/launch.spec.mjs` + `scripts/launch-playwright.config.mjs`: public routes and real signup-form availability without submitting registrations, disabled import commit, CSV preview, anonymous auth redirect, manual checklist persistence and responsive overflow; optional actual workbook preview when provided.
 - Existing Node and photographic suites remain. No test run, lint, type-check or build result is claimed.
 
 Run in the exported project:
@@ -97,8 +156,9 @@ Run in the exported project:
 ```
 node --test scripts/test/*.test.mjs
 npx tsc --noEmit -p tsconfig.app.json
-npm run build
-npx playwright install chromium webkit
+npx vite build
+node scripts/verify-launch.mjs
+npx playwright install --with-deps chromium webkit
 NUMISPATH_BASE_URL=https://numispath.com NUMISPATH_NUMISTA_WORKBOOK=/secure/path/KeenOnCoins_export.xlsx npx playwright test -c scripts/launch-playwright.config.mjs
 ```
 

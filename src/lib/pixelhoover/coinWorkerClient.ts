@@ -1,14 +1,15 @@
-import type { CoinWorkerRequest, CoinWorkerResponse } from '../../workers/coinWorker';
+import type { CoinWorkerRequest, CoinWorkerResponse } from '@/workers/coinWorker';
 /** Transfers ownership of the image data. On failure, re-decode the original Blob;
  * do not retain a second full-resolution RGBA allocation on the happy path. */
 export function runCoinWorker(raster:ImageData,signal:AbortSignal):Promise<CoinWorkerResponse>{
  return new Promise((resolve,reject)=>{
   let worker:Worker|undefined,done=false,timer:ReturnType<typeof setTimeout>|undefined;
   const finish=(value?:CoinWorkerResponse,error?:Error)=>{
-   if(done)return;done=true;clearTimeout(timer);signal.removeEventListener('abort',abort);worker?.terminate();
+   if(done)return;done=true;clearTimeout(timer);signal.removeEventListener('abort',abort);
+   if(worker){worker.onmessage=null;worker.onerror=null;worker.onmessageerror=null;worker.terminate();}
    if(error)reject(error);else resolve(value!);
   };
-  const abort=()=>finish(undefined,new Error('Photo preparation cancelled.'));
+  const abort=()=>finish(undefined,new DOMException('Photo preparation cancelled.','AbortError'));
   signal.addEventListener('abort',abort,{once:true});
   try{
    if(signal.aborted){abort();return;}
@@ -18,7 +19,12 @@ export function runCoinWorker(raster:ImageData,signal:AbortSignal):Promise<CoinW
    worker.onmessage=({data}:MessageEvent<CoinWorkerResponse>)=>{
     if(!data||typeof data!=='object'){finish(undefined,new Error('Invalid worker output.'));return;}
     if(data.requestId!==requestId)return;
-    if(!data.result||typeof data.durationMs!=='number'){finish(undefined,new Error('Invalid worker output.'));return;}
+    if(!data.result||typeof data.result.ok!=='boolean'||!Number.isFinite(data.durationMs)||data.durationMs<0){finish(undefined,new Error('Invalid worker output.'));return;}
+    const result=data.result;
+    if(result.ok){
+     const valid=Number.isInteger(result.width)&&Number.isInteger(result.height)&&result.width>=32&&result.width<=512&&result.width===result.height&&result.pixels instanceof Uint8ClampedArray&&result.pixels.length===result.width*result.height*4&&result.geometry&&Array.isArray(result.geometry.croppedPolygon)&&result.geometry.croppedPolygon.length>=3&&result.geometry.croppedPolygon.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y))&&Number.isFinite(result.geometry.croppedCentroid?.x)&&Number.isFinite(result.geometry.croppedCentroid?.y);
+     if(!valid){finish(undefined,new Error('Invalid protected coin output.'));return;}
+    }else if(typeof result.reason!=='string'){finish(undefined,new Error('Invalid worker output.'));return;}
     finish(data);
    };
    worker.onerror=()=>finish(undefined,new Error('Worker could not start.'));

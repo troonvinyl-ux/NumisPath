@@ -33,7 +33,7 @@ test('collector home and collection have a compact mobile scan-first layout',()=
  assert.match(overview,/to="\/app\/identify"/);
  assert.match(layout,/aria-label="Quick navigation"/);
  assert.match(layout,/to="\/app\/identify"/);
- assert.match(collection,/useState<'grid'\|'list'>\('list'\)/);
+ assert.match(collection,/params\.get\('view'\)==='grid'\?'grid':'list'/);
  assert.doesNotMatch(collection,/Your private virtual coin cabinet|every recorded detail/);
  assert.doesNotMatch(statistics,/Totals use recorded per-unit|Distinct referenced types|Currency not recorded/);
  assert.match(statistics,/<details/);

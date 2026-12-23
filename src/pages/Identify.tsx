@@ -5,7 +5,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { combinePhotos,prepareCoinIdentification,isCollectionPhotoCopy,type PhotoEvidence } from '@/lib/photography';
 import NumisSharedScan from '@/components/features/NumisSharedScan';
 import IdentificationCapture from '@/components/features/IdentificationCapture';
-import { coinScope,identifyCoin,valueCoin,saveCoin,saveHooverStudio,type RecordData,type Scope } from '@/lib/sharedCoins';
+import { coinScope,identifyCoin,valueCoin,saveCoin,saveHooverStudio,updateCoinProfile,type RecordData,type Scope } from '@/lib/sharedCoins';
+import { refreshCollectionRecord } from '@/lib/refreshCollectionRecord';
 import { useCoinStudio } from '@/hooks/useCoinStudio';
 import CoinResult from '@/components/features/CoinResult';
 import { canAutoValue } from '@/lib/coinResultPresentation';
@@ -46,10 +47,19 @@ export default function Identify(){
  const another=()=>{reset();setManualTitle('');setFront(undefined);setBack(undefined);setWeight('');setDiameter('');setCaptureKey(k=>k+1);autoAttempt.current='';setCameraFace('Obverse');setCameraOpen(true);};
  const save=()=>run('Saving…',async()=>{
   if(!candidate||!result||!attempt.current)return;const capture=attempt.current;setStartedSave(true);
-  const completedValuation=valuation??await pendingValuation.current;
-  const id=await saveCoin(capture.scope,capture.id,candidate,result.raw,result.specialistId,capture.files,capture.weight,capture.diameter,completedValuation,message=>{toast.warning(message);}),settled=await Promise.all([frontStudio.settle(capture.files[0]),backStudio.settle(capture.files[1])]);
-  try{const slots=settled.flatMap((photo,index)=>photo?.status==='ready'?[{index,photo,original:capture.files[index]}]:[]);if(slots.length)await saveHooverStudio(capture.scope,id,slots);if(slots.length<2)setStudioLink('Originals saved. One or both prepared photographs were unavailable.');}catch{setStudioLink('Originals saved. Prepared photographs could not be linked.');}
-  if(!alive.current)return;setSaved(id);await query.invalidateQueries({queryKey:['shared-coins']});await query.invalidateQueries({queryKey:['account-coin-workspace']});toast.success('Added to collection.');
+  // Optional market research and cutout linking must not delay a durable original-pair save.
+  const completedValuation=valuation,lateValuation=pendingValuation.current;
+  const id=await saveCoin(capture.scope,capture.id,candidate,result.raw,result.specialistId,capture.files,capture.weight,capture.diameter,completedValuation,message=>{toast.warning(message);});
+  await refreshCollectionRecord(query,capture.scope,id).catch(()=>toast.warning('Coin saved. Refresh your collection if it is not yet visible.'));
+  if(alive.current){setSaved(id);toast.success('Added to collection.');}
+  void (async()=>{
+   const settled=await Promise.all([frontStudio.settle(capture.files[0]),backStudio.settle(capture.files[1])]);
+   const slots=settled.flatMap((photo,index)=>photo?.status==='ready'?[{index,photo,original:capture.files[index]}]:[]);
+   if(slots.length)await saveHooverStudio(capture.scope,id,slots);
+   if(alive.current&&attempt.current===capture&&slots.length<2)setStudioLink('Originals saved. One or both prepared photographs were unavailable.');
+   if(capture.scope.collector&&!completedValuation&&lateValuation){const value=await lateValuation;if(value)await updateCoinProfile(capture.scope,id,{valuation:value});}
+   await refreshCollectionRecord(query,capture.scope,id);
+  })().catch(()=>{if(alive.current&&attempt.current===capture)setStudioLink('Originals saved. Some optional photo or market updates were unavailable; open the saved coin to retry.');});
  });
  const download=()=>run('Preparing download…',async()=>{if(!front||!back)return;const faces=await Promise.all([frontStudio.settle(front.file),backStudio.settle(back.file)]),a=document.createElement('a');a.href=await combinePhotos(front,back,faces.map(p=>p?.status==='ready'?p.url:undefined));a.download='numispath-obverse-reverse-2400x1200.png';a.click();});
  const retryStudio=()=>{if(frontStudio.result?.status==='fallback')frontStudio.retry();if(backStudio.result?.status==='fallback')backStudio.retry();};
