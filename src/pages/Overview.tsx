@@ -1,3 +1,5 @@
+import {sellerAllowed} from '@/lib/sharedSeller';
+import {sellerHref} from '@/lib/sellerNavigation';
 import { Link } from 'react-router-dom';
 import { ArrowRight,Camera,ChevronRight,FileSpreadsheet,Library,Layers,Calculator,UserRound } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
@@ -27,6 +29,7 @@ export default function Overview(){
   <section className="np-home-actions" aria-label="Capture coins">
    <Link to="/app/identify" className="np-quick-action"><span className="np-quick-icon"><Camera size={23}/></span><span><strong>Identify a coin</strong><small>Scan both sides and add to your collection</small></span><ArrowRight size={19}/></Link>
    <Link to="/app/identify/batch" className="np-quick-action secondary"><span className="np-quick-icon"><Layers size={22}/></span><span><strong>Batch capture</strong><small>Upload several coins together</small></span><ArrowRight size={19}/></Link>
+  {scope&&sellerAllowed(scope)&&<a href={sellerHref('/rapid/coins')} className="np-quick-action secondary"><span className="np-quick-icon"><Layers size={22}/></span><span><strong>Quick batch listing</strong><small>Front, back, packet and stock reference</small></span><ArrowRight size={19}/></a>}
   </section>
   <section className="np-hero"><img src="/coin-workspace.webp" alt="" width="960" height="400" decoding="async"/><div className="np-hero-copy"><h1>Your coin cabinet</h1><p>Identify · Understand · Collect</p></div></section>
   <section className="np-home-metrics" aria-label="Collection summary" aria-busy={pending}>
