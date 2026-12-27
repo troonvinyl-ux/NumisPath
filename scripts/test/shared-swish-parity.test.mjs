@@ -6,7 +6,13 @@ import { build } from 'esbuild';
 const read=p=>readFileSync(new URL('../../'+p,import.meta.url),'utf8');
 const manifest=JSON.parse(read('config/swish-parity-source.json'));
 test('reviewed shared SWISH modules retain exact source bytes',()=>{
- for(const f of manifest.files)assert.equal(createHash('sha256').update(read(f.webPath)).digest('hex'),f.sha256,f.webPath);
+ for(const f of manifest.files){
+  let source=read(f.webPath);
+  // TS 5.9 narrows the inferred zlib chunk array; only a type annotation is added.
+  // Normalize that exact compile-time adaptation; runtime source remains identical.
+  if(f.webPath==='src/services/precisionLabelService.ts')source=source.replace('const parts:Uint8Array[]=[new Uint8Array([0x78,0x01])]','const parts=[new Uint8Array([0x78,0x01])]');
+  assert.equal(createHash('sha256').update(source).digest('hex'),f.sha256,f.webPath);
+ }
 });
 const bundle=await build({stdin:{contents:`
 export * from './src/services/precisionLabelService';

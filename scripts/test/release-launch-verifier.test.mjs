@@ -16,11 +16,12 @@ function fixture(t) {
  write('src/lib/localCoinPhoto.ts', "export const PHOTO_PIPELINE_VERSION = HOOVER_STUDIO_VERSION + ' / studio-auto';");
  const assets = {
   'index.html': '<html><head><link rel="manifest" href="/manifest.webmanifest"/><link rel="icon" href="/numispath-icon.svg"/></head><body><div id="root"></div><script type="module" src="/assets/app.js"></script></body></html>',
+  'seller.html': '<html><body><div id="root"></div><script type="module" src="/assets/app.js"></script></body></html>',
   'assets/app.js': 'console.log("fixture")', 'assets/app.css': 'body{}',
   'manifest.webmanifest': '{}', 'numispath-icon.svg': '<svg/>',
   '_redirects': '/* /index.html 200\n',
   '_headers': '/*\n Permissions-Policy: camera=(self)\n/numispath-source.json\n Cache-Control: no-store\n',
-  'robots.txt': ['/app', '/studio', '/auth', '/register', '/login', '/transfer', '/status', '/live'].map(path => 'Disallow: ' + path).join('\n'),
+  'robots.txt': ['/seller.html', '/app', '/studio', '/auth', '/register', '/login', '/transfer', '/status', '/live'].map(path => 'Disallow: ' + path).join('\n'),
   'sitemap.xml': '<loc>https://numispath.com/tools</loc>',
  };
  for (const [file, body] of Object.entries(assets)) write('dist/' + file, body);

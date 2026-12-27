@@ -184,7 +184,7 @@ function u32(value:number):Uint8Array { return new Uint8Array([(value>>>24)&255,
 function crc32(bytes:Uint8Array):number { let crc=0xffffffff;for(const b of bytes){crc^=b;for(let j=0;j<8;j++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}return (crc^0xffffffff)>>>0; }
 function chunk(type:string,data:Uint8Array):Uint8Array { const typed=join([ascii(type),data]);return join([u32(data.length),typed,u32(crc32(typed))]); }
 function zlibStored(data:Uint8Array):Uint8Array {
-  const parts=[new Uint8Array([0x78,0x01])];let a=1,b=0;
+  const parts:Uint8Array[]=[new Uint8Array([0x78,0x01])];let a=1,b=0;
   for(let i=0;i<data.length;i++){a=(a+data[i])%65521;b=(b+a)%65521;}
   for(let offset=0;offset<data.length;offset+=65535){const block=data.subarray(offset,offset+65535),len=block.length,inv=(~len)&65535;parts.push(new Uint8Array([offset+len===data.length?1:0,len&255,len>>>8,inv&255,inv>>>8]),block);}
   parts.push(u32((b*65536+a)>>>0));return join(parts);

@@ -8,6 +8,7 @@ const moduleURL=p=>{
  if(urls.has(p))return urls.get(p);
  let code=ts.transpileModule(read(p),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
  code=code.replace(/(from\s+['"])@\/lib\/([^'"]+)(['"])/g,(_m,a,name,b)=>a+moduleURL('src/lib/'+name+'.ts')+b);
+ code=code.replace(/(from\s+['"])@swish\/lib\/([^'"]+)(['"])/g,(_m,a,name,b)=>a+moduleURL('src/swish/lib/'+name+'.ts')+b);
  const url='data:text/javascript;base64,'+Buffer.from(code).toString('base64');urls.set(p,url);return url;
 };
 const load=async p=>import(moduleURL(p));

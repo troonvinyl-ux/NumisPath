@@ -2,14 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
+import {loadPhotoModule} from './support/photo-modules.mjs';
 
 const source = readFileSync(new URL('../../src/lib/coinPhotoStudio.ts', import.meta.url), 'utf8');
 const parsed = ts.createSourceFile('coinPhotoStudio.ts', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
 assert.deepEqual(parsed.parseDiagnostics.map(d => ts.flattenDiagnosticMessageText(d.messageText, '\n')), []);
-const compiled = ts.transpileModule(source, {
-  compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
-}).outputText;
-const { sourceHash, validStudio, prepareStudioPhoto, linkCoinStudio, preferredCoinPhoto } = await import('data:text/javascript;base64,' + Buffer.from(compiled).toString('base64'));
+const { sourceHash, validStudio, prepareStudioPhoto, linkCoinStudio, preferredCoinPhoto } = await loadPhotoModule('src/lib/coinPhotoStudio.ts');
 const scope = { userId: 'user-a', tenantId: 'tenant-a' };
 const base = 'https://iwgaqieyoahmcjfziwga.backend.onspace.ai/storage/v1/object/public/item-images/';
 const obverse = base + 'coin-a/100_obverse.jpg';

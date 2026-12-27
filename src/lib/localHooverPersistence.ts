@@ -1,4 +1,5 @@
 import {usableNumisEdge} from '@swish/lib/numisEdgeContract';
+import {serializePhotoSave} from '@/lib/photoSaveQueue';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { LocalCoinAttempt } from '@/types/localCoinPhoto';
 const obj=(value:unknown):Record<string,unknown>=>value&&typeof value==='object'&&!Array.isArray(value)?value as Record<string,unknown>:{};
@@ -50,6 +51,7 @@ async function thumbnailPng(photo:Extract<LocalCoinAttempt,{status:'ready'}>):Pr
 }
 /** Only verified original-linked metadata; existing media stays untouched. */
 export async function persistLocalHoover(client:SupabaseClient,tenantId:string,itemId:string,slots:readonly HooverLinkSlot[],verify:()=>Promise<void>,immutableCollectorOriginals=false):Promise<Record<string,unknown>> {
+ return serializePhotoSave(tenantId+':'+itemId,async()=>{
  if(!slots.length)throw new Error('No local cutout to save.');
  const read=()=>client.from('items').select('*').eq('id',itemId).eq('tenant_id',tenantId).maybeSingle();
  await verify();const initial=await read();if(initial.error||!initial.data?.updated_at||!Array.isArray(initial.data.media))throw new Error('Original item pictures could not be verified.');
@@ -94,5 +96,6 @@ export async function persistLocalHoover(client:SupabaseClient,tenantId:string,i
  const verifiedSmart=obj(obj(verified.data.attributes)._smart_studio_images);
  for(const [key,value] of Object.entries(sharedExpected)){const actual=obj(verifiedSmart[key]);if(!usableNumisEdge(actual)||actual.originalUri!==value.originalUri||actual.runId!==value.runId||actual.transparentUri!==value.transparentUri||actual.enhancedUri!==value.enhancedUri)throw new Error('Shared NumisEdge association readback failed.');}
  return verified.data;
+ });
 }
 
