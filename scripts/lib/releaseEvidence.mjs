@@ -15,7 +15,7 @@ export function sourceFingerprint(root) {
   }
  };
  for (const directory of ['src', 'public', 'scripts/lib', 'scripts/vite']) walk(join(root, directory));
- for (const file of ['index.html', 'vite.config.ts', 'tailwind.config.ts', 'postcss.config.js', 'tsconfig.json', 'tsconfig.app.json', 'tsconfig.node.json', 'package.json', 'package-lock.json', 'scripts/build-numispath.mjs', 'config/swish-backend.json']) {
+ for (const file of ['index.html','seller.html','config/swish-seller-source.json', 'vite.config.ts', 'tailwind.config.ts', 'postcss.config.js', 'tsconfig.json', 'tsconfig.app.json', 'tsconfig.node.json', 'package.json', 'package-lock.json', 'scripts/build-numispath.mjs', 'config/swish-backend.json']) {
   if (existsSync(join(root, file))) files.push(join(root, file));
  }
  const hash = createHash('sha256');

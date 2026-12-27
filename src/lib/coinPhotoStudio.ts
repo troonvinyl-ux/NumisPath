@@ -1,3 +1,4 @@
+import {usableNumisEdge} from '@swish/lib/numisEdgeContract';
 // Browser adapter for the existing SWISH main BackgroundErase endpoint.
 // No provider credentials, new backend, generative editing or local white-pixel masking.
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -73,6 +74,7 @@ export async function linkCoinStudio(client:SupabaseClient,scope:StudioScope,id:
 }
 export function preferredCoinPhoto(item:StudioRecord):string|undefined{
  const original=Array.isArray(item.media)?item.media.find((x):x is string=>typeof x==='string'&&x.startsWith('https://')):undefined;if(!original)return undefined;
+ const shared=Object.values(obj(obj(item.attributes)._smart_studio_images)).map(obj).find(x=>x.originalUri===original&&usableNumisEdge(x));if(shared)return String(shared.transparentUri);
  const local=Object.values(obj(obj(item.attributes)._numispath_pixel_hoover)).map(obj).find(x=>{
   if(x.status!=='ready'||x.originalUri!==original||x.method!=='pixel-hoover'||x.background!=='transparent'||!/^pixel-hoover-quad-\d+\.\d+\.\d+$/.test(String(x.version))||typeof x.enhancedUri!=='string'||!/^\w{64}$/.test(String(x.sourceHash)))return false;
   try{const src=new URL(original),dst=new URL(x.enhancedUri);return src.protocol==='https:'&&dst.origin===src.origin&&!dst.search&&!dst.hash&&decodeURIComponent(dst.pathname).startsWith(decodeURIComponent(src.pathname).slice(0,decodeURIComponent(src.pathname).lastIndexOf('/')+1))&&/\/(?:obverse_|reverse_)?hoover_[a-f0-9]{20}_pixel-hoover-quad-\d+\.\d+\.\d+\.png$/.test(dst.pathname);}catch{return false;}

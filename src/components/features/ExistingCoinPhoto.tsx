@@ -1,3 +1,4 @@
+import {usableNumisEdge} from '@swish/lib/numisEdgeContract';
 import {useEffect,useRef,useState} from 'react';
 import {getBackend} from '@/lib/backend';
 import {coinScope,verifyScope} from '@/lib/sharedCoins';
@@ -5,7 +6,8 @@ import {localHooverPresentation,persistLocalHoover} from '@/lib/localHooverPersi
 import {prepareSharedCoin as prepareLocalCoin} from '@/lib/sharedEdgeCoin';
 interface Props {id:string;original:string;attributes:Record<string,unknown>;label:string;onSaved:()=>Promise<unknown>}
 export default function ExistingCoinPhoto({id,original,attributes,label,onSaved}:Props){
- const entries=attributes._numispath_pixel_hoover,stored=entries&&typeof entries==='object'?Object.values(entries).map(v=>localHooverPresentation(original,v)).find(Boolean):undefined;
+ const shared=Object.values((attributes._smart_studio_images??{}) as Record<string,Record<string,unknown>>).find(v=>v?.originalUri===original&&usableNumisEdge(v));
+ const entries=attributes._numispath_pixel_hoover,stored=shared?String(shared.transparentUri):entries&&typeof entries==='object'?Object.values(entries).map(v=>localHooverPresentation(original,v)).find(Boolean):undefined;
  const [enlarged,setEnlarged]=useState(false),[preview,setPreview]=useState<string>(),[showOriginal,setShowOriginal]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
  const active=useRef<AbortController>(),url=useRef<string>();
  useEffect(()=>()=>{active.current?.abort();if(url.current)URL.revokeObjectURL(url.current);},[]);

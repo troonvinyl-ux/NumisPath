@@ -1,3 +1,4 @@
+import {usableNumisEdge} from '@swish/lib/numisEdgeContract';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { LocalCoinAttempt } from '@/types/localCoinPhoto';
 const obj=(value:unknown):Record<string,unknown>=>value&&typeof value==='object'&&!Array.isArray(value)?value as Record<string,unknown>:{};
@@ -52,13 +53,24 @@ export async function persistLocalHoover(client:SupabaseClient,tenantId:string,i
  if(!slots.length)throw new Error('No local cutout to save.');
  const read=()=>client.from('items').select('*').eq('id',itemId).eq('tenant_id',tenantId).maybeSingle();
  await verify();const initial=await read();if(initial.error||!initial.data?.updated_at||!Array.isArray(initial.data.media))throw new Error('Original item pictures could not be verified.');
- const media=[...initial.data.media],attrs=obj(initial.data.attributes),entries={...obj(attrs._numispath_pixel_hoover)},expected:Record<string,Record<string,unknown>>={};
+ const media=[...initial.data.media],attrs=obj(initial.data.attributes),entries={...obj(attrs._numispath_pixel_hoover)},expected:Record<string,Record<string,unknown>>={},smart={...obj(attrs._smart_studio_images)},sharedExpected:Record<string,Record<string,unknown>>={};
  for(const {originalUri,original,photo} of slots){
   if(!media.includes(originalUri)||photo.blob.type!=='image/png'||!/^pixel-hoover-quad-\d+\.\d+\.\d+$/.test(photo.version))throw new Error('Original photo or local cutout association changed.');
   const source=new URL(originalUri),prefix='/storage/v1/object/public/item-images/'+itemId+'/';
   if(source.protocol!=='https:'||!decodeURIComponent(source.pathname).startsWith(prefix)||source.search||source.hash)throw new Error('Original is not in the existing item-scoped image bucket.');
   const hash=await digest(await original.arrayBuffer()),key=await digest(new TextEncoder().encode(originalUri).buffer);
   if(photo.edge&&(photo.edge.sourceHash!==hash||! /^[a-f0-9]{64}$/.test(photo.edge.engineBuildHash)))throw new Error('Shared cutout original association changed.');
+  if(photo.edge){
+   const proof=photo.edge.proof;
+   if(!proof||!usableNumisEdge(proof)||proof.sourceHash!==hash||proof.engineBuildHash!==photo.edge.engineBuildHash||proof.runId!==photo.edge.runId)throw new Error('Verified shared NumisEdge evidence required; original kept.');
+   const savedBytes=await fetch(originalUri);if(!savedBytes.ok||await digest(await savedBytes.arrayBuffer())!==hash)throw new Error('Saved original changed; retry processing on the saved photograph.');
+   const slot='existing_'+key,metadata={...proof,originalUri};
+   for(const oldKey of Object.keys(smart))if(obj(smart[oldKey]).originalUri===originalUri)delete smart[oldKey];
+   smart[slot]=metadata;sharedExpected[slot]=metadata;
+   for(const oldKey of Object.keys(entries))if(obj(entries[oldKey]).originalUri===originalUri)delete entries[oldKey];
+   continue;
+  }
+
   const derivativeHash=photo.edge?await digest(new TextEncoder().encode(hash+':'+photo.edge.engineBuildHash+':'+await digest(await photo.blob.arrayBuffer())).buffer):hash;
   const collectorPath=immutableCollectorOriginals&&decodeURIComponent(source.pathname).slice(prefix.length).startsWith('originals/');
   const path=collectorPath?itemId+'/originals/hoover_'+derivativeHash.slice(0,20)+'_'+photo.version+'.png':itemId+'/hoover_'+derivativeHash.slice(0,20)+'_'+photo.version+'.png';
@@ -74,11 +86,13 @@ export async function persistLocalHoover(client:SupabaseClient,tenantId:string,i
   for(const oldKey of Object.keys(entries))if(obj(entries[oldKey]).originalUri===originalUri)delete entries[oldKey];
   entries[key]=metadata;expected[key]=metadata;
  }
- await verify();const saved=await client.from('items').update({attributes:{...attrs,_numispath_pixel_hoover:entries}}).eq('id',itemId).eq('tenant_id',tenantId).eq('updated_at',initial.data.updated_at).select('id').maybeSingle();
+ await verify();const saved=await client.from('items').update({attributes:{...attrs,_numispath_pixel_hoover:entries,_smart_studio_images:smart}}).eq('id',itemId).eq('tenant_id',tenantId).eq('updated_at',initial.data.updated_at).select('id').maybeSingle();
  if(saved.error||!saved.data)throw new Error(saved.error?.message||'Originals saved; item changed before studio association.');
  await verify();const verified=await read();if(verified.error||!verified.data||JSON.stringify(verified.data.media)!==JSON.stringify(media))throw new Error('Original-photo readback changed.');
  const linked=obj(obj(verified.data.attributes)._numispath_pixel_hoover);
  for(const [key,value] of Object.entries(expected)){const actual=obj(linked[key]);if(actual.originalUri!==value.originalUri||actual.enhancedUri!==value.enhancedUri||actual.sourceHash!==value.sourceHash||actual.whiteUri!==value.whiteUri||actual.thumbnailUri!==value.thumbnailUri)throw new Error('Studio association readback failed.');}
+ const verifiedSmart=obj(obj(verified.data.attributes)._smart_studio_images);
+ for(const [key,value] of Object.entries(sharedExpected)){const actual=obj(verifiedSmart[key]);if(!usableNumisEdge(actual)||actual.originalUri!==value.originalUri||actual.runId!==value.runId||actual.transparentUri!==value.transparentUri||actual.enhancedUri!==value.enhancedUri)throw new Error('Shared NumisEdge association readback failed.');}
  return verified.data;
 }
 

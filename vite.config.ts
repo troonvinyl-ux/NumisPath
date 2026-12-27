@@ -6,5 +6,6 @@ import { numispathAssets } from './scripts/vite/numispathAssets';
 export default defineConfig({
  server: { host: '::', port: 8080 },
  plugins: [react(), numispathAssets()],
- resolve: { alias: { '@': path.resolve(__dirname, './src') } },
+ resolve: { alias: { '@': path.resolve(__dirname, './src'), '@swish': path.resolve(__dirname, './src/swish') } },
+ build:{rollupOptions:{input:{main:path.resolve(__dirname,'index.html'),seller:path.resolve(__dirname,'seller.html')}}},
 });

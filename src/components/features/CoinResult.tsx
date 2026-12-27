@@ -1,3 +1,4 @@
+import {sellCoinHref} from '@/lib/sellerNavigation';
 import { Link } from 'react-router-dom';
 import { useState,type ReactNode } from 'react';
 import { AlertCircle,ArrowLeft,Camera,CheckCircle2,Scale,Plus,RefreshCw } from 'lucide-react';
@@ -14,9 +15,9 @@ interface CoinResultProps {
  raw?:ResultRecord;valuation?:ResultRecord;valuing?:boolean;valuationError?:string;onValue?:()=>void;
  weight?:string;diameter?:string;onRefine?:(values:CoinMeasurementInput)=>Promise<void>;refining?:boolean;
  onBack:()=>void;onPrecision?:()=>void;onRetake?:(face:'Obverse'|'Reverse')=>void;onSave:()=>void;saving?:boolean;locked?:boolean;
- error?:string;saved?:boolean;onAnother?:()=>void;collectionHref:string;saveLabel?:string;children?:ReactNode;
+ error?:string;saved?:boolean;sellingReady?:boolean;onAnother?:()=>void;collectionHref:string;saveLabel?:string;children?:ReactNode;
 }
-export default function CoinResult({photos,candidates,selected,onSelect,raw,valuation,valuing,valuationError,onValue,weight,diameter,onRefine,refining=false,onBack,onRetake,onPrecision,onSave,saving,locked,error,saved,onAnother,collectionHref,saveLabel,children,studioBusy,studioMessage,onPrepare}:CoinResultProps){
+export default function CoinResult({photos,candidates,selected,onSelect,raw,valuation,valuing,valuationError,onValue,weight,diameter,onRefine,refining=false,onBack,onRetake,onPrecision,onSave,saving,locked,error,saved,sellingReady,onAnother,collectionHref,saveLabel,children,studioBusy,studioMessage,onPrepare}:CoinResultProps){
  const candidate=candidates[selected]||{},hasCandidate=!!candidates[selected];
  const [originalFaces,setOriginalFaces]=useState<string[]>([]),[retakeOptions,setRetakeOptions]=useState(false);
  const disabled=!!saving||!!locked||refining,photoOptions=photos.some(photo=>photo.prepared||photo.engine)||!!onPrepare||!!studioMessage;
@@ -36,7 +37,7 @@ export default function CoinResult({photos,candidates,selected,onSelect,raw,valu
   </CoinDisclosure>}
   {error&&<p className="np-caution" role="alert"><AlertCircle size={18} aria-hidden="true"/>{error}</p>}
   <div className="np-action-spacer"/>
-  <footer className="np-result-actions">{saved?<><button type="button" className="np-primary" onClick={onAnother}>Identify another coin</button><Link className="np-secondary" to={collectionHref}>View saved coin</Link></>:<>
+  <footer className="np-result-actions">{saved?<><button type="button" className="np-primary" onClick={onAnother}>Identify another coin</button><Link className="np-secondary" to={collectionHref}>View saved coin</Link>{sellingReady?<a className="np-secondary" href={sellCoinHref(collectionHref.split('/').pop()!)}>Sell coin</a>:<p role="status" className="text-sm">Finishing photo associations before selling…</p>}</>:<>
    <button type="button" className="np-primary" disabled={!hasCandidate||saving||refining} onClick={onSave}><Plus size={19} aria-hidden="true"/>{refining?'Refining…':saving?'Saving…':saveLabel||'Add to collection'}</button>
    {onPrecision&&!locked&&<button type="button" className="np-secondary" onClick={onPrecision} disabled={disabled}>{diameter?'Retake precision diameter':'Add precision diameter'}</button>}
    <div className="np-retake-controls">{retakeOptions&&onRetake&&<div className="np-retake-options"><button type="button" className="np-secondary" disabled={disabled} onClick={()=>{setRetakeOptions(false);onRetake('Obverse');}}>Retake obverse</button><button type="button" className="np-secondary" disabled={disabled} onClick={()=>{setRetakeOptions(false);onRetake('Reverse');}}>Retake reverse</button></div>}<button type="button" className="np-secondary" onClick={onRetake?()=>setRetakeOptions(value=>!value):onBack} disabled={disabled} aria-expanded={onRetake?retakeOptions:undefined}>{retakeOptions&&onRetake?'Cancel':'Retake photographs'}</button></div>

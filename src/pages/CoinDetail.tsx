@@ -1,3 +1,4 @@
+import {sellCoinHref} from '@/lib/sellerNavigation';
 import ExistingCoinPhoto from '@/components/features/ExistingCoinPhoto';
 import { Link,useParams,useNavigate,useSearchParams } from 'react-router-dom';
 import { useState } from 'react';
@@ -59,7 +60,7 @@ export default function CoinDetail(){
  </>}/>
  <div className="flex flex-wrap gap-2">
  {editable&&<><button className="primary-button" disabled={!!pending} onClick={()=>{setDraft({...profile.corrections});setEdit(v=>!v);}}>Edit coin</button></>}
- <button className="secondary-button" onClick={()=>window.print()}>Print label</button>
+ <a className="primary-button" href={sellCoinHref(entry.id)}>Sell coin</a><button className="secondary-button" onClick={()=>window.print()}>Print label</button>
  </div>
  {profileMessage&&<p role="status">{profileMessage}</p>}
  {editable&&(params.get('edit')==='currency'||estimate.value!==undefined&&!estimate.currency)&&<CoinCurrencyCorrection currency={estimate.currency} pending={!!pending} onSave={currency=>run('Saving currency…',async()=>{if(!a.scope||!id)return;await updateCoinProfile(a.scope,id,{corrections:{currency}});const next=new URLSearchParams(params);next.delete('edit');setParams(next,{replace:true});})}/>}

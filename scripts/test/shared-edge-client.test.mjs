@@ -7,8 +7,9 @@ test('all live coin processing entry points route through the shared adapter',()
  const adapter=read('src/lib/sharedEdgeCoin.ts');
  assert.match(adapter,/invoke\('swish-edge-remove-background',statusOptions\)/);
  assert.match(adapter,/invoke\('swish-edge-remove-background',options\)/);
- assert.match(adapter,/await verifyScope\(scope\)/);assert.match(adapter,/x.sourceHash!==hash/);
+ assert.match(adapter,/await verifyScope\(scope\)/);assert.match(adapter,/validateNumisEdgeResult\(result.data,SHARED_BACKEND_URL,scope,production,hash,path\)/);
+ const contract=read('src/swish/lib/numisEdgeContract.ts');assert.match(contract,/row.sourceHash === sourceHash/);assert.match(contract,/row.originalPath === originalPath/);
  assert.match(adapter,/retryDirect:false/);assert.match(adapter,/swish-edge-originals/);assert.doesNotMatch(adapter,/route:'control'|swish-edge-evolution/);
- assert.doesNotMatch(read('src/hooks/useCoinStudio.ts'),/prepareLocalCoin\(file,signal,'direct'\)/);assert.doesNotMatch(adapter,/return rollback/);assert.match(adapter,/processingInputHash/);assert.match(adapter,/archived-original/);
+ assert.doesNotMatch(read('src/hooks/useCoinStudio.ts'),/prepareLocalCoin\(file,signal,'direct'\)/);assert.doesNotMatch(adapter,/return rollback/);assert.match(adapter,/processingInputHash/);assert.match(contract,/archived-original/);
  assert.match(read('src/lib/localHooverPersistence.ts'),/photo.edge.sourceHash!==hash/);
 });

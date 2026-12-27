@@ -20,6 +20,8 @@ async function inspect() {
   check('Local asset integrity: ' + file, safe && existsSync(path) && sha256(readFileSync(path)) === hash);
  }
  const html = read('index.html'), scripts = entryScripts(html);
+ const seller=read('seller.html'),sellerScripts=entryScripts(seller);
+ check('Shared seller entry built',sellerScripts.length>0&&sellerScripts.every(src=>src.startsWith('/assets/')&&Object.prototype.hasOwnProperty.call(marker.bundledAssets,src.slice(1)))&&!seller.includes('/src/sellerMain.tsx'));
  check('Built entry, not development source', scripts.length > 0 && scripts.every(src => src.startsWith('/assets/') && Object.prototype.hasOwnProperty.call(marker.bundledAssets, src.slice(1))) && !html.includes('/src/main.tsx'));
  check('Manifest and favicon connected', html.includes('/manifest.webmanifest') && html.includes('/numispath-icon.svg') && !!read('manifest.webmanifest') && !!read('numispath-icon.svg'));
  check('SPA deep-route fallback supplied', read('_redirects').includes('/* /index.html 200'));
@@ -49,6 +51,7 @@ async function inspect() {
   const asset = await get('/' + file);
   check('Live asset integrity: ' + file, asset.ok && sha256(new Uint8Array(await asset.arrayBuffer())) === hash);
  }
+ const sellerResponse=await get('/seller.html');check('Live shared seller entry',sellerResponse.ok&&JSON.stringify(entryScripts(await sellerResponse.text()))===JSON.stringify(sellerScripts));
  const photoResponse = await get('/photo-engine.json');
  const photoJSON = photoResponse.ok && /json/i.test(photoResponse.headers.get('content-type') || '');
  check('Live photo marker responds as JSON', photoJSON);
