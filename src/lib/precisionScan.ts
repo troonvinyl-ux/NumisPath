@@ -20,7 +20,11 @@ export async function readStill(file:Blob,limit:number):Promise<ScanFrame>{
 }
 export async function measurePrecisionStill(file:Blob,printVerified:boolean):Promise<PrecisionDiameterResult>{
  if(!printVerified)throw new Error('Check both printed 0–40 mm rulers before measuring.');
- const frame=await readStill(file,640),calibration=detectPrecisionReference(frame,true,1,'captured-photo');
+ return measurePrecisionFrame(await readStill(file,640),printVerified);
+}
+export function measurePrecisionFrame(frame:ScanFrame,printVerified:boolean):PrecisionDiameterResult{
+ if(!printVerified)throw new Error('Check both printed 0–40 mm rulers before measuring.');
+ const calibration=detectPrecisionReference(frame,true,1,'captured-photo');
  const detection=calibration&&detectCoinOnPrecisionPlate(frame,calibration,scannerDefaults.minSharpness);
  const diameter=calibration&&detection?calibratedCoinDiameter(detection,calibration):null;
  if(!calibration||calibration.markerCentres.length!==4||diameter===null)throw new Error('Diameter not found. Centre the coin on the black square with all four markers visible, then retake or press Done.');

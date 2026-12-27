@@ -11,6 +11,7 @@ test('reviewed shared SWISH modules retain exact source bytes',()=>{
 const bundle=await build({stdin:{contents:`
 export * from './src/services/precisionLabelService';
 export * from './src/services/scanner/precisionCalibration';
+export * from './src/lib/precisionScan';
 export * from './src/shared/smartStudio';
 export * from './src/services/coinCaptureWorkflowService';
 export * from './src/shared/intelligentScanner';
@@ -39,6 +40,32 @@ test('NPPS-1 real marker artwork and 20 mm synthetic coin decode through SWISH a
  assert.equal(m.detectCoinOnPrecisionPlate(fixture(false),c,24),null);
  for(let y=0;y<55;y++)for(let x=0;x<55;x++){let i=(y*frame.width+x)*4;frame.data[i]=frame.data[i+1]=frame.data[i+2]=255;}
  assert.equal(m.detectPrecisionReference(frame,true,1,'still'),null);
+});
+test('warm grey thermal ink recovers on stills without relaxing four-marker or print gates',()=>{
+ const frame=fixture();
+ for(let i=0;i<frame.data.length;i+=4){
+  const v=frame.data[i];
+  // Simulate actual thermal print under warm light with non-black ink.
+  frame.data[i]=Math.min(255,Math.round(89+v*.62));
+  frame.data[i+1]=Math.min(255,Math.round(80+v*.62));
+  frame.data[i+2]=Math.min(255,Math.round(72+v*.62));
+ }
+ assert.equal(m.detectPrecisionReference(frame,true,1,'live'),null);
+ const c=m.detectPrecisionReference(frame,true,1,'captured-photo');assert.ok(c);assert.equal(c.markerCentres.length,4);
+ const measured=m.measurePrecisionFrame(frame,true);assert.ok(measured.diameterMm>19&&measured.diameterMm<21,measured.diameterMm);
+ assert.throws(()=>m.measurePrecisionFrame(frame,false),/printed/);
+ for(let y=0;y<55;y++)for(let x=0;x<55;x++){let i=(y*frame.width+x)*4;frame.data[i]=frame.data[i+1]=frame.data[i+2]=240;}
+ assert.throws(()=>m.measurePrecisionFrame(frame,true),/Diameter not found/);
+});
+test('measured diameter is forwarded to identification and no third face can be uploaded',()=>{
+ const ui=read('src/pages/Identify.tsx'),api=read('src/lib/sharedCoins.ts'),capture=read('src/components/features/NumisSharedScan.tsx');
+ assert.match(ui,/identifyCoin\(scope,images,w,d,islamic,'',numistaImages,'',capture.precision\?'NPPS-1'/);
+ assert.match(ui,/front.original\+'\|'\+back.original\+'\|'\+\(precisionSource.current\?diameter/);
+ assert.match(api,/knownAttributes:\{weight,weight_g:weight,diameter,diameter_mm:diameter/);
+ assert.match(api,/if\(images.length!==2/);
+ assert.match(api,/_diameter_source:'NPPS-1',_precision_diameter_complete:'1'/);
+ assert.match(capture,/files.slice\(0,2\)/);
+ assert.match(capture,/setPendingPrecision\(files.length===3\?files\[2\]/);
 });
 test('two retained faces, optional measurement is numeric only; reject out of bounds',()=>{
  assert.equal(m.coinCaptureStep([],{}),'obverse');

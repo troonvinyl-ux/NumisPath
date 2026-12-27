@@ -6,8 +6,22 @@ import type { ScanFrame, ScanPoint, ScanCalibration, CoinDetection } from '@/sha
 interface Marker {id:number;centre:ScanPoint;corners:ScanPoint[];rotation:number}
 /** Decode the EXISTING custom NPPS-1 dictionary, not ArUco. Fail closed unless four unique borders and payloads agree. */
 export function detectPrecisionReference(f:ScanFrame,printVerified:boolean,zoom:number,cameraKey:string):ScanCalibration|null {
+ const strict=decodePrecisionReference(f,printVerified,zoom,cameraKey,65);
+ if(strict||cameraKey!=='captured-photo')return strict;
+ // Real thermal print can be dark grey, not black, under warm light or exposure.
+ // Keep the live scanner fast; retry only on a bounded, temporary still.
+ // Each pass independently decodes all four unique payloads and validates geometry.
+ const candidates=[85,105,125,145].map(threshold=>decodePrecisionReference(f,printVerified,zoom,cameraKey,threshold)).filter((c):c is ScanCalibration=>c!==null);
+ if(!candidates.length)return null;
+ candidates.sort((a,b)=>a.reprojectionPx-b.reprojectionPx);
+ const best=candidates[0];
+ // Reject inconsistent marker locations rather than accepting an accidental code.
+ if(candidates.some(c=>c.markerCentres.some((p,i)=>Math.hypot((p[0]-best.markerCentres[i][0])*f.width,(p[1]-best.markerCentres[i][1])*f.height)>2)))return null;
+ return best;
+}
+function decodePrecisionReference(f:ScanFrame,printVerified:boolean,zoom:number,cameraKey:string,threshold:number):ScanCalibration|null {
  const {width:w,height:h,data,channels:k}=f,n=w*h,black=new Uint8Array(n),seen=new Uint8Array(n),queue=new Int32Array(n),markers:Marker[]=[];
- for(let i=0;i<n;i++)black[i]=(.2126*data[i*k]+.7152*data[i*k+1]+.0722*data[i*k+2])<65?1:0;
+ for(let i=0;i<n;i++)black[i]=(.2126*data[i*k]+.7152*data[i*k+1]+.0722*data[i*k+2])<threshold?1:0;
  for(let seed=0;seed<n;seed++){
   if(!black[seed]||seen[seed])continue;let a=0,b=1;queue[0]=seed;seen[seed]=1;let l=w,r=0,t=h,bot=0;const corners:ScanPoint[]=[[w+h,w+h],[-w-h,w+h],[-w-h,-w-h],[w+h,-w-h]];
   while(a<b){const i=queue[a++],x=i%w,y=Math.floor(i/w);l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,y);bot=Math.max(bot,y);

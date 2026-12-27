@@ -34,8 +34,8 @@ test('bad second file cannot replace either photo, first decoded URL freed',asyn
  const h=harness();h.camera.onImport([file('front'),file('bad',{bad:true})]);await wait();
  assert.deepEqual(h.captures,[]);assert.deepEqual(h.revoked,['blob:front']);
 });
-test('empty selection or more than two files never identifies a partial pair',async()=>{
- const h=harness();h.camera.onImport([]);h.camera.onImport([file('1'),file('2'),file('3')]);await wait();
+test('empty selection or more than three files never identifies a partial pair',async()=>{
+ const h=harness();h.camera.onImport([]);h.camera.onImport([file('1'),file('2'),file('3'),file('4')]);await wait();
  assert.deepEqual(h.decoded,[]);assert.deepEqual(h.captures,[]);
 });
 test('single photo still fills currently selected side',async()=>{
@@ -44,3 +44,9 @@ test('single photo still fills currently selected side',async()=>{
 });
 
 test('Done can skip the optional third photograph even without print verification',()=>{const p={file:file('existing'),original:'blob:existing'},h=harness({front:p,back:p});assert.equal(h.camera.label,'Precision');assert.equal(h.camera.captureLocked,true);assert.equal(h.camera.canReview,true);h.camera.onDone();assert.deepEqual(h.done,[true]);});
+
+test('three-photo gallery import retains only the first two faces and queues temporary diameter evidence',async()=>{
+ const h=harness(),precision=file('label');h.camera.onImport([file('front'),file('back'),precision]);await wait();
+ assert.deepEqual(h.decoded,['front','back']);assert.deepEqual(h.captures.map(([side,photo])=>[side,photo.original]),[['Obverse','blob:front'],['Reverse','blob:back']]);
+ assert.ok(h.updates.includes(precision));assert.ok(h.updates.includes('Precision'));assert.deepEqual(h.done,[]);
+});

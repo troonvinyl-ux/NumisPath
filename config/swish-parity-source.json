@@ -2,7 +2,7 @@
   "sourceRepository": "troonvinyl-ux/SWISH",
   "sourceExport": "code (43).zip",
   "sourceExportSha256": "349acd87b45dcac4a24e5a80f8743259303f765763d98dd661a7e430f74fc3e8",
-  "note": "Verified against user-supplied SWISH OnSpace workspace export, not current GitHub main or deployed backend. Byte-identical vendored pure modules; platform adapters are separate.",
+  "note": "Verified against user-supplied SWISH OnSpace workspace export; pure modules unchanged except documented shared precision still calibration correction. Native GitHub source drift and deployment remain unverified.",
   "files": [
     {
       "sourcePath": "constants/precisionLabel.ts",
@@ -17,7 +17,9 @@
     {
       "sourcePath": "services/scanner/precisionCalibration.ts",
       "webPath": "src/services/scanner/precisionCalibration.ts",
-      "sha256": "e558fb477412c099f57f3fa232fcf96d5c90953c513262a7e57471c4edcf0d3f"
+      "sha256": "4468e73266c031817fd0523131b0a20a6a2677634af57dc7f68c6c07c5c30e4e",
+      "originalExportSha256": "e558fb477412c099f57f3fa232fcf96d5c90953c513262a7e57471c4edcf0d3f",
+      "note": "Shared still-photo calibration fix benchmarked 27 December 2026; mirrored into native workspace export; not yet synced to native GitHub main."
     },
     {
       "sourcePath": "services/scanner/coinDetection.ts",
