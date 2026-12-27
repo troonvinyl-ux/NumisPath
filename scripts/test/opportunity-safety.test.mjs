@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import ts from 'typescript';
+const read=p=>readFileSync(new URL('../../'+p,import.meta.url),'utf8');
+const url=source=>'data:text/javascript;base64,'+Buffer.from(source).toString('base64');
+const compile=p=>ts.transpileModule(read(p),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
+const finance=await import(url(compile('src/lib/opportunities/finance.ts')));
+test('unvalued, unsourced and duplicate regions never inflate conservative resale',()=>{const base={coins:[{id:'a',quantity:1,conservative:20,expected:25,potential:50,valuationSource:'Own achieved listing',confidence:.7},{id:'b',quantity:1,conservative:20,valuationSource:'Same physical coin',duplicateOf:'a'},{id:'c',quantity:1,conservative:1000,confidence:1}],fees:finance.DEFAULT_FEES};const totals=finance.resaleTotals(base);assert.equal(totals.conservative,20);assert.equal(totals.expected,25);assert.equal(totals.potential,50);assert.equal(totals.count,2);assert.equal(totals.unknown,1);});
+test('manual independent catalogue import never fetches or executes scripts',()=>{const code=read('src/lib/opportunities/catalogue.ts');assert.match(code,/DOMParser/);assert.match(code,/lots.length>=100/);assert.doesNotMatch(code,/\bfetch\(|\beval\(|innerHTML\s*=/);});
+test('saved workspaces use compare-and-swap and scoped server membership checks',()=>{const sql=read('supabase/migrations/20261223090000_numispath_opportunity_workspace.sql');assert.match(sql,/revision=p_revision/);assert.match(sql,/swish_can_manage_memberships\(p_tenant_id\)/);assert.match(sql,/swish_can_access_niche\(p_tenant_id,'coins'\)/);assert.match(sql,/pg_advisory_xact_lock/);assert.doesNotMatch(sql,/alter table public\.(?:items|sales|watched_lots)/i);});
+test('no synthetic reverse photograph sent to the SWISH identification engine',()=>{const code=read('src/lib/opportunities/images.ts');assert.match(code,/images:\[image\]/);assert.match(code,/Never invent reverse/);assert.match(code,/swish-identify/);assert.doesNotMatch(code,/createClient|generate-image|onspace-ai/);});
+test('private historical source report is not shipped in the public frontend bundle',()=>{for(const file of ['src/pages/OpportunitySales.tsx','src/pages/OpportunityAdmin.tsx','src/lib/opportunities/sales.ts'])assert.doesNotMatch(read(file),/data\/opportunities|ebay-sales-2026.tsv/);});

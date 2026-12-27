@@ -24,7 +24,7 @@ export function runCoinWorker(raster:ImageData,signal:AbortSignal):Promise<CoinW
     if(result.ok){
      const valid=Number.isInteger(result.width)&&Number.isInteger(result.height)&&result.width>=32&&result.width<=512&&result.width===result.height&&result.pixels instanceof Uint8ClampedArray&&result.pixels.length===result.width*result.height*4&&result.geometry&&Array.isArray(result.geometry.croppedPolygon)&&result.geometry.croppedPolygon.length>=3&&result.geometry.croppedPolygon.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y))&&Number.isFinite(result.geometry.croppedCentroid?.x)&&Number.isFinite(result.geometry.croppedCentroid?.y);
      if(!valid){finish(undefined,new Error('Invalid protected coin output.'));return;}
-    }else if(typeof result.reason!=='string'){finish(undefined,new Error('Invalid worker output.'));return;}
+    }else if(result.ok===false&&typeof result.reason!=='string'){finish(undefined,new Error('Invalid worker output.'));return;}
     finish(data);
    };
    worker.onerror=()=>finish(undefined,new Error('Worker could not start.'));

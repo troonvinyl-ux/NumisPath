@@ -6,10 +6,10 @@ import { COIN_CAMERA_START_ZOOM } from '@/lib/cameraZoom';
 import { cameraStillConstructor } from '@/lib/cameraStill';
 import { captureCameraPhoto } from '@/lib/captureCameraPhoto';
 import type { CameraPhotoResult } from '@/types/camera';
-export function useCaptureCamera(preserveOriginal = false) {
-  const camera = useCameraStream(), adjustments = useCameraAdjustments(camera.track, preserveOriginal ? COIN_CAMERA_START_ZOOM : undefined);
+export function useCaptureCamera(preserveOriginal = false, precision = false, intelligent = false) {
+  const camera = useCameraStream(), adjustments = useCameraAdjustments(camera.track, precision || intelligent ? 1 : preserveOriginal ? COIN_CAMERA_START_ZOOM : undefined);
   const failedStill = useRef<MediaStreamTrack | null>(null), captureInFlight = useRef(false);
-  const { autoZoomBusy, ...autoZoom } = useCoinAutoZoom({ ...adjustments, video: camera.video, track: camera.track, running: camera.active && camera.ready && !camera.starting, captureInFlight }, preserveOriginal);
+  const { autoZoomBusy, ...autoZoom } = useCoinAutoZoom({ ...adjustments, video: camera.video, track: camera.track, running: camera.active && camera.ready && !camera.starting, captureInFlight }, preserveOriginal && !precision && !intelligent);
   const { setAutoZoomEnabled } = autoZoom;
   const adjust = useCallback(async (value: { zoom?: number; torch?: boolean }) => {
     if (value.zoom !== undefined && captureInFlight.current) return;

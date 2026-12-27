@@ -18,10 +18,12 @@ test('returning collectors land on collection-aware home, not first-coin welcome
 test('coin identification leads, with raw photo diagnostics omitted and recovery controls retained',async()=>{
  const ui=read('src/components/features/CoinResult.tsx');
  const profile=read('src/components/features/CoinProfile.tsx');
- assert.match(ui,/<CoinProfile/);assert.match(profile,/<h2>\{p.title\}<\/h2>/);
- assert.doesNotMatch(ui,/\{studioMessage\}|\{warnings\[0\]\}|Retry local cutouts|Identification evidence/);
+ assert.match(ui,/<CoinProfile/);assert.match(profile,/<CoinAttribution/);assert.match(read('src/components/features/CoinAttribution.tsx'),/<h2>\{p.title\}<\/h2>/);
+ assert.doesNotMatch(ui,/\{warnings\[0\]\}|Retry local cutouts|Identification evidence/);
+ assert.match(ui,/<details className="np-photo-diagnostics">[\s\S]*Processing details[\s\S]*\{studioMessage\}/);
+ assert.match(read('src/components/features/CoinResultPhotos.tsx'),/<figcaption>\{photo.label\}<\/figcaption>/);
  assert.match(read('src/lib/coinProfile.ts'),/Provisional attribution/);assert.match(ui,/onClick=\{onPrepare\}/);assert.match(ui,/onClick=\{onSave\}/);
- assert.match(profile,/Market valuation/);assert.match(profile,/View matched catalogue record/);
+ assert.match(profile,/<CoinMarketEstimate/);assert.match(read('src/components/features/CoinMarketEstimate.tsx'),/Estimated value/);assert.match(read('src/components/features/CoinProfileDetails.tsx'),/View matched catalogue record/);
  const {friendlyCoinError}=await load('src/lib/coinResultPresentation.ts');
  assert.equal(friendlyCoinError('HTTP 500 worker internal error','save',true),'Could not finish saving. Retry this coin rather than scanning it again.');
  assert.equal(friendlyCoinError('AI_RESPONSE_INVALID: invalid JSON','identify'),'The identification service could not finish its response. Both photos are retained — try again.');

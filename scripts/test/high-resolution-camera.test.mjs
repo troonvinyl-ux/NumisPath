@@ -40,7 +40,7 @@ test('coin capture returns untouched sensor bytes and dimensions; fallback uses 
  }finally{for(const [key,value] of Object.entries(original)){if(value===undefined)delete globalThis[key];else globalThis[key]=value;}}
 });
 test('both NumisPath profiles use the existing real camera and do not replace the mask engine',()=>{
- assert.match(read('src/components/features/SharedCaptureCamera.tsx'),/useCaptureCamera\(coin\)/);
+ assert.match(read('src/components/features/SharedCaptureCamera.tsx'),/useCaptureCamera\(coin(?:,precision,autoCapture)?\)/);
  assert.match(read('scripts/build-legacy-numispath.mjs'),/NumisPath full coin original/);
  assert.match(read('scripts/build-numispath.mjs'),/await build\(config\)/);
  assert.match(read('src/pages/Identify.tsx'),/<NumisSharedScan autoIdentify/);

@@ -92,3 +92,5 @@
 .studio-camera-bottom > .capture-zoom.is-compact .capture-auto-zoom { flex:0 0 100%; justify-content:center; margin-top:0; }
 .studio-camera-bottom > .capture-zoom.is-compact .capture-zoom-slider > button { flex:0 0 44px; width:44px; height:44px; }
 .studio-camera-bottom > .capture-zoom.is-compact .capture-zoom-heading { max-width:100px; }
+.numis-precision-controls{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;color:#fff;font-size:13px;padding:7px;background:rgba(0,0,0,.7);border-radius:8px}
+.numis-precision-controls input{margin-right:5px;accent-color:#d6b969}.numis-precision-controls a{text-decoration:underline;color:#f3dc92}

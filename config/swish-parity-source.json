@@ -1,0 +1,58 @@
+{
+  "sourceRepository": "troonvinyl-ux/SWISH",
+  "sourceExport": "code (43).zip",
+  "sourceExportSha256": "349acd87b45dcac4a24e5a80f8743259303f765763d98dd661a7e430f74fc3e8",
+  "note": "Verified against user-supplied SWISH OnSpace workspace export, not current GitHub main or deployed backend. Byte-identical vendored pure modules; platform adapters are separate.",
+  "files": [
+    {
+      "sourcePath": "constants/precisionLabel.ts",
+      "webPath": "src/constants/precisionLabel.ts",
+      "sha256": "b91a157fbd2cf5035b1d324a4cef875ab7c3606f5e5b5f24e51f2fdb126b0085"
+    },
+    {
+      "sourcePath": "services/precisionLabelService.ts",
+      "webPath": "src/services/precisionLabelService.ts",
+      "sha256": "909df371ec125c0d3b00a18148895ad495a864442c6058a506648dcc2812401b"
+    },
+    {
+      "sourcePath": "services/scanner/precisionCalibration.ts",
+      "webPath": "src/services/scanner/precisionCalibration.ts",
+      "sha256": "e558fb477412c099f57f3fa232fcf96d5c90953c513262a7e57471c4edcf0d3f"
+    },
+    {
+      "sourcePath": "services/scanner/coinDetection.ts",
+      "webPath": "src/services/scanner/coinDetection.ts",
+      "sha256": "b7161419f710beba2596d0a3b00f4e2a83a53b39b4078f16cc1ea0e41cc8c071"
+    },
+    {
+      "sourcePath": "shared/intelligentScanner.ts",
+      "webPath": "src/shared/intelligentScanner.ts",
+      "sha256": "510378d34aacbc99555c74fa5530b45796c54821e0ad39dd2d2ea5c378ee270d"
+    },
+    {
+      "sourcePath": "shared/smartStudio.ts",
+      "webPath": "src/shared/smartStudio.ts",
+      "sha256": "25d9d4ca64efbf2d2688fcb6ee0da5e2785c810982606603d1046aa5debcaece"
+    },
+    {
+      "sourcePath": "services/coinCaptureWorkflowService.ts",
+      "webPath": "src/services/coinCaptureWorkflowService.ts",
+      "sha256": "32ffb6be798c03c49dc76bf66442311041afb73ab3b5752845071e39d9ff26a7"
+    },
+    {
+      "sourcePath": "shared/auctionPipeline.ts",
+      "webPath": "src/shared/auctionPipeline.ts",
+      "sha256": "58489c244b4dbceda67984c2b01851d43c89840b08385c719b1c40fbccd1f193"
+    },
+    {
+      "sourcePath": "shared/commerce.ts",
+      "webPath": "src/shared/commerce.ts",
+      "sha256": "3a84885edc1729926b937d1f1cd13aeed90a9465012670501bdd890a18dcfd1a"
+    },
+    {
+      "sourcePath": "supabase/functions/_shared/swishAuctionRuntime.ts",
+      "webPath": "src/supabase/functions/_shared/swishAuctionRuntime.ts",
+      "sha256": "fd6231aa1c926bf6e83f637cea145448264bdd6e4aa1dafc612986a78e78778d"
+    }
+  ]
+}

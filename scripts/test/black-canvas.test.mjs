@@ -3,7 +3,14 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 const read=p=>readFileSync(new URL('../../'+p,import.meta.url),'utf8');
-const load=async p=>import('data:text/javascript;base64,'+Buffer.from(ts.transpileModule(read(p),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText).toString('base64'));
+const urls=new Map();
+const moduleURL=p=>{
+ if(urls.has(p))return urls.get(p);
+ let code=ts.transpileModule(read(p),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
+ code=code.replace(/(from\s+['"])@\/lib\/([^'"]+)(['"])/g,(_m,a,name,b)=>a+moduleURL('src/lib/'+name+'.ts')+b);
+ const url='data:text/javascript;base64,'+Buffer.from(code).toString('base64');urls.set(p,url);return url;
+};
+const load=async p=>import(moduleURL(p));
 const {localHooverPresentation}=await load('src/lib/localHooverPersistence.ts');
 const {preferredCoinPhoto}=await load('src/lib/coinPhotoStudio.ts');
 const base='https://example.test/storage/v1/object/public/item-images/item-a/';

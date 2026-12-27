@@ -39,5 +39,6 @@ export function useCoinWorker(){
    throw e;
   }finally{if(active.current===controller){active.current=undefined;setProcessing(false);}}
  },[]);
- return {processFile,cancel,isProcessing,error,lastDurationMs,lastMode};
+ const processWithTiming=useCallback(async(file:File)=>{const start=performance.now(),cutout=await processFile(file);return {cutout,durationMs:performance.now()-start};},[processFile]);
+ return {processFile,processWithTiming,cancel,isProcessing,error,lastDurationMs,lastMode};
 }

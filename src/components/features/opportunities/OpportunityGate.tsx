@@ -1,0 +1,4 @@
+import { Link } from 'react-router-dom';
+import { ShieldCheck,AlertCircle } from 'lucide-react';
+interface Props {loading:boolean;error?:string}
+export default function OpportunityGate({loading,error}:Props){return <section className="op-section"><ShieldCheck className="text-primary mb-4" size={32}/><h1 className="text-2xl font-semibold">Opportunities · administrator testing</h1><p className="my-4">Find it. Identify it. Value it. Buy smarter.</p>{loading?<p role="status">Verifying your existing SWISH administrator access…</p>:<p className="op-error" role="alert"><AlertCircle size={20}/>{error||'Sign in with an authorised SWISH tenant administrator account.'}</p>}<p className="op-muted my-4">No second account or database is created. Scanner, collection and selling integrations are unchanged.</p><Link className="secondary-button" to="/app/settings">Open account</Link></section>;}

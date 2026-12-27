@@ -1,9 +1,15 @@
-import { LayoutDashboard,ScanLine,Library,FileSpreadsheet,Calculator,Settings } from 'lucide-react';
+import { LayoutDashboard,ScanLine,Library,FileSpreadsheet,Calculator,Settings,Radar,ShoppingBag,Ruler,Store,Package,Tag } from 'lucide-react';
 /** Launch navigation exposes real core routes only; optional workspaces stay explicitly unavailable. */
 export const NAVIGATION=[
  {label:'Home',path:'/app',icon:LayoutDashboard},
  {label:'Identify',path:'/app/identify',icon:ScanLine},
  {label:'Collection',path:'/app/collection',icon:Library},
+ {label:'Opportunities',path:'/opportunities',icon:Radar},
+ {label:'Coin Shop',path:'/shop',icon:ShoppingBag},
+ {label:'Sell your collection',path:'/sell-your-collection',icon:Store},
+ {label:'Precision label',path:'/precision-label',icon:Ruler},
+ {label:'eBay selling',path:'/app/sell',icon:Tag},
+ {label:'Orders',path:'/app/orders',icon:Package},
  {label:'Transfer',path:'/transfer',icon:FileSpreadsheet},
  {label:'Tools',path:'/app/tools',icon:Calculator},
  {label:'Account',path:'/app/settings',icon:Settings},

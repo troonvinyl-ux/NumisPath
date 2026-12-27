@@ -1,38 +1,44 @@
 import { Link } from 'react-router-dom';
-import { useState, type ReactNode } from 'react';
-import { ArrowLeft, Camera, CheckCircle2, ChevronDown, Scale, Plus, RefreshCw, Maximize2, X } from 'lucide-react';
-import { resultTitle, marketSummary, friendlyCoinError, type ResultRecord } from '@/lib/coinResultPresentation';
+import { useState,type ReactNode } from 'react';
+import { AlertCircle,ArrowLeft,Camera,CheckCircle2,Scale,Plus,RefreshCw } from 'lucide-react';
+import { resultTitle,friendlyCoinError,type ResultRecord } from '@/lib/coinResultPresentation';
+import type { CoinMeasurementInput } from '@/lib/coinMeasurements';
 import CoinProfile from '@/components/features/CoinProfile';
-import './coin-result.css';
-
-type Props={
- photos:{label:string;src?:string;prepared?:string;engine?:string}[]; candidates:ResultRecord[]; selected:number; onSelect:(i:number)=>void;
- studioBusy?:boolean; studioMessage?:string; onPrepare?:()=>void;
- raw?:ResultRecord; valuation?:ResultRecord; valuing?:boolean; valuationError?:string; onValue?:()=>void;
- weight?:string; diameter?:string; onBack:()=>void; onRetake?:(face:'Obverse'|'Reverse')=>void; onSave:()=>void; saving?:boolean; locked?:boolean;
- error?:string; saved?:boolean; onAnother?:()=>void; collectionHref:string; saveLabel?:string; children?:ReactNode;
-};
-function Detail({title,icon,children}:{title:string;icon:ReactNode;children:ReactNode}){return <details className="np-result-detail"><summary>{icon}<span>{title}</span><ChevronDown size={16} className="np-chevron"/></summary><div className="np-detail-content">{children}</div></details>}
-export default function CoinResult({photos,candidates,selected,onSelect,raw,valuation,valuing,valuationError,onValue,weight,diameter,onBack,onRetake,onSave,saving,locked,error,saved,onAnother,collectionHref,saveLabel,children,studioBusy,studioMessage,onPrepare}:Props){
- const c=candidates[selected]||{}, market=marketSummary(valuation);
- const [expanded,setExpanded]=useState<string>();
- const [originalFaces,setOriginalFaces]=useState<string[]>([]);
- const [failedPreviews,setFailedPreviews]=useState<string[]>([]);
- const [retakeOptions,setRetakeOptions]=useState(false);
- const hasCandidate=!!candidates[selected];
- const photoOptions=photos.some(p=>p.prepared&&p.src);
+import CoinDisclosure from '@/components/features/CoinDisclosure';
+import CoinResultPhotos,{type CoinResultPhoto} from '@/components/features/CoinResultPhotos';
+import CoinMeasurements from '@/components/forms/CoinMeasurements';
+import '@/components/features/coin-result.css';
+interface CoinResultProps {
+ photos:CoinResultPhoto[];candidates:ResultRecord[];selected:number;onSelect:(index:number)=>void;
+ studioBusy?:boolean;studioMessage?:string;onPrepare?:()=>void;
+ raw?:ResultRecord;valuation?:ResultRecord;valuing?:boolean;valuationError?:string;onValue?:()=>void;
+ weight?:string;diameter?:string;onRefine?:(values:CoinMeasurementInput)=>Promise<void>;refining?:boolean;
+ onBack:()=>void;onRetake?:(face:'Obverse'|'Reverse')=>void;onSave:()=>void;saving?:boolean;locked?:boolean;
+ error?:string;saved?:boolean;onAnother?:()=>void;collectionHref:string;saveLabel?:string;children?:ReactNode;
+}
+export default function CoinResult({photos,candidates,selected,onSelect,raw,valuation,valuing,valuationError,onValue,weight,diameter,onRefine,refining=false,onBack,onRetake,onSave,saving,locked,error,saved,onAnother,collectionHref,saveLabel,children,studioBusy,studioMessage,onPrepare}:CoinResultProps){
+ const candidate=candidates[selected]||{},hasCandidate=!!candidates[selected];
+ const [originalFaces,setOriginalFaces]=useState<string[]>([]),[retakeOptions,setRetakeOptions]=useState(false);
+ const disabled=!!saving||!!locked||refining,photoOptions=photos.some(photo=>photo.prepared||photo.engine)||!!onPrepare||!!studioMessage;
  return <section className="np-result" aria-label="Coin identification result">
-  <header className="np-result-header"><button type="button" onClick={onBack} disabled={saving||locked} aria-label="Return to photographs"><ArrowLeft size={21}/></button><div><h1>{saved?'Added to collection':'Review your coin'}</h1></div>{saved?<CheckCircle2 className="np-success" size={24}/>:null}</header>
-  <CoinProfile candidate={c} raw={raw} valuation={valuation} weight={weight} diameter={diameter} marketAction={onValue&&!saved&&<button type="button" className="np-text-action" onClick={onValue} disabled={valuing||saving||locked}><RefreshCw size={15} className={valuing?'animate-spin':''}/>{valuing?'Estimating':market.display?'Refresh':'Get estimate'}</button>} marketMessage={valuationError&&!market.display?<p>{friendlyCoinError(valuationError,'value')}</p>:undefined} photos={<>
-  <div className="np-photo-pair" data-photo-engine="shared-swish">{photos.map(p=>{const original=originalFaces.includes(p.label)||!!p.prepared&&failedPreviews.includes(p.prepared),src=!original&&p.prepared?p.prepared:p.src;return <figure key={p.label}><button type="button" className="np-photo" disabled={!src} onClick={()=>setExpanded(src)} aria-label={'Enlarge '+p.label}>{src?<><img src={src} alt={p.label+' photograph'} onError={()=>{if(p.prepared&&src===p.prepared)setFailedPreviews(urls=>urls.includes(src)?urls:[...urls,src]);}}/><Maximize2 size={15} className="np-photo-expand"/></>:<Camera size={28}/>}</button><figcaption>{p.label}{src&&src===p.src?' · Original':src&&p.engine?' · '+p.engine:''}</figcaption></figure>;})}</div>
-  {studioBusy&&<p className="np-muted np-photo-progress" role="status">Preparing photographs…</p>}
-  {!studioBusy&&onPrepare&&!saved&&<div className="np-photo-progress"><p className="np-muted" role="status">{studioMessage||'A photograph could not be isolated. Your original is retained.'}</p><button type="button" className="np-text-action min-h-11" disabled={saving||locked} onClick={onPrepare}><RefreshCw size={15}/>Retry background removal</button></div>}
-  {expanded&&<div className="np-image-overlay" role="dialog" aria-modal="true" aria-label="Coin photograph" onClick={()=>setExpanded(undefined)} onKeyDown={e=>{if(e.key==='Escape')setExpanded(undefined)}}><button type="button" autoFocus onClick={()=>setExpanded(undefined)} aria-label="Close photograph"><X size={24}/></button><img src={expanded} alt="Enlarged coin photograph" onClick={e=>e.stopPropagation()}/></div>}
-  </>} >{children}</CoinProfile>
-  {candidates.length>1&&!saved&&<Detail title="Other possible identifications" icon={<Scale size={18}/>}><fieldset disabled={saving||locked}>{candidates.map((item,i)=><label className="np-option" key={i}><input type="radio" name="np-candidate" checked={selected===i} onChange={()=>onSelect(i)}/><span>{resultTitle(item)}</span></label>)}</fieldset></Detail>}
-  {photoOptions&&!studioBusy&&<Detail title="Photograph options" icon={<Camera size={18}/>} >{photos.filter(p=>p.prepared&&p.src).map(p=><button key={p.label} type="button" className="np-text-action min-h-11" onClick={()=>setOriginalFaces(faces=>faces.includes(p.label)?faces.filter(face=>face!==p.label):[...faces,p.label])}>{p.label}: {originalFaces.includes(p.label)?'View prepared photo':'View original'}</button>)}</Detail>}
-  {error&&<p className="np-caution" role="alert">{friendlyCoinError(error,hasCandidate?'save':'identify',!!locked)}</p>}
+  <header className="np-result-header"><button type="button" onClick={onBack} disabled={disabled} aria-label="Return to photographs"><ArrowLeft size={21}/></button><div><h1>{saved?'Added to collection':'Review your coin'}</h1></div>{saved&&<CheckCircle2 className="np-success" size={24} aria-hidden="true"/>}</header>
+  <CoinProfile candidate={candidate} raw={raw} valuation={valuation} weight={weight} diameter={diameter}
+   marketAction={onValue&&!saved&&<button type="button" className="np-text-action" onClick={onValue} disabled={valuing||disabled}><RefreshCw size={16} aria-hidden="true"/>{valuing?'Estimating…':valuation?'Refresh estimate':'Get estimate'}</button>}
+   marketMessage={valuationError?<p>{friendlyCoinError(valuationError,'value')}</p>:undefined}
+   refinement={onRefine&&!saved&&<CoinMeasurements weight={weight} diameter={diameter} onRefine={onRefine} pending={refining} disabled={disabled&&!refining}/>}
+   photos={<CoinResultPhotos photos={photos} originalFaces={originalFaces} busy={studioBusy}/>}>{children}</CoinProfile>
+  {candidates.length>1&&!saved&&<CoinDisclosure title="Other possible matches" icon={<Scale size={18} aria-hidden="true"/>}><fieldset disabled={disabled}><legend className="np-muted">Choose the closest match to your photographs.</legend>{candidates.map((item,index)=><label className="np-option" key={index}><input type="radio" name="np-candidate" checked={selected===index} onChange={()=>onSelect(index)}/><span>{resultTitle(item)}</span></label>)}</fieldset></CoinDisclosure>}
+  {photoOptions&&!studioBusy&&<CoinDisclosure title="Photograph options" icon={<Camera size={18} aria-hidden="true"/>}>
+   <p>Your original photographs are retained.</p>
+   {photos.filter(photo=>photo.prepared&&photo.src).map(photo=><button key={photo.label} type="button" className="np-text-action" onClick={()=>setOriginalFaces(faces=>faces.includes(photo.label)?faces.filter(face=>face!==photo.label):[...faces,photo.label])}>{photo.label}: {originalFaces.includes(photo.label)?'View prepared photo':'View original'}</button>)}
+   {onPrepare&&!saved&&<button type="button" className="np-text-action" disabled={disabled} onClick={onPrepare}><RefreshCw size={16} aria-hidden="true"/>Retry background removal</button>}
+   {(studioMessage||photos.some(photo=>photo.engine))&&<details className="np-photo-diagnostics"><summary>Processing details</summary>{studioMessage&&<p>{studioMessage}</p>}{photos.filter(photo=>photo.engine).map(photo=><p key={photo.label}>{photo.label}: {photo.engine}</p>)}</details>}
+  </CoinDisclosure>}
+  {error&&<p className="np-caution" role="alert"><AlertCircle size={18} aria-hidden="true"/>{error}</p>}
   <div className="np-action-spacer"/>
-  <footer className="np-result-actions">{saved?<><button type="button" className="np-primary" onClick={onAnother}>Identify another coin</button><Link className="np-secondary" to={collectionHref}>View saved coin</Link></>:<><button type="button" className="np-primary" disabled={!hasCandidate||saving} onClick={onSave}><Plus size={19}/>{saving?'Saving…':saveLabel||'Add to collection'}</button>{retakeOptions&&onRetake&&<div className="grid grid-cols-2 gap-2"><button type="button" className="np-secondary" disabled={saving||locked} onClick={()=>{setRetakeOptions(false);onRetake('Obverse');}}>Retake obverse</button><button type="button" className="np-secondary" disabled={saving||locked} onClick={()=>{setRetakeOptions(false);onRetake('Reverse');}}>Retake reverse</button></div>}<button type="button" className="np-secondary" onClick={onRetake?()=>setRetakeOptions(v=>!v):onBack} disabled={saving||locked} aria-expanded={onRetake?retakeOptions:undefined}>{retakeOptions&&onRetake?'Cancel':'Retake photographs'}</button></>}</footer>
- </section>
+  <footer className="np-result-actions">{saved?<><button type="button" className="np-primary" onClick={onAnother}>Identify another coin</button><Link className="np-secondary" to={collectionHref}>View saved coin</Link></>:<>
+   <button type="button" className="np-primary" disabled={!hasCandidate||saving||refining} onClick={onSave}><Plus size={19} aria-hidden="true"/>{refining?'Refining…':saving?'Saving…':saveLabel||'Add to collection'}</button>
+   <div className="np-retake-controls">{retakeOptions&&onRetake&&<div className="np-retake-options"><button type="button" className="np-secondary" disabled={disabled} onClick={()=>{setRetakeOptions(false);onRetake('Obverse');}}>Retake obverse</button><button type="button" className="np-secondary" disabled={disabled} onClick={()=>{setRetakeOptions(false);onRetake('Reverse');}}>Retake reverse</button></div>}<button type="button" className="np-secondary" onClick={onRetake?()=>setRetakeOptions(value=>!value):onBack} disabled={disabled} aria-expanded={onRetake?retakeOptions:undefined}>{retakeOptions&&onRetake?'Cancel':'Retake photographs'}</button></div>
+  </>}</footer>
+ </section>;
 }
