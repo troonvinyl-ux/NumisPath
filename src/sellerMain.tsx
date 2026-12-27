@@ -1,3 +1,4 @@
+import {RapidCoinProvider} from '@swish/contexts/RapidCoinContext';
 import React,{Suspense,lazy} from 'react';
 import {createRoot} from 'react-dom/client';
 import {HashRouter,Routes,Route,Navigate,NavLink} from 'react-router-dom';
@@ -13,6 +14,7 @@ const Inventory=lazy(()=>import('@swish/pages/Inventory'));
 const InventoryItem=lazy(()=>import('@swish/pages/InventoryItem'));
 const Listings=lazy(()=>import('@swish/pages/Listings'));
 const ListingDetails=lazy(()=>import('@swish/pages/ListingDetails'));
+const RapidCoinListing=lazy(()=>import('@swish/pages/RapidCoinListing'));
 const ListingEditor=lazy(()=>import('@swish/pages/ListingEditor'));
 const EbayHub=lazy(()=>import('@swish/pages/EbayHub'));
 const EbayAccount=lazy(()=>import('@swish/pages/EbayAccount'));
@@ -37,17 +39,17 @@ function SellerPortal(){
  if(!a.session||a.recovery)return <main className="p-6"><h1 className="page-title">Sign in to NumisPath</h1><a className="btn-primary" href={a.recovery?'/reset-password':'/login?next=%2Fapp%2Fsell'}>Continue</a></main>;
  if(!scope||!sellerAllowed(scope)||check.error)return <main className="p-6 space-y-4"><h1 className="page-title">Selling access</h1><p role="alert">{a.workspaceError||check.error?.message||'Your existing SWISH selling entitlement is required.'}</p><a className="btn-secondary" href="/app/settings">Manage account</a><a className="btn-secondary" href="/app/collection">Collection</a>{check.error&&<button className="btn-secondary" onClick={()=>{a.retryWorkspace();void check.refetch()}}>Retry scope</button>}</main>;
  if(!check.data)return <main className="p-6" role="status">Checking existing module permissions…</main>;
- return <main key={scope.userId+':'+scope.tenantId} className="mx-auto max-w-6xl p-4 md:p-6 space-y-5">
+ return <RapidCoinProvider><main key={scope.userId+':'+scope.tenantId} className="mx-auto max-w-6xl p-4 md:p-6 space-y-5">
  <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4"><a className="text-xl font-bold text-primary" href="/app">NUMISPATH</a><span className="text-sm text-muted-foreground">Powered by SWISH</span><a className="btn-secondary" href="/app/collection">My collection</a></header>
- <nav aria-label="Seller workspace" className="flex flex-wrap gap-2">{[['/ebay','Seller hub'],['/inventory','Inventory'],['/listings','Listings'],['/orders','Orders'],['/dispatch','Dispatch'],['/insights','Performance']].map(([path,label])=><NavLink end={path==='/ebay'} className={({isActive})=>isActive?'btn-primary':'btn-secondary'} to={path} key={path}>{label}</NavLink>)}<a className="btn-secondary" href="/shop">Coin Shop</a></nav>
+ <nav aria-label="Seller workspace" className="flex flex-wrap gap-2">{[['/ebay','Seller hub'],['/rapid/coins','Quick batch listing'],['/inventory','Inventory'],['/listings','Listings'],['/orders','Orders'],['/dispatch','Dispatch'],['/insights','Performance']].map(([path,label])=><NavLink end={path==='/ebay'} className={({isActive})=>isActive?'btn-primary':'btn-secondary'} to={path} key={path}>{label}</NavLink>)}<a className="btn-secondary" href="/shop">Coin Shop</a></nav>
  <Suspense fallback={<p role="status">Opening shared SWISH workspace…</p>}><Routes>
  <Route path="/" element={<Navigate to="/ebay" replace/>}/><Route path="/sell/:id" element={<SharedSellCoin key="sell"/>}/>
  <Route path="/inventory" element={<Inventory/>}/><Route path="/inventory/new" element={<ReturnToScan/>}/><Route path="/inventory/:id" element={<InventoryItem/>}/>
- <Route path="/studio/*" element={<ReturnToScan/>}/><Route path="/niches" element={<Navigate to="/inventory" replace/>}/><Route path="/rapid/coins" element={<Navigate to="/inventory" replace/>}/>
+ <Route path="/studio/*" element={<ReturnToScan/>}/><Route path="/niches" element={<Navigate to="/inventory" replace/>}/><Route path="/rapid/coins" element={<RapidCoinListing/>}/>
  <Route path="/listings" element={<Listings/>}/><Route path="/listings/new" element={<Navigate to="/inventory" replace/>}/><Route path="/listings/:id" element={<ListingDetails/>}/><Route path="/listings/:id/edit" element={<ListingEditor/>}/>
  <Route path="/orders" element={<Orders/>}/><Route path="/dispatch" element={<Dispatch/>}/><Route path="/insights" element={<Insights/>}/>
  <Route path="/ebay" element={<EbayHub/>}/><Route path="/ebay/account" element={<EbayAccount/>}/><Route path="/ebay/listings" element={<EbayListings/>}/><Route path="/ebay/orders" element={<EbayOrders/>}/><Route path="/ebay/messages" element={<EbayMessages/>}/><Route path="/ebay/offers" element={<EbayOffers/>}/><Route path="/ebay/returns" element={<EbayReturns/>}/><Route path="/ebay/cases" element={<EbayCases/>}/><Route path="/ebay/finances" element={<EbayFinances/>}/><Route path="/ebay/import" element={<EbayImport/>}/><Route path="/ebay/logs" element={<EbayLogs/>}/>
  <Route path="*" element={<Navigate to="/ebay" replace/>}/>
- </Routes></Suspense></main>;
+ </Routes></Suspense></main></RapidCoinProvider>;
 }
 createRoot(document.getElementById('root')!).render(<React.StrictMode><QueryClientProvider client={client}><AccountProvider><ErrorBoundary><HashRouter><SellerPortal/></HashRouter></ErrorBoundary><Toaster position="bottom-right"/></AccountProvider></QueryClientProvider></React.StrictMode>);

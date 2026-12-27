@@ -6,9 +6,9 @@ import { rapidCanPublish } from '@swish/types/rapidCoin';
 import ListingPublishConfirmation from '@swish/components/features/ListingPublishConfirmation';
 import type { RapidCoinJob } from '@swish/types/rapidCoin';
 import type { useListingEditorActions } from '@swish/hooks/useListingEditorActions';
-interface RapidListingFooterProps { job: RapidCoinJob; actions: ReturnType<typeof useListingEditorActions>; canSubmit: boolean; approved: boolean; loaded: boolean; onNext: () => void; onEdit: () => void; }
+interface RapidListingFooterProps { job: RapidCoinJob; actions: ReturnType<typeof useListingEditorActions>; canSubmit: boolean; approved: boolean; loaded: boolean; onNext: () => void; onEdit: () => void; publishReviewed?: () => Promise<boolean>; alsoShop?: boolean; }
 /** Approval is transient; the original publication journal is durable. Never capture a stale batch continuation. */
-export default function RapidListingFooter({ job, actions, canSubmit, approved, loaded, onNext, onEdit }: RapidListingFooterProps) {
+export default function RapidListingFooter({ job, actions, canSubmit, approved, loaded, onNext, onEdit, publishReviewed, alsoShop }: RapidListingFooterProps) {
   const queue = useRapidCoins(), [recovering, setRecovering] = useState(false), [confirming, setConfirming] = useState(false);
   const automatic = useRef(false), working = useRef(false), mounted = useRef(true), next = useRef(onNext); next.current = onNext;
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
@@ -16,7 +16,7 @@ export default function RapidListingFooter({ job, actions, canSubmit, approved, 
   const publish = async () => {
     if (working.current || actions.busy || !canSubmit || !rapidCanPublish(job)) return;
     working.current = true;
-    await actions.publish().then(success => success ? finish() : queue.refresh()).finally(() => { working.current = false; });
+    await (publishReviewed ? publishReviewed() : actions.publish()).then(success => success ? finish() : queue.refresh()).finally(() => { working.current = false; });
   };
   useEffect(() => {
     if (!approved) { automatic.current = false; return; }
@@ -38,6 +38,6 @@ export default function RapidListingFooter({ job, actions, canSubmit, approved, 
     <button type="button" className="btn-ghost" disabled={actions.busy} onClick={() => void (actions.reason ? finish() : defer())}>Review Later</button>
     {(job.externalId || ['publishing', 'uncertain'].includes(job.publication)) && <button type="button" className="btn-secondary col-span-2" disabled={actions.busy || recovering} onClick={() => void recover()}>Check / recover original submission</button>}
     <p>{actions.reason || actions.error || job.message}</p>
-    <ListingPublishConfirmation open={confirming} onOpenChange={setConfirming} onConfirm={() => { setConfirming(false); void publish(); }} />
+    <ListingPublishConfirmation alsoShop={alsoShop} open={confirming} onOpenChange={setConfirming} onConfirm={() => { setConfirming(false); void publish(); }} />
   </footer>;
 }
