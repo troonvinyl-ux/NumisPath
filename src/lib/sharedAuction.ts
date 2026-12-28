@@ -1,3 +1,4 @@
+import { LAUNCH } from '@/constants/launch';
 import {getBackend} from '@/lib/backend';
 import {verifyScope,type Scope} from '@/lib/sharedCoins';
 import {auctionEndpoint,auctionHandlerRevision,auctionResearchRevision,AUCTION_RUNTIME_REVISION,auctionDeadline,reportedAuctionJob} from '@/shared/auctionPipeline';
@@ -8,6 +9,7 @@ export function auctionCapability(health:AuctionData):string|null{
  return null;
 }
 export async function sharedAuctionRequest(scope:Scope,route:string,input:AuctionData={}):Promise<AuctionData>{
+ if(!LAUNCH.opportunitiesEnabled)throw new Error('Auction opportunities are paused for the collector release.');
  if(scope.collector)throw new Error('Auction research requires an authorised SWISH coin administrator.');
  await verifyScope(scope);
  const {data,error}=await auctionDeadline(getBackend().functions.invoke(auctionEndpoint,{body:{...input,route,tenantId:scope.tenantId}}),30000,()=>new Error('Auction response timed out; stored work may still be running. Read existing job status before retrying.'));

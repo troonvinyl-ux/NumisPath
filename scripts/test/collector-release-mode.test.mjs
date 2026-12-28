@@ -1,0 +1,49 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const root=new URL('../../',import.meta.url);
+const read=p=>readFileSync(new URL(p,root),'utf8');
+const load=async p=>{
+ if(Number(process.versions.node.split('.')[0])>=22)return import(new URL(p,root).href);
+ const ts=(await import('typescript')).default;
+ return import('data:text/javascript;base64,'+Buffer.from(ts.transpileModule(read(p),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText).toString('base64'));
+};
+test('free launch has 250-coin advertised limit without granting backend entitlements',async()=>{
+ const {LAUNCH}=await load('src/constants/launch.ts');
+ assert.equal(LAUNCH.freeCapacity,250);
+ assert.equal(LAUNCH.commerceEnabled,false);
+ assert.equal(LAUNCH.opportunitiesEnabled,false);
+ assert.equal(LAUNCH.premiumPaymentsVerified,false);
+ const {collectorMembership}=await load('src/lib/collectorAccess.ts');
+ assert.throws(()=>collectorMembership({status:'ready',collector:{collection_limit:250}}));
+});
+test('all commerce entry points are gated before rendering and running commands',()=>{
+ const app=read('src/App.tsx');
+ for(const path of ['/shop/*','/sell-your-collection/*','shop-management/*','sell/*','orders/*','reports/*'])
+  assert.ok(app.includes('path="'+path+'" element={LAUNCH.commerceEnabled?'),path);
+ assert.match(app,/path="\/opportunities" element=\{LAUNCH\.opportunitiesEnabled\?/);
+ assert.match(read('src/sellerMain.tsx'),/if\(!LAUNCH\.commerceEnabled\)\{window\.location\.replace\('\/app\/collection'\);\}\s*else createRoot/);
+ assert.match(read('src/components/layout/AppLayout.tsx'),/LAUNCH\.commerceEnabled&&a\.scope\?\.owner/);
+ assert.match(read('src/components/features/CoinResult.tsx'),/LAUNCH\.commerceEnabled&&\(sellingReady\?/);
+ assert.match(read('src/pages/CoinDetail.tsx'),/LAUNCH\.commerceEnabled&&<a[^>]*href=\{sellCoinHref/);
+ const commerce=read('src/lib/sharedCommerce.ts');assert.ok(commerce.indexOf('if(!LAUNCH.commerceEnabled)')<commerce.indexOf('const client=getBackend()'));
+ assert.match(read('src/lib/sharedSeller.ts'),/return LAUNCH\.commerceEnabled&&/);
+ assert.match(read('src/lib/sharedAuction.ts'),/if\(!LAUNCH\.opportunitiesEnabled\)throw/);
+ assert.match(read('src/components/layout/PublicHeader.tsx'),/LAUNCH\.commerceEnabled\?/);
+ assert.doesNotMatch(read('src/pages/Index.tsx'),/Identify · Record · Sell/);
+});
+test('legacy commerce return URLs cannot restore paused workspaces',async()=>{
+ const {safeReturnTo}=await load('src/lib/authNavigation.ts');
+ for(const path of ['/shop','/sell-your-collection','/app/sell','/app/orders','/app/reports','/app/shop-management','/app/opportunities','//evil.invalid','/app/collection/coin/../../sell','/app\\sell'])assert.equal(safeReturnTo(path),'/app',path);
+ for(const path of ['/app','/app/identify','/app/identify/batch','/app/collection?q=coin','/app/collection/coin?edit=currency','/app/settings','/app/tools/bullion'])assert.equal(safeReturnTo(path),path,path);
+});
+test('full search, filters and alternate sorting request all collector pages, normal browse stays lazy',async()=>{
+ const {needsFullCollection}=await load('src/lib/collectionPresentation.ts');
+ for(const query of ['q=penny','metal=silver','numista=N%23123','currency=missing','sort=oldest','sort=name','photo=personal','min=0'])assert.equal(needsFullCollection(new URLSearchParams(query)),true,query);
+ for(const query of ['','view=grid','sort=recent','q=%20'])assert.equal(needsFullCollection(new URLSearchParams(query)),false,query);
+ assert.match(read('src/pages/Collection.tsx'),/collector&&fullSearch&&online&&hasNextPage&&!isFetching&&!isFetchNextPageError/);
+ assert.match(read('src/pages/Collection.tsx'),/fetchNextPage\(\{cancelRefetch:false\}\)/);
+ assert.match(read('src/pages/Collection.tsx'),/Searching remaining records/);
+ assert.match(read('src/pages/Overview.tsx'),/readCollectorPage\(scope!,0,2\)/);
+ assert.match(read('src/lib/collectionModel.ts'),/n=c\.numista_type_id\?\?c\.numistaTypeId/);
+});

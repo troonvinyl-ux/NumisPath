@@ -1,3 +1,7 @@
+// Full search and non-recent sorting must never silently search only the first page.
+export function needsFullCollection(params:URLSearchParams):boolean {
+ return [...params.entries()].some(([key,value])=>value.trim()!==''&&(key==='sort'?value==='oldest'||value==='name':key!=='view'));
+}
 import type { CabinetCoin } from './collectionModel';
 // Never assign a currency to a legacy amount with no currency recorded.
 export function coinAmount(value:number,currency:string){

@@ -1,3 +1,4 @@
+import { LAUNCH } from '@/constants/launch';
 import React,{Suspense,lazy} from 'react';
 import {createRoot} from 'react-dom/client';
 import {HashRouter,Routes,Route,Navigate,NavLink} from 'react-router-dom';
@@ -50,4 +51,5 @@ function SellerPortal(){
  <Route path="*" element={<Navigate to="/ebay" replace/>}/>
  </Routes></Suspense></main>;
 }
-createRoot(document.getElementById('root')!).render(<React.StrictMode><QueryClientProvider client={client}><AccountProvider><ErrorBoundary><HashRouter><SellerPortal/></HashRouter></ErrorBoundary><Toaster position="bottom-right"/></AccountProvider></QueryClientProvider></React.StrictMode>);
+if(!LAUNCH.commerceEnabled){window.location.replace('/app/collection');}
+else createRoot(document.getElementById('root')!).render(<React.StrictMode><QueryClientProvider client={client}><AccountProvider><ErrorBoundary><HashRouter><SellerPortal/></HashRouter></ErrorBoundary><Toaster position="bottom-right"/></AccountProvider></QueryClientProvider></React.StrictMode>);

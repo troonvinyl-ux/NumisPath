@@ -1,7 +1,9 @@
+import { LAUNCH } from '@/constants/launch';
 import {getBackend} from '@/lib/backend';
 import type {BasketLine,CommerceListing,CommerceOrder,CommerceShop,AcquisitionInput} from '@/shared/commerce';
 /** Same swish-commerce entrypoint as native. No direct shop-table writes. */
 export async function commerceRequest<T>(action:string,body:Record<string,unknown>={}):Promise<T>{
+ if(!LAUNCH.commerceEnabled)throw new Error('Selling and shop functions are paused for the collector release.');
  const client=getBackend(),publicAction=['catalogue','enquire'].includes(action);
  const before=publicAction?null:(await client.auth.getSession()).data.session?.user.id;
  if(!publicAction&&!before)throw new Error('Sign in to use this Commerce action');

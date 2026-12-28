@@ -41,7 +41,7 @@ test('collector-only module activation, per-tenant read and single-record save p
  assert.match(s,/storage=sb\.storage\.from\('item-images'\)/);assert.match(s,/storage=sb\.storage\.from\('item-originals'\)/);
  assert.ok(s.indexOf('await linkCollectorOriginals(scope,id,files,hashes)')<s.indexOf('await archiveCollectorOriginals(scope,id,files,hashes)'));
  assert.match(s,/JSON\.stringify\(final\.media\)!==JSON\.stringify\(urls\)/);assert.match(s,/export async function recoverCollectorPhotos/);
- assert.match(read('src/components/features/collection/CabinetCoin.tsx'),/return \[prepared\|\|original\]/);
+ assert.match(read('src/components/features/collection/CabinetCoin.tsx'),/preferredCoinThumbnail\([^\n]+\)\|\|original/);
  assert.match(s,/try\{await archiveCollectorOriginals\(scope,id,files,hashes\);\}catch/);
  assert.match(s,/onArchiveWarning\?\.\('Both photographs saved\. Private backup pending\.'\)/);
  assert.match(s,/archive_status:'verified'/);

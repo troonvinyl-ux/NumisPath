@@ -1,3 +1,4 @@
+import { LAUNCH } from '@/constants/launch';
 import {sellCoinHref} from '@/lib/sellerNavigation';
 import { Link } from 'react-router-dom';
 import { useState,type ReactNode } from 'react';
@@ -37,7 +38,7 @@ export default function CoinResult({photos,candidates,selected,onSelect,raw,valu
   </CoinDisclosure>}
   {error&&<p className="np-caution" role="alert"><AlertCircle size={18} aria-hidden="true"/>{error}</p>}
   <div className="np-action-spacer"/>
-  <footer className="np-result-actions">{saved?<><button type="button" className="np-primary" onClick={onAnother}>Identify another coin</button><Link className="np-secondary" to={collectionHref}>View saved coin</Link>{sellingReady?<a className="np-secondary" href={sellCoinHref(collectionHref.split('/').pop()!)}>Sell coin</a>:<p role="status" className="text-sm">Finishing photo associations before selling…</p>}</>:<>
+  <footer className="np-result-actions">{saved?<><button type="button" className="np-primary" onClick={onAnother}>Identify another coin</button><Link className="np-secondary" to={collectionHref}>View saved coin</Link>{LAUNCH.commerceEnabled&&(sellingReady?<a className="np-secondary" href={sellCoinHref(collectionHref.split('/').pop()!)}>Sell coin</a>:<p role="status" className="text-sm">Finishing photo associations…</p>)}</>:<>
    <button type="button" className="np-primary" disabled={!hasCandidate||saving||refining} onClick={onSave}><Plus size={19} aria-hidden="true"/>{refining?'Refining…':saving?'Saving…':saveLabel||'Add to collection'}</button>
    {onPrecision&&!locked&&<button type="button" className="np-secondary" onClick={onPrecision} disabled={disabled}>{diameter?'Retake precision diameter':'Add precision diameter'}</button>}
    <div className="np-retake-controls">{retakeOptions&&onRetake&&<div className="np-retake-options"><button type="button" className="np-secondary" disabled={disabled} onClick={()=>{setRetakeOptions(false);onRetake('Obverse');}}>Retake obverse</button><button type="button" className="np-secondary" disabled={disabled} onClick={()=>{setRetakeOptions(false);onRetake('Reverse');}}>Retake reverse</button></div>}<button type="button" className="np-secondary" onClick={onRetake?()=>setRetakeOptions(value=>!value):onBack} disabled={disabled} aria-expanded={onRetake?retakeOptions:undefined}>{retakeOptions&&onRetake?'Cancel':'Retake photographs'}</button></div>

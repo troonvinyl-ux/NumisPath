@@ -11,7 +11,7 @@ import { cabinetCoin,cabinetStatistics } from '@/lib/collectionModel';
 import { sortCabinet } from '@/lib/collectionPresentation';
 import CabinetCoin from '@/components/features/collection/CabinetCoin';
 
-const tools=[{to:'/app/collection',label:'Collection',description:'Browse your coins',Icon:Library},{to:'/app/tools',label:'Tools',description:'Coin calculators',Icon:Calculator},{to:'/transfer',label:'Transfer',description:'Import and export',Icon:FileSpreadsheet},{to:'/app/settings',label:'Account',description:'Your membership',Icon:UserRound}];
+const tools=[{to:'/app/collection',label:'Collection',description:'Browse your coins',Icon:Library},{to:'/app/tools',label:'Tools',description:'Coin calculators',Icon:Calculator},{to:'/transfer',label:'Transfer',description:'Preview Numista exports',Icon:FileSpreadsheet},{to:'/app/settings',label:'Account',description:'Your membership',Icon:UserRound}];
 export default function Overview(){
  const a=useAccount(),scope=a.scope,collector=!!scope?.collector,online=useOnlineStatus();
  const q=useQuery({queryKey:['shared-coins',a.session?.user.id,scope?.tenantId],queryFn:()=>readCoinsForScope(scope!),enabled:!!scope&&!collector,retry:false,staleTime:300000,gcTime:1800000,refetchOnWindowFocus:false,refetchOnReconnect:true});
@@ -33,6 +33,7 @@ export default function Overview(){
    <div><strong>{count===undefined?'—':count.toLocaleString('en-GB')}</strong><span>Coins collected{collector&&scope?.collector?' / '+scope.collector.limit:''}</span></div>
    <div><CollectionValue estimates={estimates||{}} large loading={!hasTotals}/><span>Estimated value</span></div>
   </section>
+  {collector&&scope?.collector&&scope.collector.used>=scope.collector.limit&&<p className="np-home-notice" role="status">Free collection capacity reached. You can still manage your recorded coins.</p>}
   {!online&&<p className="np-home-notice" role="status">Offline · showing cached data where available. Reconnect to refresh.</p>}
   {pending&&online&&<p className="np-home-notice" role="status">Updating collection totals…</p>}
   {failed&&<div className="np-home-notice" role="alert">{hasTotals?'Could not refresh collection. Showing last loaded totals.':'Collection totals unavailable.'} <button className="min-h-11 px-2 text-primary underline disabled:opacity-50" disabled={refreshing||!online} onClick={retry}>Retry</button></div>}

@@ -1,7 +1,8 @@
+import { LAUNCH } from '@/constants/launch';
 import {getBackend} from '@/lib/backend';
 import {verifyScope,NUMISPATH_COIN_SPECIALISTS,type Scope} from '@/lib/sharedCoins';
 import {auctionDeadline} from '@/shared/auctionPipeline';
-export function sellerAllowed(scope:Scope){return !scope.collector||scope.collector.ebaySelling===true;}
+export function sellerAllowed(scope:Scope){return LAUNCH.commerceEnabled&&(!scope.collector||scope.collector.ebaySelling===true);}
 export async function sellerCommand(scope:Scope,endpoint:string,body:Record<string,unknown>){
  if(!sellerAllowed(scope))throw new Error('Existing SWISH selling entitlement required.');
  await verifyScope(scope);

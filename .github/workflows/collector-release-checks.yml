@@ -1,0 +1,44 @@
+name: NumisPath collector release checks
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'index.html'
+      - 'seller.html'
+      - 'scripts/**'
+      - 'vite.config.ts'
+      - '.github/workflows/collector-release-checks.yml'
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  collector:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm install --no-audit --no-fund
+      - name: Collector flow and release exposure contracts
+        run: node --test scripts/test/collector-release-mode.test.mjs scripts/test/collector-experience.test.mjs scripts/test/collector-registration.test.mjs scripts/test/native-collector-shell.test.mjs scripts/test/launch-progress.test.mjs
+      - run: npx tsc --noEmit -p tsconfig.app.json
+      - run: npx vite build
+      - run: node scripts/verify-launch.mjs
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Anonymous collector smoke tests only
+        run: npx playwright test -c scripts/launch-playwright.config.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: numispath-collector-release-${{ github.sha }}
+          path: |
+            dist
+            playwright-report
+            test-results
+          if-no-files-found: warn

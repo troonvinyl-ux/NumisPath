@@ -8,3 +8,14 @@ test('anonymous collection access redirects to shared login',async({page})=>{awa
 test('checklist starts without migrated automatic approvals and persists manual tasks',async({page})=>{await page.addInitScript(()=>{localStorage.setItem('numispath.go-live.v1',JSON.stringify({'entry-1':true,'entry-approved':true}));});await page.goto('/live');await expect(page.getByText('0 of 10 sections approved',{exact:true})).toBeVisible();await expect(page.getByRole('checkbox',{name:'Section approved and signed off'}).first()).toBeDisabled();const first=page.getByRole('checkbox',{name:'Approve home page design, branding, wording and mobile layout.'});await first.check();await page.reload();await expect(first).toBeChecked();await first.uncheck();await expect(page.getByRole('checkbox',{name:'Section approved and signed off'}).first()).toBeDisabled();});
 test('implemented source tasks are separate from manual production approvals',async({page})=>{await page.goto('/live');await expect(page.getByText('18 code tasks implemented · production acceptance pending',{exact:true})).toBeVisible();await expect(page.getByText('0 of 10 sections approved',{exact:true})).toBeVisible();await expect(page.getByRole('checkbox',{name:'Section approved and signed off'}).first()).toBeDisabled();await page.getByRole('button',{name:'Download progress'}).click();await expect(page.getByText('Checklist download requested.',{exact:true})).toBeVisible();});
 test('no mobile horizontal overflow on public launch pages',async({page})=>{for(const path of ['/','/register','/login','/transfer','/privacy','/terms','/support','/status','/live']){await page.goto(path);await expect(page.locator('main')).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBeTruthy();}});
+test('collector release hides commerce and rejects direct shop and seller entry points',async({page})=>{
+ const commerceRequests=[];
+ page.on('request',request=>{if(/\/functions\/v1\/(?:swish-commerce|swish-ebay-|swish-auction)/.test(request.url()))commerceRequests.push(request.url());});
+ await page.goto('/');
+ await expect(page.getByText('Build your free collection of up to 250 coins.',{exact:false})).toBeVisible();
+ for(const name of ['Coin Shop','Sell your collection','Seller hub','Orders','Performance'])await expect(page.getByRole('link',{name,exact:true})).toHaveCount(0);
+ for(const path of ['/shop','/sell-your-collection']){await page.goto(path);await expect(page).toHaveURL(/\/$/);}
+ await page.goto('/seller.html#/ebay/orders');await expect(page).toHaveURL(/\/login/);
+ for(const path of ['/app/sell','/app/orders','/app/reports','/app/shop-management','/opportunities']){await page.goto(path);await expect(page).toHaveURL(/\/login/);}
+ expect(commerceRequests).toEqual([]);
+});

@@ -6,7 +6,7 @@ export default function RouteMetadata(){
  useEffect(()=>{
   document.title='NumisPath — '+(TITLES[pathname]||'Your coin collecting companion');
   const canonical=document.querySelector<HTMLLinkElement>('link[rel="canonical"]');if(canonical)canonical.href='https://numispath.com'+pathname;
-  const robots=document.createElement('meta');robots.name='robots';robots.content=/^\/(?:opportunities|app|studio|auth|register|login|forgot-password|reset-password|transfer|status|live)(?:\/|$)/.test(pathname)?'noindex,nofollow':'index,follow';document.head.append(robots);
+  const robots=document.createElement('meta');robots.name='robots';robots.content=/^\/(?:shop|sell-your-collection|opportunities|ebay|seller|commerce|orders|reports|app|studio|auth|register|login|forgot-password|reset-password|transfer|status|live)(?:\/|$)/.test(pathname)?'noindex,nofollow':'index,follow';document.head.append(robots);
   return()=>robots.remove();
  },[pathname]);
  return null;
