@@ -51,6 +51,7 @@ test('release workflow builds this workspace and supplies verification and brows
  assert.match(read('scripts/build-numispath.mjs'), /await build\(config\)/);
  assert.doesNotMatch(read('scripts/build-numispath.mjs'), /git.*fetch|readFileSync|applyCollectorPortal/);
  assert.match(read('scripts/launch-playwright.config.mjs'), /vite preview/);
+ assert.match(read('scripts/launch-playwright.config.mjs'), /cwd: fileURLToPath\(new URL\('\.\.\/',import.meta.url\)\)/);
 });
 
 test('written-asset hashing covers late bundle transformations and fails closed on missing or invalid paths',()=>{
