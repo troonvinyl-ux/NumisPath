@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { createReleaseEvidence, sourceFingerprint, sha256, validateReleaseMetadata, EXPECTED_BACKEND } from '../lib/releaseEvidence.mjs';
+import { createReleaseEvidence, sourceFingerprint, sha256, validateReleaseMetadata, hashWrittenReleaseAssets, EXPECTED_BACKEND } from '../lib/releaseEvidence.mjs';
 function fixture() {
  const root = mkdtempSync(join(tmpdir(), 'numispath-release-'));
  const write = (file, value) => { mkdirSync(join(root, file, '..'), { recursive: true }); writeFileSync(join(root, file), value); };
@@ -51,4 +51,18 @@ test('release workflow builds this workspace and supplies verification and brows
  assert.match(read('scripts/build-numispath.mjs'), /await build\(config\)/);
  assert.doesNotMatch(read('scripts/build-numispath.mjs'), /git.*fetch|readFileSync|applyCollectorPortal/);
  assert.match(read('scripts/launch-playwright.config.mjs'), /vite preview/);
+});
+
+test('written-asset hashing covers late bundle transformations and fails closed on missing or invalid paths',()=>{
+ const f=fixture();
+ try{
+  f.write('dist/assets/app.js','late transformed bytes');
+  f.write('dist/index.html','html');
+  const hashes=hashWrittenReleaseAssets(join(f.root,'dist'),['index.html','assets/app.js','assets/app.js']);
+  assert.deepEqual(hashes,{'index.html':sha256('html'),'assets/app.js':sha256('late transformed bytes')});
+  assert.notEqual(hashes['assets/app.js'],sha256('intermediate bytes'));
+  assert.throws(()=>hashWrittenReleaseAssets(join(f.root,'dist'),['missing.js']),/ENOENT/);
+  assert.throws(()=>hashWrittenReleaseAssets(join(f.root,'dist'),['../.env']),/Invalid release asset path/);
+ }finally{f.dispose();}
+ assert.match(readFileSync(new URL('../../scripts/vite/numispathAssets.ts',import.meta.url),'utf8'),/writeBundle:[\s\S]*hashWrittenReleaseAssets/);
 });

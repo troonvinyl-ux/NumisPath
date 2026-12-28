@@ -1,5 +1,7 @@
 import type { Plugin } from 'vite';
-import { createReleaseEvidence, sha256 } from '../lib/releaseEvidence.mjs';
+import {writeFileSync} from 'node:fs';
+import {resolve} from 'node:path';
+import { createReleaseEvidence, sha256, hashWrittenReleaseAssets } from '../lib/releaseEvidence.mjs';
 const ORIGIN = 'https://numispath.com';
 const ICON = '<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512"><rect width="512" height="512" rx="96" fill="#0D1823"/><circle cx="256" cy="256" r="173" stroke="#DFBE77" stroke-width="9" fill="none"/><path d="M200 321V191l112 130V191" fill="none" stroke="#DFBE77" stroke-width="20"/></svg>';
 const MANIFEST = JSON.stringify({ name: 'NumisPath', short_name: 'NumisPath', description: 'Identify. Record. Collect.', start_url: '/', scope: '/', display: 'standalone', theme_color: '#0D1823', background_color: '#0D1823', icons: [{ src: '/numispath-icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }] });
@@ -36,5 +38,14 @@ export function numispathAssets(): Plugin {
    }
    for (const [fileName, source] of Object.entries({ ...staticAssets, ...evidenceAssets('production', digests) })) this.emitFile({ type: 'asset', fileName, source });
   },
+  // Vite's late output hooks may rewrite chunks after generateBundle. Hash the
+  // final written bytes rather than certifying intermediate Rollup chunk text.
+  writeBundle: {order:'post',sequential:true,handler(options,bundle){
+   if(!options.dir)throw new Error('NumisPath release requires a directory output.');
+   const directory=resolve(root,options.dir);
+   const names=[...Object.keys(staticAssets),...Object.keys(bundle).filter(name=>/\.(js|css)$/.test(name)||name==='index.html'||name==='seller.html')];
+   const digests=hashWrittenReleaseAssets(directory,names);
+   for(const [name,source] of Object.entries(evidenceAssets('production',digests)))writeFileSync(resolve(directory,name),source);
+  }},
  };
 }

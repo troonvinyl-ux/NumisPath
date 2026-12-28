@@ -1,10 +1,19 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
 
 export const EXPECTED_BACKEND = 'https://iwgaqieyoahmcjfziwga.backend.onspace.ai';
 export const sha256 = value => createHash('sha256').update(value).digest('hex');
+/** Hash final build artifacts after all bundling transformations, not intermediate JS. */
+export function hashWrittenReleaseAssets(directory,names){
+ const root=resolve(directory),digests={};
+ for(const name of new Set(names)){
+  if(typeof name!=='string'||!/^[-\w./]+$/.test(name)||name.startsWith('/')||name.split('/').some(part=>part===''||part==='.'||part==='..'))throw new Error('Invalid release asset path');
+  digests[name]=sha256(readFileSync(resolve(root,name)));
+ }
+ return digests;
+}
 export function sourceFingerprint(root) {
  const files = [];
  const walk = path => {
@@ -52,3 +61,4 @@ export function validateReleaseMetadata(marker, expected) {
  check('Has HTML, JavaScript and CSS integrity evidence', !!assets && typeof assets === 'object' && !Array.isArray(assets) && Object.prototype.hasOwnProperty.call(assets, 'index.html') && Object.keys(assets).some(name => name.endsWith('.js')) && Object.keys(assets).some(name => name.endsWith('.css')) && Object.entries(assets).every(([name, hash]) => !name.startsWith('/') && !name.split('/').some(part => part === '..' || part === '.' || part === '') && /^[\w./-]+$/.test(name) && typeof hash === 'string' && /^[a-f0-9]{64}$/.test(hash)));
  return checks;
 }
+

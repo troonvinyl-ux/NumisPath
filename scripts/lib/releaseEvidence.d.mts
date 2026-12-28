@@ -16,3 +16,6 @@ export function sha256(value: string | Uint8Array): string;
 export function sourceFingerprint(root: string): string;
 export function createReleaseEvidence(root: string, buildKind?: string, bundledAssets?: Record<string, string>): ReleaseEvidence;
 export function validateReleaseMetadata(marker: unknown, expected: ReleaseEvidence): { name: string; passed: boolean }[];
+
+
+export function hashWrittenReleaseAssets(directory:string,names: readonly string[]):Record<string,string>;
