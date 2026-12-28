@@ -14,7 +14,7 @@
 
 The pre-existing main web-checks run 52158741213 failed 15 tests in the broader suite before typecheck/build/browser checks. Most failures are unrelated historical contracts or photo experiments; do not mark the full suite green. An additional independent collector-release workflow runs targeted tests, typecheck, build, release verification and anonymous browser smoke tests without suppressing the broader workflow.
 
-The first independent collector run 52353573195 passed the targeted tests, TypeScript checking and Vite build. The existing release marker then failed integrity for four late-transformed JS chunks. The release asset plugin now rehashes actual written files after bundling, and adds a regression check; do not weaken the verification step.
+The first independent collector run 52353573195 passed the targeted tests, TypeScript checking and Vite build. The existing release marker then failed integrity for four late-transformed JS chunks. The release asset plugin now rehashes actual written files after bundling, and adds a regression check; do not weaken the verification step. The second run 52354023062 passed all 31 focused tests, TS, production Vite build and the full local release integrity verifier. Browser setup exposed a missing @playwright/test dependency; install an exact test-runner version in CI only before the browser smoke test.
 
 ## Remaining before advertising a public release
 

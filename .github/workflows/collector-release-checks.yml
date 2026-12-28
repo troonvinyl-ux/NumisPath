@@ -30,6 +30,8 @@ jobs:
       - run: npx tsc --noEmit -p tsconfig.app.json
       - run: npx vite build
       - run: node scripts/verify-launch.mjs
+      # Browser test tooling is CI-only; preserve the OnSpace application manifest and lockfile.
+      - run: npm install --no-save --package-lock=false --no-audit --no-fund @playwright/test@1.66.1
       - run: npx playwright install --with-deps chromium webkit
       - name: Anonymous collector smoke tests only
         run: npx playwright test -c scripts/launch-playwright.config.mjs
