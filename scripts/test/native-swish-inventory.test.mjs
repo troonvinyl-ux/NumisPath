@@ -35,3 +35,31 @@ function accountFixture({owner=false,entitlements=['coins'],tenant=true,denied=f
  const client={auth:{getSession:async()=>({data:{session},error:null})},from(name){calls.push(['from',name]);const q={select(){return q},order(){return q},limit(){return q},abortSignal:async()=>({data:tenant?[{id:'tenant-a',name:'Test',subscription_tier:'professional'}]:[],error:null})};return q;},functions:{invoke:async(name,opts)=>{calls.push(['function',name,opts.body,opts.headers.Authorization]);return {data:{subscribed:true,niche_entitlements:entitlements,is_platform_owner:owner},error:null};}},rpc(name,args){calls.push(['rpc',name,args]);return {abortSignal:async()=>({data:name==='swish_current_module'?{tenant_id:'tenant-a',niche_id:'coins'}:!denied,error:null})}}};return {client,calls};}
 test('native account resolves RLS tenant and verifies subscriber before opening module',async()=>{const f=accountFixture(),r=createNativeInventoryReader(()=>f.client);const tenant=await r.resolvePrimaryTenant('user-a');assert.equal(tenant.id,'tenant-a');const grant=await r.openCoinWorkspace('user-a',tenant.id);assert.equal(grant.owner,false);assert.deepEqual(grant.nicheIds,['coins']);assert.deepEqual(f.calls.map(c=>c[1]),['tenants','swish-check-subscription','swish_open_module','swish_current_module']);assert.equal(f.calls[1][3],'Bearer test-token');});
 test('owner grant is server supplied; denied membership never activates module',async()=>{const f=accountFixture({owner:true,entitlements:[]}),r=createNativeInventoryReader(()=>f.client);assert.equal((await r.openCoinWorkspace('user-a','tenant-a')).owner,true);const d=accountFixture({entitlements:['clothing']}),dr=createNativeInventoryReader(()=>d.client);await assert.rejects(dr.openCoinWorkspace('user-a','tenant-a'),/not entitled/);assert.equal(d.calls.some(c=>c[1]==='swish_open_module'),false);await assert.rejects(dr.resolvePrimaryTenant('different-user'),/sign-in session/);const n=accountFixture({tenant:false});await assert.rejects(createNativeInventoryReader(()=>n.client).resolvePrimaryTenant('user-a'),/No existing SWISH tenant/);});
+
+test('overlapping collection hydration cannot occupy the account verification slot',async()=>{
+ const f=accountFixture(),baseFrom=f.client.from.bind(f.client),pending=[],starts=[];
+ const counts={total:1,units:1,stock:1,draft:0,live:0,sold:0,archived:0,live_listings:0};
+ const baseRpc=f.client.rpc.bind(f.client);
+ f.client.rpc=(name,args)=>name==='swish_inventory_tab_counts'?{abortSignal:async()=>({data:counts,error:null})}:baseRpc(name,args);
+ f.client.from=name=>{
+  if(name!=='swish_inventory_canonical_rows')return baseFrom(name);
+  let tenant;
+  const q={select(){return q},eq(k,v){if(k==='tenant_id')tenant=v;return q},in(){return q},order(){return q},range(){return q},abortSignal(){starts.push(tenant);return new Promise(resolve=>pending.push(()=>resolve({data:[{item_id:'coin-'+tenant,tenant_id:tenant,specialist_id:'coins',inventory_tab:'stock',item:{id:'coin-'+tenant,tenant_id:tenant,specialist_id:'coins'}}],error:null})));}};
+  return q;
+ };
+ const reader=createNativeInventoryReader(()=>f.client);
+ const first=reader.loadInventoryView('tenant-a','coins'),second=reader.loadInventoryView('tenant-b','coins');
+ await new Promise(resolve=>setImmediate(resolve));
+ try{
+  assert.deepEqual(starts,['tenant-a']);
+  const account=await reader.openCoinWorkspace('user-a','tenant-a');
+  assert.deepEqual(account.nicheIds,['coins']);
+  assert.deepEqual(starts,['tenant-a']);
+ }finally{
+  pending.shift()?.();
+  await new Promise(resolve=>setImmediate(resolve));
+  pending.shift()?.();
+ }
+ assert.equal((await first).error,null);assert.equal((await second).error,null);
+ assert.deepEqual(starts,['tenant-a','tenant-b']);
+});
