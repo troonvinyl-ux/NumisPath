@@ -20,3 +20,11 @@ test('browser ellipse is a single valid contour and its original drawing is reta
  const {fitPrecisionEllipse}=await load('lib/precisionEllipse.ts');const points=Array.from({length:100},(_,i)=>{const t=i*Math.PI*2/100;return {x:.5+.3*Math.cos(t),y:.5+.25*Math.sin(t)};});
  const fit=fitPrecisionEllipse(points,800,600);assert.equal(fit.points.length,360);assert.equal(fit.drawnPoints.length,100);assert.ok(fit.rmsDeviation<.005);assert.equal(fit.warning,false);
 });
+test('shared collection display exports accept empty records and preserve unprocessed faces',async()=>{
+ const v=await load('shared/smartStudio.ts'),attrs={_photo_niche:'coins',_smart_studio_images:{manual:{...entry,version:v.SMART_STUDIO_VERSION}}};
+ assert.equal(typeof v.displayItemPhotos,'function');
+ assert.deepEqual(v.displayItemPhotos(item.media,attrs),[transparent,reverse]);
+ assert.deepEqual(v.displayItemPhotos(item.media,{...attrs,_photo_niche:'stamps'}),item.media);
+ assert.deepEqual(v.displayItemPhotos(item.media,{_smart_studio_images:{manual:{...attrs._smart_studio_images.manual,manualVerified:false}}}),item.media);
+ assert.deepEqual(v.displayItemPhotos(undefined,undefined),[]);
+});
