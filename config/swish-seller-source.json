@@ -118,7 +118,7 @@
     "lib/inventoryNative.ts": "799903e76d51bbd9cacd2c0d40b191f20d681db458a2449804ccc8b4bb668d09",
     "lib/inventoryNativeRead.ts": "85ab4de66e46b6548f2087a5744e811901b5ab97ddb4a54bd6a735484d0c03d6",
     "lib/inventoryPriceRevision.ts": "f77a6b442b5b3e7571b0bbe6912beae55fe5feaaccefc8d8ea94231e209d110f",
-    "lib/itemPhotos.ts": "2011652518f886748d44e251fc60d5a7367fccae8d41affc16138137ab980e2e",
+    "lib/itemPhotos.ts": "02449ab39aa085f9b211a6f55b4a75a9a75b0ad7035bd2423c1bdf91d2fa5970",
     "lib/itemPricing.ts": "c13fc44c5d4e129d3271bcb9ca50c2a402973bb84e9a34b32a55130065e92f84",
     "lib/itemStudio.ts": "60fe20b3c05a193ea8f5762603be5f3b8177ca8a12c8a7b9794e2b344e45d799",
     "lib/jsonEquality.ts": "f375683225333707c4b1c38da985b99f9ffd28c28203c6eff92804f261c56601",
@@ -158,7 +158,7 @@
     "lib/nicheAccess.ts": "19345b65a39e54a76c9a3ccd18f21043508ae8b58b3213974f1f5430964f8bef",
     "lib/nicheEntitlements.ts": "6dcf4ecd9e3d3cfd873d9d960b5af25c8f64bf31f82aaafac5fa84ec309e39c8",
     "lib/numisEdge.ts": "725600cebfb3833d06d9eed2c79751f45443b99295c80c87d940116889c09a09",
-    "lib/numisEdgeContract.ts": "6d2262d4014e0129af22bb21865ab113ee0a4fbe9be5ec75f35283f7dedcbf2a",
+    "lib/numisEdgeContract.ts": "480f7e60b390bc516781725fbe1cc98615f8869034a08713de88fcf49c9d7e4b",
     "lib/numisEdgeInput.ts": "1d6dac5e046f78d4d6b7a316a51d4b01f3aec74484b22ba91707de90694fad4e",
     "lib/numisEdgeOriginal.ts": "870f93fd126326c195b67e3abe7ffd085b14baa1db513d345917934e8af47cc4",
     "lib/numisEdgePng.ts": "c4eb5341ed93903b59d8677699c49304f67c91a17874f6a13da8e53fe6f6a942",
@@ -218,3 +218,4 @@
     "types/rapidCoin.ts": "cae90784656e21f1542ea75801c8d31990ab734d841542fe0a5a930fe5a463c9"
   }
 }
+
