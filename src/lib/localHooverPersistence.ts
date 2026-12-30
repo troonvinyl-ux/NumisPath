@@ -67,7 +67,7 @@ export async function persistLocalHoover(client:SupabaseClient,tenantId:string,i
    if(!proof||!usableNumisEdge(proof)||proof.sourceHash!==hash||proof.engineBuildHash!==photo.edge.engineBuildHash||proof.runId!==photo.edge.runId)throw new Error('Verified shared NumisEdge evidence required; original kept.');
    const savedBytes=await fetch(originalUri);if(!savedBytes.ok||await digest(await savedBytes.arrayBuffer())!==hash)throw new Error('Saved original changed; retry processing on the saved photograph.');
    const slot='existing_'+key,metadata={...proof,originalUri};
-   for(const oldKey of Object.keys(smart))if(obj(smart[oldKey]).originalUri===originalUri)delete smart[oldKey];
+   for(const oldKey of Object.keys(smart))if(obj(smart[oldKey]).originalUri===originalUri&&obj(obj(smart[oldKey]).quality).method!=='manual-outline')delete smart[oldKey];
    smart[slot]=metadata;sharedExpected[slot]=metadata;
    for(const oldKey of Object.keys(entries))if(obj(entries[oldKey]).originalUri===originalUri)delete entries[oldKey];
    continue;

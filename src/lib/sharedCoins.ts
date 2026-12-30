@@ -361,3 +361,17 @@ export async function updateCoinProfile(scope:Scope,id:string,patch:{corrections
  }
  await verifyScope(scope);
 }
+
+/** Link an explicitly selected human correction, after durable original upload. */
+export async function attachCoinCorrection(scope:Scope,id:string,originalUri:string,correctionId:string){
+ await verifyScope(scope);
+ const {data,error}=await getBackend().functions.invoke('swish-edge-remove-background',{body:{route:'precision_attach',tenantId:scope.tenantId,nicheId:'coins',itemId:id,originalUri,correctionId,confirm:true},signal:AbortSignal.timeout(90000)});
+ if(error||!data?.metadata?.transparentUri)throw new Error(error?.message??'Could not link corrected photograph. Original kept.');
+ await verifyScope(scope);return data.metadata as {transparentUri:string;enhancedUri:string};
+}
+export async function attachCaptureCorrections(scope:Scope,id:string,corrections:readonly (string|undefined)[]){
+ if(!corrections.some(Boolean))return;
+ await verifyScope(scope);const r=await getBackend().from('items').select('media').eq('tenant_id',scope.tenantId).eq('id',id).single();
+ if(r.error||!Array.isArray(r.data?.media))throw new Error('Saved originals unavailable');
+ const media=r.data.media;for(let i=0;i<corrections.length;i++){const correctionId=corrections[i];if(correctionId){if(typeof media[i]!=='string')throw new Error('Saved original missing');await attachCoinCorrection(scope,id,media[i],correctionId);}}
+}
