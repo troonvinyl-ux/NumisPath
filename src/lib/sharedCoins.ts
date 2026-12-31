@@ -41,26 +41,42 @@ async function resolveCoinScope(expected?:Scope):Promise<Scope> {
  if(activation?.userId===userId){const current=await activation.promise;checkExpected(current.tenantId,!!current.collector);return current;}
  const promise=(async()=>{
   // Validate the actual authenticated user before requesting the server-owned collector grant.
-  const identity=await sb.auth.getUser();fail(identity.error);
+  const identity=await sb.auth.getUser();if(identity.error)throw new Error('Account identity: '+identity.error.message);
   if(identity.data.user?.id!==userId)throw new Error('Your SWISH session changed. Sign in again.');
   if(!identity.data.user.email_confirmed_at)throw new Error('Verify your email before opening a coin workspace.');
   const account=await sb.rpc('swish_numis_collector_account').abortSignal(deadline());
   let collector:CollectorMembership|null=null;
   if(account.error){
    // Old deployments may not have the additive RPC; only established SWISH accounts can use the unchanged legacy path.
-   if(account.error.code!=='PGRST202'||identity.data.user.user_metadata?.registration_source==='numispath')fail(account.error);
-  }else collector=collectorMembership(account.data);
+   // On a transient collector-service failure, an independently verified platform owner
+   // can still open their existing RLS tenant through the authoritative Coins module.
+   // Never recover a collector registration, an explicit denial, or an invalid/disabled grant.
+   const registeredCollector=identity.data.user.user_metadata?.registration_source==='numispath';
+   const message=String(account.error.message||'');
+   const transient=!/access denied|entitlement required|permission denied|disabled|invalid jwt|unauthori[sz]ed|\b(?:401|403|42501)\b/i.test(message+' '+account.error.code)&&(/^(?:57014|PGRST003|499|502|503|504)$/.test(String(account.error.code))||/timeout|timed out|aborted|failed to fetch|network|connection pool|temporarily unavailable/i.test(message));
+   if(registeredCollector)throw new Error('Collector account: '+message);
+   if(account.error.code!=='PGRST202'){
+    let verifiedOwner=false;
+    if(transient){
+     await assertSession(userId);
+     const role=await sb.rpc('swish_is_platform_owner').abortSignal(deadline());
+     await assertSession(userId);
+     verifiedOwner=!role.error&&role.data===true;
+    }
+    if(!verifiedOwner)throw new Error('Collector account: '+message);
+   }
+  }else {try{collector=collectorMembership(account.data);}catch(error){throw new Error('Collector account: '+(error instanceof Error?error.message:'Invalid response'));}}
   if(collector){
    checkExpected(collector.tenantId,true);
    await assertSession(userId);
    const opened=await sb.rpc('swish_open_module',{p_tenant_id:collector.tenantId,p_niche_id:'coins'}).abortSignal(deadline());
-   fail(opened.error);if(opened.data!==true)throw new Error('Your free coin workspace could not be authorised.');
+   if(opened.error)throw new Error('Coins module activation: '+opened.error.message);if(opened.data!==true)throw new Error('Your free coin workspace could not be authorised.');
    const scope:Scope={userId,tenantId:collector.tenantId,owner:false,nicheIds:['coins'],verifiedAt:Date.now(),collector};
    await verifyScope(scope);return scope;
   }
   const service=nativeSwishClient(sb),tenant=await service.resolvePrimaryTenant(userId);
   checkExpected(tenant.id,false);
-  const membership=await service.openCoinWorkspace(userId,tenant.id);
+  const membership=await service.openCoinBrowseWorkspace(userId,tenant.id);
   await assertSession(userId);
   return {userId,tenantId:tenant.id,owner:membership.owner,nicheIds:membership.nicheIds,verifiedAt:membership.verifiedAt};
  })();

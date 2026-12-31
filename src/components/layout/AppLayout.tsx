@@ -4,6 +4,7 @@ import { Menu,X,Home,Camera,Library,UserRound,Calculator,Compass,Search } from '
 import { useState,useEffect,Suspense } from 'react';
 import { toast } from 'sonner';
 import { useAccount } from '@/contexts/AccountContext';
+import { workspaceDiagnostic } from '@/lib/collectionReadDiagnostic';
 import { NAVIGATION } from '@/constants/navigation';
 import './nativeCollectorShell.css';
 
@@ -40,7 +41,7 @@ export default function AppLayout(){
    <div className="np-header-actions"><Link className="np-icon np-desktop-camera" to="/app/identify" aria-label="Open camera"><Camera size={21}/></Link><Link className="np-icon" to="/app/collection" aria-label="Search collection"><Search size={21}/></Link><Link className="np-icon" to="/app/settings" aria-label="Account"><UserRound size={21}/></Link></div>
   </header>
   <main id="main-content" className={'np-app-main'+(identifying?' np-identify-main':'')}>
-   {(homePage||accountPage||identifying||location.pathname.startsWith('/app/tools'))?<Suspense fallback={<RouteLoading/>}><Outlet key={a.session.user.id}/></Suspense>:a.workspaceLoading?<RouteLoading/>:a.workspaceError||!a.scope?<section className="panel p-5" role="alert"><h1 className="text-xl font-semibold">Collection unavailable</h1><p className="my-3">Check your email verification or retry.</p><div className="flex gap-2"><button className="primary-button" onClick={a.retryWorkspace}>Retry</button><Link className="secondary-button" to="/app/settings">Account</Link></div></section>:<Suspense fallback={<RouteLoading/>}><Outlet key={a.session.user.id}/></Suspense>}
+   {(homePage||accountPage||identifying||location.pathname.startsWith('/app/tools'))?<Suspense fallback={<RouteLoading/>}><Outlet key={a.session.user.id}/></Suspense>:a.workspaceLoading?<RouteLoading/>:a.workspaceError||!a.scope?<section className="panel p-5" role="alert"><h1 className="text-xl font-semibold">Collection unavailable</h1><p className="my-3">{workspaceDiagnostic(a.workspaceError,!!a.session.user.email_confirmed_at)}</p><div className="flex gap-2"><button className="primary-button" onClick={a.retryWorkspace}>Retry</button><Link className="secondary-button" to="/app/settings">Account</Link></div></section>:<Suspense fallback={<RouteLoading/>}><Outlet key={a.session.user.id}/></Suspense>}
   </main>
   {!identifying&&<nav aria-label="Quick navigation" className="np-tab-bar">
    {tabs.map(({label,path,Icon})=><NavLink key={path} to={path} end={path==='/app'} className={tabClass}><Icon size={21}/><span>{label}</span></NavLink>)}

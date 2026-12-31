@@ -63,3 +63,28 @@ test('overlapping collection hydration cannot occupy the account verification sl
  assert.equal((await first).error,null);assert.equal((await second).error,null);
  assert.deepEqual(starts,['tenant-a','tenant-b']);
 });
+
+test('collection browsing uses authoritative module RPC instead of billing and never invents ownership',async()=>{
+ const f=accountFixture(),base=f.client.rpc.bind(f.client);
+ f.client.functions.invoke=async()=>{throw new Error('Billing outage: must not be consulted for browsing');};
+ f.client.rpc=(name,args)=>{
+  if(name==='swish_is_platform_owner'){f.calls.push(['rpc',name,args]);return {abortSignal:async()=>({data:null,error:{message:'Role service unavailable',code:'503'}})};}
+  return base(name,args);
+ };
+ const reader=createNativeInventoryReader(()=>f.client);
+ const scope=await reader.openCoinBrowseWorkspace('user-a','tenant-a');
+ assert.equal(scope.owner,false);assert.deepEqual(scope.nicheIds,['coins']);
+ assert.deepEqual(f.calls.map(c=>c[1]),['swish_open_module','swish_current_module','swish_is_platform_owner']);
+ const owner=accountFixture();const ownerBase=owner.client.rpc.bind(owner.client);
+ owner.client.rpc=(name,args)=>name==='swish_is_platform_owner'?{abortSignal:async()=>({data:true,error:null})}:ownerBase(name,args);
+ assert.equal((await createNativeInventoryReader(()=>owner.client).openCoinBrowseWorkspace('user-a','tenant-a')).owner,true);
+});
+test('collection browsing fails closed for denied activation, mismatched scope, or changed account',async()=>{
+ const denied=accountFixture({denied:true});
+ await assert.rejects(createNativeInventoryReader(()=>denied.client).openCoinBrowseWorkspace('user-a','tenant-a'),/module activation/);
+ assert.deepEqual(denied.calls.map(c=>c[1]),['swish_open_module']);
+ const mismatch=accountFixture(),base=mismatch.client.rpc.bind(mismatch.client);
+ mismatch.client.rpc=(name,args)=>name==='swish_current_module'?{abortSignal:async()=>({data:{tenant_id:'other-tenant',niche_id:'coins'},error:null})}:base(name,args);
+ await assert.rejects(createNativeInventoryReader(()=>mismatch.client).openCoinBrowseWorkspace('user-a','tenant-a'),/module readback/);
+ await assert.rejects(createNativeInventoryReader(()=>mismatch.client).openCoinBrowseWorkspace('different-user','tenant-a'),/sign-in session/);
+});

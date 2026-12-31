@@ -568,7 +568,26 @@ async function openCoinWorkspace(userId:string,tenantId:string){
   return membership;
  });
 }
- return {loadInventoryView,readCanonicalInventoryCounts,resolvePrimaryTenant,verifyCoinMembership,openCoinWorkspace};
+/** Browsing uses the same server module authorization as SWISHFlip Listings.
+ * The successful open RPC evaluates membership and niche entitlement at the server.
+ * Stripe/billing discovery is not a second mandatory gate for saved collection reads.
+ * Only a positive trusted role RPC enables owner UI; an unavailable role hides it.
+ */
+async function openCoinBrowseWorkspace(userId:string,tenantId:string){
+ return shareBackendRequest('browse-coins:'+userId+':'+tenantId,async()=>{
+  await verifyAccount(userId);
+  const opened=await activateModuleScope(tenantId,'coins');
+  if(opened.error)throw new Error('Coins module activation: '+opened.error);
+  await verifyAccount(userId);
+  const current=await backendRead('current-module',signal=>getSupabaseClient().rpc('swish_current_module').abortSignal(signal),'access').catch(cause=>{throw new Error('Coins module readback: '+(cause instanceof Error?cause.message:'Unavailable'));});
+  if(current.error||current.data?.tenant_id!==tenantId||current.data?.niche_id!=='coins')throw new Error('Coins module readback did not confirm this tenant.');
+  await verifyAccount(userId);
+  const role=await backendRead('platform-owner-browse',signal=>getSupabaseClient().rpc('swish_is_platform_owner').abortSignal(signal),'access',3000).catch(()=>null);
+  await verifyAccount(userId);
+  return {owner:role?.data===true&&!role.error,nicheIds:['coins'] as ProductionNicheId[],verifiedAt:Date.now()};
+ });
+}
+ return {loadInventoryView,readCanonicalInventoryCounts,resolvePrimaryTenant,verifyCoinMembership,openCoinWorkspace,openCoinBrowseWorkspace};
 }
 
 const nativeClients=new WeakMap<SupabaseClient,ReturnType<typeof createNativeInventoryReader>>();

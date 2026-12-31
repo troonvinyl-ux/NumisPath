@@ -37,7 +37,7 @@ const plainListings=t=>[{id:'listing-a',item_id:'coin-a',tenant_id:t,marketplace
 test('React Query context is not treated as a user or tenant; real scope is still checked',async()=>{
  let userId='user-a',tenantId='tenant-a',resolved=0,reads=0;
  const backend={auth:{getSession:async()=>({data:{session:{user:{id:userId}}},error:null}),getUser:async()=>({data:{user:{id:userId,email_confirmed_at:'2026-12-17',user_metadata:{}}},error:null})},rpc:(name)=>({abortSignal:async()=>({data:name==='swish_numis_collector_account'?{status:'existing_account',collector:null,action:'use_existing_swish_membership'}:{tenant_id:tenantId,niche_id:'coins'},error:null})})};
- const service={resolvePrimaryTenant:async()=>{resolved++;return {id:tenantId}},openCoinWorkspace:async()=>({owner:true,nicheIds:['coins'],verifiedAt:Date.now()}),loadInventoryView:async()=>{throw new Error('Canonical inventory must not be queried for collection browsing');}};
+ const service={resolvePrimaryTenant:async()=>{resolved++;return {id:tenantId}},openCoinBrowseWorkspace:async()=>({owner:true,nicheIds:['coins'],verifiedAt:Date.now()}),loadInventoryView:async()=>{throw new Error('Canonical inventory must not be queried for collection browsing');}};
  directTables(backend,()=>tenantId,()=>reads++,plainItems,plainListings);
  globalThis.__inventoryFixture={getBackend:()=>backend,nativeSwishClient:()=>service,NATIVE_COIN_SPECIALISTS:['coins']};
  const {readCoins,readCoinsForScope}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
@@ -57,7 +57,7 @@ test('React Query context is not treated as a user or tenant; real scope is stil
 test('collection read restores a stale workspace once without bypassing a denial or changing tenant',async()=>{
  let userId='user-a',tenantId='tenant-a',activeNiche='other',activeTenant=tenantId,activationCount=0,reads=0,accountError=null;
  const backend={auth:{getSession:async()=>({data:{session:{user:{id:userId}}},error:null}),getUser:async()=>({data:{user:{id:userId,email_confirmed_at:'2026-12-17',user_metadata:{}}},error:null})},rpc:(name)=>({abortSignal:async()=>({data:name==='swish_numis_collector_account'?{status:'existing_account',collector:null,action:'use_existing_swish_membership'}:{tenant_id:activeTenant,niche_id:activeNiche},error:name==='swish_current_module'?accountError:null})})};
- const service={resolvePrimaryTenant:async()=>({id:tenantId}),openCoinWorkspace:async()=>{activationCount++;activeNiche='coins';activeTenant=tenantId;return {owner:true,nicheIds:['coins'],verifiedAt:Date.now()}},loadInventoryView:async()=>{throw new Error('Canonical inventory must not be queried for collection browsing');}};
+ const service={resolvePrimaryTenant:async()=>({id:tenantId}),openCoinBrowseWorkspace:async()=>{activationCount++;activeNiche='coins';activeTenant=tenantId;return {owner:true,nicheIds:['coins'],verifiedAt:Date.now()}},loadInventoryView:async()=>{throw new Error('Canonical inventory must not be queried for collection browsing');}};
  directTables(backend,()=>tenantId,()=>reads++,plainItems,plainListings);
  globalThis.__inventoryFixture={getBackend:()=>backend,nativeSwishClient:()=>service,NATIVE_COIN_SPECIALISTS:['coins']};
  const {readCoinsForScope}=await import('data:text/javascript;base64,'+Buffer.from(code+'\n// isolated workspace recovery').toString('base64'));
@@ -72,11 +72,16 @@ test('collection read restores a stale workspace once without bypassing a denial
 });
 test('collection diagnostics retain useful categories without exposing raw backend content',async()=>{
  const source=fs.readFileSync(new URL('../../src/lib/collectionReadDiagnostic.ts',import.meta.url),'utf8');
- const {collectionReadDiagnostic}=await import('data:text/javascript;base64,'+Buffer.from(ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText).toString('base64'));
+ const {collectionReadDiagnostic,workspaceDiagnostic}=await import('data:text/javascript;base64,'+Buffer.from(ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText).toString('base64'));
  assert.match(collectionReadDiagnostic(new Error('Inventory counts: failed to fetch')),/Inventory counts could not be reached/);
  assert.match(collectionReadDiagnostic(new Error('Inventory reconciliation: Inventory changed during the read')),/did not reconcile/);
  assert.match(collectionReadDiagnostic(new Error('SWISH coin workspace changed. Retry workspace.')),/workspace verification failed/i);
  assert.doesNotMatch(collectionReadDiagnostic(new Error('<html>private token not for display</html>')),/private token|<html>/);
+ assert.match(workspaceDiagnostic('Collector account: gateway timeout',true),/Collector membership did not respond in time/);
+ assert.match(workspaceDiagnostic('Coins module activation: entitlement required',true),/Coins access was not authorised/);
+ assert.match(workspaceDiagnostic('Account identity: <html>private token</html>',true),/Account identity could not be verified/);
+ assert.doesNotMatch(workspaceDiagnostic('Account identity: <html>private token</html>',true),/private token|<html>/);
+ assert.match(workspaceDiagnostic('',false),/Verify your email/);
 });
 
 test('seller browsing includes all 583 records and 521 listing observations using direct paginated tables',async()=>{
@@ -103,5 +108,26 @@ test('seller browsing includes all 583 records and 521 listing observations usin
   assert.throws(()=>projectSavedSellerCoins(examples,[{...observations[0],tenant_id:'other'}],tenant),/scope mismatch/);
   assert.throws(()=>projectSavedSellerCoins(examples,[{...observations[0],items:{tenant_id:'other',specialist_id:'coins'}}],tenant),/scope mismatch/);
   assert.throws(()=>projectSavedSellerCoins([{...examples[0],tenant_id:'other'}],[],tenant),/scope mismatch/);
+ }finally{delete globalThis.__inventoryFixture;}
+});
+
+test('established owner can recover a transient collector-service failure only after trusted role verification',async()=>{
+ let owner=true,registered=false,accountError={code:'57014',message:'gateway timeout'},activations=0,roleReads=0;
+ const backend={
+  auth:{getSession:async()=>({data:{session:{user:{id:'user-a'}}},error:null}),getUser:async()=>({data:{user:{id:'user-a',email_confirmed_at:'2026-12-17',user_metadata:registered?{registration_source:'numispath'}:{}}},error:null})},
+  rpc:name=>({abortSignal:async()=>{
+   if(name==='swish_numis_collector_account')return {data:null,error:accountError};
+   assert.equal(name,'swish_is_platform_owner');roleReads++;return {data:owner,error:null};
+  }})
+ };
+ const service={resolvePrimaryTenant:async()=>({id:'tenant-a'}),openCoinBrowseWorkspace:async()=>{activations++;return {owner:true,nicheIds:['coins'],verifiedAt:Date.now()};}};
+ globalThis.__inventoryFixture={getBackend:()=>backend,nativeSwishClient:()=>service,NATIVE_COIN_SPECIALISTS:['coins']};
+ const {coinScope}=await import('data:text/javascript;base64,'+Buffer.from(code+'\n// owner recovery verification').toString('base64'));
+ try{
+  assert.equal((await coinScope()).tenantId,'tenant-a');assert.equal(roleReads,1);assert.equal(activations,1);
+  owner=false;await assert.rejects(coinScope(),/Collector account/);assert.equal(roleReads,2);assert.equal(activations,1);
+  owner=true;registered=true;await assert.rejects(coinScope(),/Collector account/);assert.equal(roleReads,2);assert.equal(activations,1);
+  registered=false;accountError={code:'42501',message:'Access denied'};await assert.rejects(coinScope(),/Collector account/);assert.equal(roleReads,2);assert.equal(activations,1);
+  accountError=null;await assert.rejects(coinScope(),/Collector account/);assert.equal(roleReads,2);assert.equal(activations,1);
  }finally{delete globalThis.__inventoryFixture;}
 });
