@@ -26,15 +26,19 @@ async function failService(error:unknown){
 const deadline=()=>{const controller=new AbortController();setTimeout(()=>controller.abort(),12000);return controller.signal;};
 let activation: {userId:string;promise:Promise<Scope>}|null=null;
 async function assertSession(userId:string){const s=await getBackend().auth.getSession();fail(s.error);if(s.data.session?.user.id!==userId)throw new Error('Your SWISH session changed. Sign in again.');}
+class CoinWorkspaceChangedError extends Error {}
 export async function verifyScope(scope:Scope) {
  const sb=getBackend();await assertSession(scope.userId);
  const current=await sb.rpc('swish_current_module').abortSignal(deadline());if(current.error)throw new Error('Coin workspace readback: '+current.error.message);
- if(current.data?.tenant_id!==scope.tenantId || current.data?.niche_id!=='coins')throw new Error('SWISH coin workspace changed. Retry workspace.');
+ if(current.data?.tenant_id!==scope.tenantId || current.data?.niche_id!=='coins')throw new CoinWorkspaceChangedError('SWISH coin workspace changed. Retry workspace.');
 }
-export async function coinScope():Promise<Scope> {
+export async function coinScope():Promise<Scope> {return resolveCoinScope();}
+async function resolveCoinScope(expected?:Scope):Promise<Scope> {
  const sb=getBackend(),s=await sb.auth.getSession();fail(s.error);const userId=s.data.session?.user.id;
  if(!userId)throw new Error('Sign in to NumisPath.');
- if(activation?.userId===userId)return activation.promise;
+ if(expected&&expected.userId!==userId)throw new Error('Your SWISH session changed. Sign in again.');
+ const checkExpected=(tenantId:string,collector:boolean)=>{if(expected&&(expected.tenantId!==tenantId||!!expected.collector!==collector))throw new CoinWorkspaceChangedError('SWISH coin workspace changed. Retry workspace.');};
+ if(activation?.userId===userId){const current=await activation.promise;checkExpected(current.tenantId,!!current.collector);return current;}
  const promise=(async()=>{
   // Validate the actual authenticated user before requesting the server-owned collector grant.
   const identity=await sb.auth.getUser();fail(identity.error);
@@ -47,6 +51,7 @@ export async function coinScope():Promise<Scope> {
    if(account.error.code!=='PGRST202'||identity.data.user.user_metadata?.registration_source==='numispath')fail(account.error);
   }else collector=collectorMembership(account.data);
   if(collector){
+   checkExpected(collector.tenantId,true);
    await assertSession(userId);
    const opened=await sb.rpc('swish_open_module',{p_tenant_id:collector.tenantId,p_niche_id:'coins'}).abortSignal(deadline());
    fail(opened.error);if(opened.data!==true)throw new Error('Your free coin workspace could not be authorised.');
@@ -54,11 +59,24 @@ export async function coinScope():Promise<Scope> {
    await verifyScope(scope);return scope;
   }
   const service=nativeSwishClient(sb),tenant=await service.resolvePrimaryTenant(userId);
+  checkExpected(tenant.id,false);
   const membership=await service.openCoinWorkspace(userId,tenant.id);
   await assertSession(userId);
   return {userId,tenantId:tenant.id,owner:membership.owner,nicheIds:membership.nicheIds,verifiedAt:membership.verifiedAt};
  })();
  activation={userId,promise};try{return await promise;}finally{if(activation?.promise===promise)activation=null;}
+}
+/** Collection READ recovery only. A cached workspace is not a fresh server grant.
+ * Restore access once if the active module changed; never recover denials, timeouts,
+ * account switches or writes. A new grant must match the original collection. */
+async function verifyCollectionScope(scope:Scope) {
+ try{await verifyScope(scope);return;}
+ catch(error){if(!(error instanceof CoinWorkspaceChangedError))throw error;}
+ await assertSession(scope.userId);
+ const fresh=await resolveCoinScope(scope);
+ if(fresh.userId!==scope.userId||fresh.tenantId!==scope.tenantId||!!fresh.collector!==!!scope.collector)
+  throw new CoinWorkspaceChangedError('SWISH coin workspace changed. Retry workspace.');
+ await verifyScope(scope);
 }
 // React Query passes QueryFunctionContext to queryFn. The compatibility entry
 // point deliberately takes no arguments; context must never be treated as Scope.
@@ -67,7 +85,7 @@ export async function readCoins():Promise<CoinEntry[]> {
 }
 export async function readCoinsForScope(scope:Scope):Promise<CoinEntry[]> {
  if(!scope||typeof scope.userId!=='string'||!scope.userId||typeof scope.tenantId!=='string'||!scope.tenantId)throw new Error('Verified SWISH account and tenant required for inventory.');
- await verifyScope(scope);
+ await verifyCollectionScope(scope);
  if(scope.collector){
   const rows:CoinEntry[]=[];
   for(let start=0;;start+=100){
@@ -269,7 +287,7 @@ function cabinetAttributes(row:RecordData):RecordData {
 /** Bounded collector reads; existing seller canonical inventory remains untouched. */
 export async function readCollectorPage(scope:Scope,offset:number,limit=40):Promise<CoinEntry[]> {
  if(!scope.collector||!Number.isSafeInteger(offset)||offset<0||!Number.isSafeInteger(limit)||limit<1||limit>100)throw new Error('Verified collector and bounded page required.');
- await verifyScope(scope);
+ await verifyCollectionScope(scope);
  const page=await getBackend().from('items').select(CABINET_COLUMNS).eq('tenant_id',scope.tenantId).in('specialist_id',[...NUMISPATH_COIN_SPECIALISTS]).order('created_at',{ascending:false}).order('id',{ascending:false}).range(offset,offset+limit-1).abortSignal(deadline());
  fail(page.error);
  const rows:CoinEntry[]=(page.data||[]).map(projected=>{const item=record(projected);if(item.tenant_id!==scope.tenantId||typeof item.id!=='string'||!(NUMISPATH_COIN_SPECIALISTS as readonly unknown[]).includes(item.specialist_id))throw new Error('Coin collection scope mismatch.');return {id:item.id,tab:'stock',item:{...item,attributes:cabinetAttributes(item)},listing:{},sortAt:String(item.created_at||'')};});
@@ -302,7 +320,7 @@ export async function deleteCollectorCoin(scope:Scope,id:string):Promise<void>{
 
 export async function readCollectorSummary(scope:Scope){
  if(!scope.collector)throw new Error('Verified collector required.');
- await verifyScope(scope);
+ await verifyCollectionScope(scope);
  const sb=getBackend();let count=0;const estimates:Record<string,number>={};
  // Totals never download originals or scan histories, and never block the recent-photo query.
  let recordCount:number|undefined;

@@ -27,3 +27,27 @@ test('React Query context is not treated as a user or tenant; real scope is stil
  }finally{qc.clear();delete globalThis.__inventoryFixture;}
 });
 
+
+test('collection read restores a stale workspace once without bypassing a denial or changing tenant',async()=>{
+ let userId='user-a',tenantId='tenant-a',activeNiche='other',activeTenant=tenantId,activationCount=0,reads=0,accountError=null;
+ const backend={auth:{getSession:async()=>({data:{session:{user:{id:userId}}},error:null}),getUser:async()=>({data:{user:{id:userId,email_confirmed_at:'2026-12-17',user_metadata:{}}},error:null})},rpc:(name)=>({abortSignal:async()=>({data:name==='swish_numis_collector_account'?{status:'existing_account',collector:null,action:'use_existing_swish_membership'}:{tenant_id:activeTenant,niche_id:activeNiche},error:name==='swish_current_module'?accountError:null})})};
+ const service={resolvePrimaryTenant:async()=>({id:tenantId}),openCoinWorkspace:async()=>{activationCount++;activeNiche='coins';activeTenant=tenantId;return {owner:true,nicheIds:['coins'],verifiedAt:Date.now()}},loadInventoryView:async()=>{reads++;return {canonicalCounts:{total:1},items:[{id:'coin-a',inventoryTab:'live',item:{id:'coin-a',tenant_id:tenantId,specialist_id:'coins'},sortAt:''}],error:null}}};
+ globalThis.__inventoryFixture={getBackend:()=>backend,nativeSwishClient:()=>service,NATIVE_COIN_SPECIALISTS:['coins']};
+ const {readCoinsForScope}=await import('data:text/javascript;base64,'+Buffer.from(code+'\n// isolated workspace recovery').toString('base64'));
+ try{
+  const scope={userId,tenantId};
+  assert.equal((await readCoinsForScope(scope))[0].id,'coin-a');assert.equal(activationCount,1);assert.equal(reads,1);
+  accountError={message:'Access denied'};await assert.rejects(readCoinsForScope(scope),/Access denied/);assert.equal(activationCount,1);assert.equal(reads,1);
+  accountError=null;userId='replacement';await assert.rejects(readCoinsForScope(scope),/session changed/);assert.equal(activationCount,1);assert.equal(reads,1);
+  userId=scope.userId;tenantId='other-tenant';activeTenant=tenantId;activeNiche='other';
+  await assert.rejects(readCoinsForScope(scope),/workspace changed/);assert.equal(reads,1);assert.equal(activationCount,1);
+ }finally{delete globalThis.__inventoryFixture;}
+});
+test('collection diagnostics retain useful categories without exposing raw backend content',async()=>{
+ const source=fs.readFileSync(new URL('../../src/lib/collectionReadDiagnostic.ts',import.meta.url),'utf8');
+ const {collectionReadDiagnostic}=await import('data:text/javascript;base64,'+Buffer.from(ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText).toString('base64'));
+ assert.match(collectionReadDiagnostic(new Error('Inventory counts: failed to fetch')),/Inventory counts could not be reached/);
+ assert.match(collectionReadDiagnostic(new Error('Inventory reconciliation: Inventory changed during the read')),/did not reconcile/);
+ assert.match(collectionReadDiagnostic(new Error('SWISH coin workspace changed. Retry workspace.')),/workspace verification failed/i);
+ assert.doesNotMatch(collectionReadDiagnostic(new Error('<html>private token not for display</html>')),/private token|<html>/);
+});

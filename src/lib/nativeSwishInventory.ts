@@ -248,7 +248,7 @@ async function loadInventoryView(tenantId:string,nicheId:string):Promise<Invento
  const canonicalNiche=resolveProductionNiche(nicheId),specialists=getProductionNicheSpecialistIds(canonicalNiche);
  if(!tenantId?.trim()||!canonicalNiche||!specialists.length)return {items:[],listings:[],error:'A verified account and registered niche are required.'};
  return shareBackendRequest(`inventory-view:${tenantId}:${canonicalNiche}`,async()=>{
-  let cacheScope='';
+  let cacheScope='',stage='Inventory counts';
   try{
    const sessionScope=await backendDataScope();cacheScope=`${sessionScope}:${tenantId}:${canonicalNiche}`;
    const canonicalCounts=await readCanonicalInventoryCounts(tenantId,canonicalNiche);
@@ -258,20 +258,21 @@ async function loadInventoryView(tenantId:string,nicheId:string):Promise<Invento
    if(retained)return {...retained,canonicalCounts};
    const rows:InventoryViewItem[]=[];
    for(let offset=0;offset<50000;offset+=200){
+    stage=`Inventory records (from ${offset+1})`;
     const page=await backendRead(`canonical-items:${tenantId}:${canonicalNiche}:${offset}`,signal=>getSupabaseClient().from('swish_inventory_canonical_rows').select('*').eq('tenant_id',tenantId).in('specialist_id',specialists).order('sort_at',{ascending:false}).order('item_id',{ascending:true}).range(offset,offset+199).abortSignal(signal),'background');
     if(page.error)throw new Error(page.error.message);
     for(const raw of page.data??[]){if(!['stock','draft','live','sold','archived'].includes(raw.inventory_tab))throw new Error('Canonical item state was not confirmed.');rows.push({...mapProjectedInventory(raw),inventoryTab:raw.inventory_tab});}
     if((page.data?.length??0)<200){
      const unique=[...new Map(rows.map(row=>[row.id,row])).values()];
      if(unique.length!==canonicalCounts.total)throw new Error('Inventory changed during the read. Refresh to verify the complete canonical collection.');
-     if(canonicalCounts.revision){const latest=await readCanonicalInventoryCounts(tenantId,canonicalNiche);if(latest.revision!==canonicalCounts.revision)throw new Error('Inventory changed during the read. Refresh to verify the complete canonical collection.');}
+     if(canonicalCounts.revision){stage='Inventory reconciliation';const latest=await readCanonicalInventoryCounts(tenantId,canonicalNiche);if(latest.revision!==canonicalCounts.revision)throw new Error('Inventory changed during the read. Refresh to verify the complete canonical collection.');}
      if(await backendDataScope()!==sessionScope)throw new Error('Authenticated session changed during inventory read.');
      const result:InventoryRead={items:unique as Item[],listings:unique.flatMap(row=>row.listing?[row.listing]:[]),canonicalCounts,error:null};
      rememberInventory(cacheScope,canonicalCounts.revision??null,result);return result;
     }
    }
    throw new Error('Inventory exceeds the bounded query size. Narrow the scope.');
-  }catch(cause){if(cacheScope)forgetInventory(cacheScope);return {items:[],listings:[],error:cause instanceof Error?cause.message:'Canonical inventory unavailable.'};}
+  }catch(cause){if(cacheScope)forgetInventory(cacheScope);return {items:[],listings:[],error:stage+': '+(cause instanceof Error?cause.message:'Canonical inventory unavailable.')};}
  });
 }
 // Account orchestration copied from native SWISH tenantService, subscriptionService,

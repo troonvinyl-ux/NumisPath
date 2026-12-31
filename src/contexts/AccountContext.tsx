@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getBackend, getBackendAsync } from '@/lib/backend';
 import { coinScope, type Scope } from '@/lib/sharedCoins';
 
-interface AccountState {session:Session|null;loading:boolean;error:string;recovery:boolean;finishRecovery:()=>void;beginRecovery:()=>void;scope:Scope|null;workspaceLoading:boolean;workspaceError:string;retryWorkspace:()=>Promise<{error:Error|null}>;signOut:()=>Promise<void>}
+interface AccountState {session:Session|null;loading:boolean;error:string;recovery:boolean;finishRecovery:()=>void;beginRecovery:()=>void;scope:Scope|null;workspaceLoading:boolean;workspaceError:string;retryWorkspace:()=>Promise<{error:Error|null;data?:Scope}>;signOut:()=>Promise<void>}
 const AccountContext=createContext<AccountState|null>(null);
 export const useAccount=()=>{const state=useContext(AccountContext);if(!state)throw new Error('Account provider missing');return state;};
 export function AccountProvider({children}:{children:ReactNode}){
