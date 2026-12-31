@@ -99,10 +99,70 @@ export async function readCoinsForScope(scope:Scope):Promise<CoinEntry[]> {
   }
   await verifyScope(scope);return rows;
  }
- const result=await nativeSwishClient(getBackend()).loadInventoryView(scope.tenantId,'coins');
- if(result.error||!result.canonicalCounts)throw new Error(result.error||'Native inventory counts unavailable.');
+ const rows=await readSellerCollection(scope);
  await verifyScope(scope);
- return result.items.filter(row=>(NUMISPATH_COIN_SPECIALISTS as readonly string[]).includes(String(row.item.specialist_id))).map(row=>{if(!row.inventoryTab||row.item.tenant_id&&row.item.tenant_id!==scope.tenantId||row.listing?.tenant_id&&row.listing.tenant_id!==scope.tenantId)throw new Error('Canonical inventory scope mismatch.');return {id:row.id,tab:row.inventoryTab,item:row.item,listing:row.listing||{},sortAt:row.sortAt};});
+ return rows;
+}
+
+/** Same direct, scoped tables as SWISHFlip Listings. Read the item and listing
+ * streams independently so collection-only coins are never hidden by an INNER JOIN.
+ * No canonical inventory view, count/revision RPC, sales reconciliation or live eBay sync.
+ * The view describes saved item/listing observations, not authoritative fulfilment. */
+const SELLER_PAGE_SIZE=500;
+const SELLER_LISTING_COLUMNS='id,item_id,tenant_id,marketplace_id,status,external_listing_id,publish_claim_id,ended_at,created_at,updated_at,items!inner(tenant_id,specialist_id)';
+type BrowseResponse={data:unknown[]|null;error:unknown};
+async function directBrowsePages(scope:Scope,stage:string,read:(start:number,end:number)=>PromiseLike<BrowseResponse>):Promise<RecordData[]>{
+ const rows:RecordData[]=[],seen=new Set<string>();
+ for(let offset=0;offset<50000;){
+  await assertSession(scope.userId);
+  let page:BrowseResponse;
+  try{page=await read(offset,offset+SELLER_PAGE_SIZE-1);fail(page.error);}
+  catch(error){throw new Error(stage+': '+(error instanceof Error?error.message:'Read unavailable.'));}
+  if(!Array.isArray(page.data))throw new Error(stage+': Readback unavailable.');
+  for(const value of page.data){const row=record(value);
+   if(typeof row.id!=='string'||!row.id||row.tenant_id!==scope.tenantId||seen.has(row.id))throw new Error(stage+': Collection scope mismatch or duplicate records. Retry.');
+   seen.add(row.id);rows.push(row);
+  }
+  // Match Swish Flip's bounded 500-row reads; stable ordering is specified on both queries.
+  if(page.data.length<SELLER_PAGE_SIZE)return rows;
+  offset+=page.data.length;
+ }
+ throw new Error(stage+': Collection exceeds the bounded read limit. Narrow your collection.');
+}
+const savedState=(value:unknown)=>String(value??'').trim().toLowerCase();
+const isSavedLive=(row:RecordData)=>['active','live','published'].includes(savedState(row.status))&&/^\d{6,20}$/.test(String(row.external_listing_id??'').trim())&&!row.ended_at&&!row.publish_claim_id;
+const isSavedSold=(row:RecordData)=>['sold','completed','fulfilled'].includes(savedState(row.status));
+const isSavedDraft=(row:RecordData)=>!row.external_listing_id&&!row.ended_at&&!isSavedSold(row)&&!['ended','archived','cancelled','canceled'].includes(savedState(row.status));
+const listingRank=(row:RecordData)=>isSavedLive(row)?0:isSavedDraft(row)?1:2;
+/** One saved coin per item identity; prefer a live listing over superseded drafts.
+ * Never mark an unverified external ID as live. Existing sold/archived item state takes precedence. */
+export function projectSavedSellerCoins(items:RecordData[],listings:RecordData[],tenantId:string):CoinEntry[]{
+ const groups=new Map<string,RecordData[]>();
+ for(const listing of listings){
+  const linked=record(listing.items);
+  if(listing.tenant_id!==tenantId||listing.marketplace_id!=='ebay'||typeof listing.item_id!=='string'||linked.tenant_id!==tenantId||!(NUMISPATH_COIN_SPECIALISTS as readonly unknown[]).includes(linked.specialist_id))throw new Error('Saved listing scope mismatch.');
+  const {items:_,...saved}=listing;
+  const group=groups.get(listing.item_id)||[];group.push(saved);groups.set(listing.item_id,group);
+ }
+ return items.map(item=>{
+  if(typeof item.id!=='string'||item.tenant_id!==tenantId||!(NUMISPATH_COIN_SPECIALISTS as readonly unknown[]).includes(item.specialist_id))throw new Error('Saved item scope mismatch.');
+  const matched=groups.get(item.id)||[];
+  matched.sort((a,b)=>listingRank(a)-listingRank(b)||String(b.updated_at||b.created_at||'').localeCompare(String(a.updated_at||a.created_at||''))||String(a.id).localeCompare(String(b.id)));
+  const listing=matched[0]||{},attrs=record(item.attributes),state=savedState(item.status);
+  const sold=isSavedSold(item)||!!item.sold_at||(coinQuantity(item)<=1&&matched.some(isSavedSold))||(attrs._ebay_status_source==='GetItem'&&attrs._ebay_listing_status==='sold'&&String(attrs._ebay_quantity_remaining)==='0');
+  const tab=sold?'sold':['held','bundled','wholesaled','scrapped','disposed','archived'].includes(state)?'archived':isSavedLive(listing)?'live':Object.keys(listing).length&&isSavedDraft(listing)?'draft':'stock';
+  return {id:item.id,tab,item,listing,sortAt:String(item.created_at||item.updated_at||'')};
+ });
+}
+async function readSellerCollection(scope:Scope):Promise<CoinEntry[]>{
+ const sb=getBackend(),tenant=scope.tenantId,coinSpecialists=[...NUMISPATH_COIN_SPECIALISTS];
+ // SWISHFlip Listings uses listings + items!inner and the same tenant/niche filters.
+ // The separate item read retains saved coins without any listing, including private records.
+ const [items,listings]=await Promise.all([
+  directBrowsePages(scope,'Saved items',(start,end)=>sb.from('items').select('*').eq('tenant_id',tenant).in('specialist_id',coinSpecialists).order('created_at',{ascending:false}).order('id',{ascending:true}).range(start,end).abortSignal(deadline())),
+  directBrowsePages(scope,'Saved listings',(start,end)=>sb.from('listings').select(SELLER_LISTING_COLUMNS).eq('tenant_id',tenant).eq('marketplace_id','ebay').eq('items.tenant_id',tenant).in('items.specialist_id',coinSpecialists).order('created_at',{ascending:false}).order('id',{ascending:true}).range(start,end).abortSignal(deadline()))
+ ]);
+ return projectSavedSellerCoins(items,listings,tenant);
 }
 
 export async function identifyCoin(scope:Scope, images:string[], weight?:number, diameter?:number, islamic=false, suppliedReference='',numistaImages:NumistaAnalysisFace[]=[],refinementNotes='',diameterSource?:'NPPS-1'){
@@ -284,7 +344,7 @@ function summaryAttributes(row:RecordData):RecordData {
 function cabinetAttributes(row:RecordData):RecordData {
  return {valuation_currency:row.valuation_currency??row.currency,valuation:row.legacy_valuation,recommendation:row.recommendation,_numispath_profile:{valuation:row.profile_valuation,corrections:{fields:row.corrections},refinement:{candidate:row.refined_candidate}},source_scan:{confirmed_candidate:row.candidate},_numispath_pixel_hoover:row.hoover,_smart_studio_images:row.smart,_numispath_transfer:row.transfer};
 }
-/** Bounded collector reads; existing seller canonical inventory remains untouched. */
+/** Bounded collector reads; private collector path stays independent of seller listing reads. */
 export async function readCollectorPage(scope:Scope,offset:number,limit=40):Promise<CoinEntry[]> {
  if(!scope.collector||!Number.isSafeInteger(offset)||offset<0||!Number.isSafeInteger(limit)||limit<1||limit>100)throw new Error('Verified collector and bounded page required.');
  await verifyCollectionScope(scope);
