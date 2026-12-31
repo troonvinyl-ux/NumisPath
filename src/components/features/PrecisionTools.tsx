@@ -3,11 +3,11 @@ import {beginTrace,advanceTrace,finishTrace,emptyTrace,type TraceState} from '@/
 import {fitPrecisionEllipse} from '@/lib/precisionEllipse';
 import {validateOutline} from '@/lib/precisionGeometry';
 type Point={x:number;y:number};
-export type Face={label:string;file?:Blob;originalUri?:string};
+export type Face={label:string;file?:Blob;originalUri?:string;itemId?:string};
 export type TraceEvidence={traceMode?:'ellipse';drawnPoints?:Point[]};
 export type Preview={previewId:string;sourceUrl:string;width:number;height:number;guide:Point[];profile:string;reason:string;inputMode:string;priorCorrection?:Correction|null};
 export type Correction={correctionId:string;transparentUrl:string;sourceHash:string;inputMode:string;learningConsented?:boolean;contributionEligible?:boolean};
-type Props={prepare:(file:Blob)=>Promise<Preview>;save:(id:string,points:Point[],evidence:TraceEvidence)=>Promise<Correction>;faces?:Face[];onMeasure?:(mm:string)=>void;onUse?:(face:Face,result:Correction)=>void|Promise<void>;consent:(id:string,consented:boolean)=>Promise<boolean>};
+type Props={prepare:(file:Blob,face?:Face)=>Promise<Preview>;save:(id:string,points:Point[],evidence:TraceEvidence)=>Promise<Correction>;faces?:Face[];onMeasure?:(mm:string)=>void;onUse?:(face:Face,result:Correction)=>void|Promise<void>;consent:(id:string,consented:boolean)=>Promise<boolean>};
 const path=(p:Point[])=>p.map(v=>v.x*1000+','+v.y*1000).join(' ');
 export default function PrecisionTools({prepare,save,faces=[],onMeasure,onUse,consent}:Props){
  const [tab,setTab]=useState<'measure'|'outline'|null>(null),[width,setWidth]=useState(0),[span,setSpan]=useState(80),[reference,setReference]=useState(0);
@@ -17,7 +17,7 @@ export default function PrecisionTools({prepare,save,faces=[],onMeasure,onUse,co
  const measure=reference>0?Math.round(span/reference*200)/10:0;
  const points=fit?.points??trace.points;
  const update=(next:TraceState)=>{drawing.current=next;setTrace(next);setFit(undefined);};
- const go=async(selected:Face)=>{if(operation.current)return;operation.current=true;setBusy(true);setError('');setPreview(undefined);setResult(undefined);setFace(selected);setConsented(false);update(emptyTrace());setZoom(1);try{let file=selected.file;if(!file&&selected.originalUri){const r=await fetch(selected.originalUri,{signal:AbortSignal.timeout(30000)});if(!r.ok)throw new Error('Original unavailable');file=await r.blob();}if(!file)throw new Error('Choose an original');const p=await prepare(file);setPreview(p);if(p.priorCorrection){setResult(p.priorCorrection);setConsented(p.priorCorrection.learningConsented===true);}}catch(e){setError(e instanceof Error?e.message:'Preview unavailable. Original retained.');}finally{operation.current=false;setBusy(false);}};
+ const go=async(selected:Face)=>{if(operation.current)return;operation.current=true;setBusy(true);setError('');setPreview(undefined);setResult(undefined);setFace(selected);setConsented(false);update(emptyTrace());setZoom(1);try{let file=selected.file;if(!file&&selected.originalUri){const r=await fetch(selected.originalUri,{signal:AbortSignal.timeout(30000)});if(!r.ok)throw new Error('Original unavailable');file=await r.blob();}if(!file)throw new Error('Choose an original');const p=await prepare(file,selected);setPreview(p);if(p.priorCorrection){setResult(p.priorCorrection);setConsented(p.priorCorrection.learningConsented===true);}}catch(e){setError(e instanceof Error?e.message:'Preview unavailable. Original retained.');}finally{operation.current=false;setBusy(false);}};
  const run=async(fn:()=>Promise<void>)=>{if(operation.current)return;operation.current=true;setBusy(true);setError('');try{await fn();}catch(e){setError(e instanceof Error?e.message:'Correction failed. Original retained.');}finally{operation.current=false;setBusy(false);}};
  const submit=()=>run(async()=>{if(!preview||!trace.closed)return;validateOutline(points);const saved=await save(preview.previewId,points,fit?{traceMode:'ellipse',drawnPoints:fit.drawnPoints}:{});setResult(saved);setConsented(saved.learningConsented===true);});
  const add=(event:PointerEvent<SVGSVGElement>,start=false)=>{const b=event.currentTarget.getBoundingClientRect(),p={x:(event.clientX-b.left)/b.width,y:(event.clientY-b.top)/b.height},size={width:b.width,height:b.height};if(start){const next=beginTrace(drawing.current,p,size);update(next.state);active.current=next.accepted;}else if(active.current)update(advanceTrace(drawing.current,p,size));};
@@ -54,6 +54,6 @@ export default function PrecisionTools({prepare,save,faces=[],onMeasure,onUse,co
  </>}
  {result&&<div><p>Corrected outline. Your original remains unchanged.</p><img src={result.transparentUrl} alt="Corrected transparent coin" style={{width:'min(220px,100%)',background:'repeating-conic-gradient(#aaa 0% 25%,#eee 0% 50%) 50% / 16px 16px'}}/>{canUse&&<button type="button" style={button} disabled={busy} onClick={()=>void run(async()=>{await onUse!(face!,result);setTab(null);})}>Use corrected image</button>}<button type="button" style={button} disabled={busy} onClick={()=>{setResult(undefined);update(emptyTrace());}}>Redraw instead</button>{(result.contributionEligible||consented)&&<><p>Optional: share your original and confirmed outline for owner-reviewed engine improvement.</p><button type="button" style={button} disabled={busy} onClick={()=>void run(async()=>setConsented(await consent(result.correctionId,!consented)))}>{consented?'Withdraw learning consent':'Contribute to improve NumisEdge'}</button></>}<button type="button" style={button} onClick={()=>void download()}>Download PNG</button></div>}
  </div>}
- {busy&&<p role="status">Processing — original retained…</p>}{error&&<p role="alert">{error}</p>}
+ {busy&&<p role="status">Processing — original retained…</p>}{error&&<div role="alert"><p>{error}</p>{!preview&&face&&<button type="button" style={button} disabled={busy} onClick={()=>void go(face)}>Retry trace</button>}</div>}
  </section>;
 }

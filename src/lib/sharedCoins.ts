@@ -1,5 +1,6 @@
 import { collectorMembership, type CollectorMembership } from '@/lib/collectorAccess';
 import { getBackend } from '@/lib/backend';
+import { precisionError } from '@/lib/precisionError';
 import { ANALYSIS_IMAGE_LIMIT,isCollectionPhotoCopy,type NumistaAnalysisFace } from '@/lib/photography';
 import { nativeSwishClient, NATIVE_COIN_SPECIALISTS } from '@/lib/nativeSwishInventory';
 import {normalizeCoinCandidate,profileValuation,verifiedCatalogue,correctionFields,type Corrections} from '@/lib/coinProfile';
@@ -478,7 +479,7 @@ export async function setCoinPhotoPreference(scope:Scope,id:string,original:stri
 export async function attachCoinCorrection(scope:Scope,id:string,originalUri:string,correctionId:string){
  await verifyScope(scope);
  const {data,error}=await getBackend().functions.invoke('swish-edge-remove-background',{body:{route:'precision_attach',tenantId:scope.tenantId,nicheId:'coins',itemId:id,originalUri,correctionId,confirm:true},signal:AbortSignal.timeout(90000)});
- if(error||!data?.metadata?.transparentUri)throw new Error(error?.message??'Could not link corrected photograph. Original kept.');
+ if(error||!data?.metadata?.transparentUri)throw await precisionError(error,'Could not link corrected photograph. Original kept.');
  await verifyScope(scope);return data.metadata as {transparentUri:string;enhancedUri:string};
 }
 export async function attachCaptureCorrections(scope:Scope,id:string,corrections:readonly (string|undefined)[]){

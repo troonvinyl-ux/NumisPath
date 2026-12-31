@@ -15,11 +15,19 @@ export async function archiveNumisEdgeOriginal(client: SupabaseClient, scope: Nu
   const sourceHash = await numisEdgeDigest(blob), originalPath = `${scope.userId}/${scope.tenantId}/${sourceHash}.${png ? 'png' : 'jpg'}`;
   const bucket = client.storage.from('swish-edge-originals');
   await check();
+  // Reuse a verified immutable archive without attempting another INSERT.
+  const existing = await bucket.download(originalPath).catch(() => null);
+  if (existing?.data && await numisEdgeDigest(existing.data) === sourceHash) { await check(); return {blob,sourceHash,originalPath}; }
+  await check();
   // A duplicate or lost upload response is reconciled by byte readback, never by overwriting.
   const upload = await bucket.upload(originalPath, blob, { upsert: false, contentType: png ? 'image/png' : 'image/jpeg' }).catch(() => ({ error: { message: 'Original archive upload response unavailable.' } }));
   await check();
   const archived = await bucket.download(originalPath);
-  if (archived.error || !archived.data || await numisEdgeDigest(archived.data) !== sourceHash) throw new Error(upload.error?.message || archived.error?.message || 'Immutable original archive readback differs. Original retained; retry NumisEdge.');
+  if (archived.error || !archived.data || await numisEdgeDigest(archived.data) !== sourceHash) {
+    const message = upload.error?.message || archived.error?.message || '';
+    if (/42501|row.level security|violates.*policy|permission.*denied/i.test(message)) throw new Error('Photo storage permission denied. Your original is retained. Retry or contact support if this continues.');
+    throw new Error('Immutable original archive could not be verified. Original retained; retry NumisEdge.');
+  }
   await check();
   return { blob, sourceHash, originalPath };
 }
