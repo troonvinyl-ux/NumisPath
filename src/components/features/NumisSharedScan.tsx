@@ -54,7 +54,7 @@ export default function NumisSharedScan(p:Props){
  const precision=face==='Precision';
  return <SharedCaptureCamera
   autoStart coin precision={precision} autoCapture={auto&&!precision&&!p.singleRetake} captureLocked={busy||(precision&&!verified)} disabled={false} label={face}
-  detail={precision?'Keep all four NPPS-1 markers visible. The third photo is not retained.':'Keep the whole coin inside the circle. Gallery: select front, back, optional precision photo in order.'}
+  detail={precision?'Keep the full 45 mm square, both rulers and all four corner boxes visible. The third photo is not retained.':'Keep the whole coin inside the circle. Gallery: select front, back, optional precision photo in order.'}
   guidance={error||(p.singleRetake?'Retake '+face.toLowerCase():precision?(p.diameter?'Diameter: '+p.diameter+' mm · optical estimate':pendingPrecision?'Third photo ready. Check printed rulers, then measure.':verified?'Fill the frame with the entire label and photograph it.':'Check the printed rulers to enable the measurement shutter; Done skips it.'):face==='Obverse'?'Photograph obverse':'Turn coin over and photograph reverse')}
   photos={photos} processing={busy||p.processing} canReview={!p.singleRetake&&!!p.front&&!!p.back&&!busy}
   doneLabel="Done" onPhoto={file=>void capture(file)} onImport={files=>void importPhotos(files)}

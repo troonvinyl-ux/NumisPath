@@ -2,6 +2,7 @@ import { decodePhotoImage } from '@/lib/decodePhotoImage';
 import { scannerDefaults, faceDifference, type CoinDetection, type ScanFrame } from '@/shared/intelligentScanner';
 import { detectCoinFrame } from '@/services/scanner/coinDetection';
 import { detectPrecisionReference, detectCoinOnPrecisionPlate, calibratedCoinDiameter } from '@/services/scanner/precisionCalibration';
+import { detectPrintedPrecisionSquare,measurePrintedPrecisionCoin } from '@/lib/legacyPrecisionStill';
 import { measurePlateSilhouette } from '@/lib/precisionStillFallback';
 import { precisionDiameterMeasurements, type PrecisionDiameterResult } from '@/services/coinCaptureWorkflowService';
 /** Browser sensor adapter only: the SWISH detector, calibration and acceptance
@@ -43,9 +44,17 @@ export async function measurePrecisionStill(file:Blob,printVerified:boolean):Pro
 export function measurePrecisionFrame(frame:ScanFrame,printVerified:boolean):PrecisionDiameterResult{
  if(!printVerified)throw new Error('Check both printed 0–40 mm rulers before measuring.');
  const calibration=detectPrecisionReference(frame,true,1,'captured-photo');
- if(!calibration||calibration.markerCentres.length!==4)throw new Error('Diameter not found: the four NPPS-1 reference markers could not be read. Fill the frame with the whole label, keep all corners visible, and avoid glare.');
- const detection=detectCoinOnPrecisionPlate(frame,calibration,scannerDefaults.minSharpness);
- const diameter=(detection?calibratedCoinDiameter(detection,calibration):null)??measurePlateSilhouette(frame,calibration);
+ let diameter:number|null=null;
+ if(calibration&&calibration.markerCentres.length===4){
+  const detection=detectCoinOnPrecisionPlate(frame,calibration,scannerDefaults.minSharpness);
+  diameter=(detection?calibratedCoinDiameter(detection,calibration):null)??measurePlateSilhouette(frame,calibration);
+ }else{
+  // The first printed label used different marker artwork and dimensions.
+  // Only the optional still accepts this independent, ruler-validated path.
+  const printed=detectPrintedPrecisionSquare(frame,true);
+  if(!printed)throw new Error('Diameter not found: the four reference boxes and both 45 mm rulers could not be read. Fill the frame with the whole label, keep all corners visible, and avoid glare.');
+  diameter=measurePrintedPrecisionCoin(frame,printed);
+ }
  if(diameter===null)throw new Error('Diameter not found: label calibrated, but the coin rim was not clear. Centre the coin fully inside the black square, improve lighting, or enter diameter manually.');
  const result:PrecisionDiameterResult={version:'NPPS-1',diameterMm:diameter,basis:'optical-estimate'};
  precisionDiameterMeasurements({},result);
