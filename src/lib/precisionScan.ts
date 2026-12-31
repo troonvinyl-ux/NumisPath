@@ -2,6 +2,7 @@ import { decodePhotoImage } from '@/lib/decodePhotoImage';
 import { scannerDefaults, faceDifference, type CoinDetection, type ScanFrame } from '@/shared/intelligentScanner';
 import { detectCoinFrame } from '@/services/scanner/coinDetection';
 import { detectPrecisionReference, detectCoinOnPrecisionPlate, calibratedCoinDiameter } from '@/services/scanner/precisionCalibration';
+import { measurePlateSilhouette } from '@/lib/precisionStillFallback';
 import { precisionDiameterMeasurements, type PrecisionDiameterResult } from '@/services/coinCaptureWorkflowService';
 /** Browser sensor adapter only: the SWISH detector, calibration and acceptance
  * rules are unchanged. The optional still is never made into PhotoEvidence. */
@@ -20,14 +21,32 @@ export async function readStill(file:Blob,limit:number):Promise<ScanFrame>{
 }
 export async function measurePrecisionStill(file:Blob,printVerified:boolean):Promise<PrecisionDiameterResult>{
  if(!printVerified)throw new Error('Check both printed 0–40 mm rulers before measuring.');
- return measurePrecisionFrame(await readStill(file,640),printVerified);
+ // Preserve tiny marker payloads on the full-scale photo. The live detector
+ // stays at its original resolution; only the one temporary still gets retries.
+ if(!file.size||file.size>20*1024*1024)throw new Error('Choose a photograph up to 20 MB.');
+ const decoded=await decodePhotoImage(file),canvas=document.createElement('canvas');
+ try{
+  if(Math.min(decoded.width,decoded.height)<360)throw new Error('Diameter not found. Use the full-resolution device camera.');
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});if(!ctx)throw new Error('Photo analysis unavailable.');
+  let last:unknown;
+  for(const limit of [640,1280,960]){
+   const ratio=Math.min(1,limit/Math.max(decoded.width,decoded.height));
+   const width=Math.round(decoded.width*ratio),height=Math.round(decoded.height*ratio);
+   if(canvas.width===width&&canvas.height===height&&last)continue;
+   canvas.width=width;canvas.height=height;ctx.drawImage(decoded.image,0,0,width,height);
+   try{return measurePrecisionFrame({data:ctx.getImageData(0,0,width,height).data,width,height,channels:4,at:Date.now()},true);}
+   catch(error){last=error;}
+  }
+  throw last instanceof Error?last:new Error('Diameter not found. Retake with the full label visible.');
+ }finally{decoded.release();canvas.width=canvas.height=1;}
 }
 export function measurePrecisionFrame(frame:ScanFrame,printVerified:boolean):PrecisionDiameterResult{
  if(!printVerified)throw new Error('Check both printed 0–40 mm rulers before measuring.');
  const calibration=detectPrecisionReference(frame,true,1,'captured-photo');
- const detection=calibration&&detectCoinOnPrecisionPlate(frame,calibration,scannerDefaults.minSharpness);
- const diameter=calibration&&detection?calibratedCoinDiameter(detection,calibration):null;
- if(!calibration||calibration.markerCentres.length!==4||diameter===null)throw new Error('Diameter not found. Centre the coin on the black square with all four markers visible, then retake or press Done.');
+ if(!calibration||calibration.markerCentres.length!==4)throw new Error('Diameter not found: the four NPPS-1 reference markers could not be read. Fill the frame with the whole label, keep all corners visible, and avoid glare.');
+ const detection=detectCoinOnPrecisionPlate(frame,calibration,scannerDefaults.minSharpness);
+ const diameter=(detection?calibratedCoinDiameter(detection,calibration):null)??measurePlateSilhouette(frame,calibration);
+ if(diameter===null)throw new Error('Diameter not found: label calibrated, but the coin rim was not clear. Centre the coin fully inside the black square, improve lighting, or enter diameter manually.');
  const result:PrecisionDiameterResult={version:'NPPS-1',diameterMm:diameter,basis:'optical-estimate'};
  precisionDiameterMeasurements({},result);
  return result;

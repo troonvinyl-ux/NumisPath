@@ -97,3 +97,13 @@ test('commerce uses shared endpoint, scoped orders and explicit checkout',()=>{
  assert.match(api,/functions.invoke\('swish-commerce'/);assert.match(api,/nicheId:'coins'/);assert.match(ui,/checkoutIdentity\(user,lines\)/);
  assert.match(ui,/https:\/\/checkout.stripe.com/);
 });
+test('calibrated still fallback measures a large low-relief coin, without treating the blank label as a coin',()=>{
+ const frame=fixture(false),scale=6;
+ for(let y=0;y<frame.height;y++)for(let x=0;x<frame.width;x++)if(Math.hypot((x+.5)/scale-37.5,(y+.5)/scale-32.5)<20){
+  const i=(y*frame.width+x)*4;frame.data[i]=155;frame.data[i+1]=146;frame.data[i+2]=123;
+ }
+ const measurement=m.measurePrecisionFrame(frame,true);
+ assert.ok(measurement.diameterMm>39&&measurement.diameterMm<41,measurement.diameterMm);
+ assert.throws(()=>m.measurePrecisionFrame(fixture(false),true),/coin rim/);
+ assert.throws(()=>m.measurePrecisionFrame(frame,false),/printed/);
+});

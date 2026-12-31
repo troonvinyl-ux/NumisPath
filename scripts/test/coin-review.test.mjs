@@ -19,7 +19,7 @@ const shared=read('src/lib/sharedCoins.ts')
  .replace(/^import .* from ['"]@\/lib\/photography['"];$/m,'const ANALYSIS_IMAGE_LIMIT=800000,isCollectionPhotoCopy=()=>false;')
  .replace(/^import .* from ['"]@\/lib\/nativeSwishInventory['"];$/m,'const nativeSwishClient=()=>null,NATIVE_COIN_SPECIALISTS=["coins"];')
  .replace("'@/lib/coinProfile'",JSON.stringify(profile)).replace("'@/lib/collectionValuation'",JSON.stringify(valuation));
-const {updateCoinProfile}=await import(data(compile(shared)));
+const {updateCoinProfile,setCoinPhotoPreference}=await import(data(compile(shared)));
 test('collector measurements accept decimal points or commas without inventing missing inputs',()=>{
  for(const [input,expected] of [['4.25',4.25],['4,25',4.25],[' 22.5 ',22.5],['.5',.5]])assert.equal(parseCoinMeasurement(input),expected);
  for(const input of ['', '0','-1','Infinity','1e3','4g','1,2,3','1.000,50'])assert.equal(parseCoinMeasurement(input),undefined);
@@ -64,4 +64,27 @@ test('saved refinement preserves original evidence and clears an estimate for th
  await updateCoinProfile(scope,'coin',{valuation:fresh});assert.deepEqual(recordedCoinEstimate(row),{value:40,currency:'EUR'});
  await updateCoinProfile(scope,'coin',{valuation:{success:false,valuation:{valuationLow:1,valuationMid:2,valuationHigh:3,currency:'GBP'}}});
  assert.equal(row.valuation_mid,null);assert.equal(recordedCoinEstimate(row).value,undefined);
+});
+test('existing SWISH seller can edit the same coin and bulk currency only fills missing entries',async t=>{
+ let row={id:'coin',tenant_id:'tenant',specialist_id:'coins',status:'listed',updated_at:'2026-12-31',valuation_mid:15,media:['front','back'],attributes:{source_scan:{confirmed_candidate:{title:'Roman coin'}},unrelated:{preserve:true}}};
+ let writes=0;
+ globalThis.__reviewBackend={auth:{getSession:async()=>({data:{session:{user:{id:'seller'}}},error:null})},rpc:()=>({abortSignal:async()=>({data:{tenant_id:'tenant',niche_id:'coins'},error:null})}),from:()=>{
+  let patch;const query={select(){return query;},eq(){return query;},in(){return query;},abortSignal(){return query;},update(value){writes++;patch=value;return query;},maybeSingle:async()=>{if(patch)row={...row,...patch};return {data:row,error:null};}};return query;
+ }};
+ t.after(()=>delete globalThis.__reviewBackend);
+ const scope={userId:'seller',tenantId:'tenant'};
+ await updateCoinProfile(scope,'coin',{corrections:{title:'Corrected Roman coin',metal:'Silver',diameter:'20.5'}});
+ assert.equal(savedCoinProfile(row).corrections.title,'Corrected Roman coin');
+ assert.equal(savedCoinProfile(row).diameter,'20.5');
+ assert.equal(row.status,'listed');assert.deepEqual(row.media,['front','back']);assert.deepEqual(row.attributes.unrelated,{preserve:true});
+ await updateCoinProfile(scope,'coin',{corrections:{currency:'GBP'},onlyMissingCurrency:true});
+ assert.deepEqual(recordedCoinEstimate(row),{value:15,currency:'GBP'});
+ assert.equal(await updateCoinProfile(scope,'coin',{corrections:{currency:'EUR'},onlyMissingCurrency:true}),false);
+ assert.equal(writes,2);assert.equal(recordedCoinEstimate(row).currency,'GBP');
+ await assert.rejects(updateCoinProfile(scope,'coin',{valuation:{currency:'GBP'}}),/private collector/);
+ assert.equal(writes,2);
+ await setCoinPhotoPreference(scope,'coin','front','original');
+ assert.equal(row.attributes._numispath_photo_choices.front,'original');assert.deepEqual(row.media,['front','back']);
+ await assert.rejects(setCoinPhotoPreference(scope,'coin','unrelated','prepared'),/association/);
+ assert.equal(writes,3);
 });

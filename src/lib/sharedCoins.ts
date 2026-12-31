@@ -349,7 +349,7 @@ export async function recoverCollectorPhotos(scope:Scope,id:string,supplied:File
 }
 
 /** Cabinet projection excludes original scan responses, archives and private backup hashes. */
-const CABINET_COLUMNS='id,tenant_id,specialist_id,canonical_title,created_at,updated_at,status,quantity,material,country_of_origin,denomination,catalogue_number,valuation_low,valuation_mid,valuation_high,acquired_cost,media,valuation_currency:attributes->>valuation_currency,profile_valuation:attributes->_numispath_profile->valuation,corrections:attributes->_numispath_profile->corrections->fields,refined_candidate:attributes->_numispath_profile->refinement->candidate,candidate:attributes->source_scan->confirmed_candidate,hoover:attributes->_numispath_pixel_hoover,smart:attributes->_smart_studio_images,transfer:attributes->_numispath_transfer,legacy_valuation:attributes->valuation,recommendation:attributes->recommendation';
+const CABINET_COLUMNS='id,tenant_id,specialist_id,canonical_title,created_at,updated_at,status,quantity,material,country_of_origin,denomination,catalogue_number,valuation_low,valuation_mid,valuation_high,acquired_cost,media,valuation_currency:attributes->>valuation_currency,profile_valuation:attributes->_numispath_profile->valuation,corrections:attributes->_numispath_profile->corrections->fields,refined_candidate:attributes->_numispath_profile->refinement->candidate,candidate:attributes->source_scan->confirmed_candidate,hoover:attributes->_numispath_pixel_hoover,smart:attributes->_smart_studio_images,transfer:attributes->_numispath_transfer,photo_choices:attributes->_numispath_photo_choices,legacy_valuation:attributes->valuation,recommendation:attributes->recommendation';
 // Summary projection omits comparables, raw identification and all photographs.
 const SUMMARY_COLUMNS='id,quantity,valuation_low,valuation_mid,valuation_high,currency:attributes->>valuation_currency,corrections:attributes->_numispath_profile->corrections->fields,profile_low:attributes->_numispath_profile->valuation->valuationLow,profile_mid:attributes->_numispath_profile->valuation->valuationMid,profile_high:attributes->_numispath_profile->valuation->valuationHigh,profile_currency:attributes->_numispath_profile->valuation->currency,profile_success:attributes->_numispath_profile->valuation->success,profile_unavailable:attributes->_numispath_profile->valuation->data_unavailable,profile_nested:attributes->_numispath_profile->valuation->valuation,profile_factors:attributes->_numispath_profile->valuation->recommendation->keyFactors,legacy_valuation:attributes->valuation->valuation,legacy_low:attributes->valuation->valuationLow,legacy_mid:attributes->valuation->valuationMid,legacy_high:attributes->valuation->valuationHigh,legacy_currency:attributes->valuation->currency,legacy_success:attributes->valuation->success,legacy_unavailable:attributes->valuation->data_unavailable,legacy_factors:attributes->valuation->recommendation->keyFactors,factors:attributes->recommendation->keyFactors';
 function summaryAttributes(row:RecordData):RecordData {
@@ -358,7 +358,7 @@ function summaryAttributes(row:RecordData):RecordData {
  return {valuation_currency:row.currency,valuation:valuation('legacy',row.legacy_valuation),recommendation:{keyFactors:row.factors},_numispath_profile:{valuation:profilePresent?valuation('profile',row.profile_nested):null,corrections:{fields:row.corrections}}};
 }
 function cabinetAttributes(row:RecordData):RecordData {
- return {valuation_currency:row.valuation_currency??row.currency,valuation:row.legacy_valuation,recommendation:row.recommendation,_numispath_profile:{valuation:row.profile_valuation,corrections:{fields:row.corrections},refinement:{candidate:row.refined_candidate}},source_scan:{confirmed_candidate:row.candidate},_numispath_pixel_hoover:row.hoover,_smart_studio_images:row.smart,_numispath_transfer:row.transfer};
+ return {valuation_currency:row.valuation_currency??row.currency,valuation:row.legacy_valuation,recommendation:row.recommendation,_numispath_profile:{valuation:row.profile_valuation,corrections:{fields:row.corrections},refinement:{candidate:row.refined_candidate}},source_scan:{confirmed_candidate:row.candidate},_numispath_pixel_hoover:row.hoover,_smart_studio_images:row.smart,_numispath_transfer:row.transfer,_numispath_photo_choices:row.photo_choices};
 }
 /** Bounded collector reads; private collector path stays independent of seller listing reads. */
 export async function readCollectorPage(scope:Scope,offset:number,limit=40):Promise<CoinEntry[]> {
@@ -418,19 +418,23 @@ export async function readCollectorHome(scope:Scope){
 }
 
 /** Owner-scoped profile correction/refinement; preserve original scan, media and all other attributes. */
-export async function updateCoinProfile(scope:Scope,id:string,patch:{corrections?:Corrections;refinement?:{candidate:RecordData;raw:RecordData;notes:string;measurements?:{weight:string;diameter:string}};valuation?:RecordData}){
- if(!scope.collector)throw new Error('Editing is currently available for private collector records only.');
+export async function updateCoinProfile(scope:Scope,id:string,patch:{onlyMissingCurrency?:boolean;corrections?:Corrections;refinement?:{candidate:RecordData;raw:RecordData;notes:string;measurements?:{weight:string;diameter:string}};valuation?:RecordData}){
  const entry=await readCollectorDetail(scope,id);if(!entry)throw new Error('Coin not found.');
  const row=entry.item,attrs=record(row.attributes),old=record(attrs._numispath_profile);
- if(typeof row.updated_at!=='string'||!['identified','review_required'].includes(String(row.status)))throw new Error('This coin cannot safely be edited here.');
+ if(patch.onlyMissingCurrency){const estimate=recordedCoinEstimate(row);if(estimate.value===undefined||estimate.currency)return false;}
+ if(typeof row.updated_at!=='string')throw new Error('This coin cannot safely be edited here.');
+ // Marketplace-linked records may receive local collection corrections only;
+ // re-identification or market research must not overwrite shared listing valuations.
+ if((!scope.collector||!['identified','review_required'].includes(String(row.status)))&&(patch.refinement||patch.valuation))throw new Error('Research changes are only available for private collector records.');
  let next:RecordData={...old,version:1};
  if(patch.corrections){
   const fields:Corrections={...record(record(old.corrections).fields)};
   for(const key of correctionFields){const v=patch.corrections[key];if(typeof v!=='string')continue;if(v.length>4000)throw new Error('Correction is too long.');if(v.trim())fields[key]=v.trim();else delete fields[key];}
   for(const key of ['weight','diameter','valuation'] as const){if(fields[key]&&(!Number.isFinite(Number(fields[key]))||Number(fields[key])<=0))throw new Error('Enter positive numeric measurements and valuation.');}
   if(fields.currency)fields.currency=fields.currency.toUpperCase();
+  if(fields.valuation&&!fields.currency&&recordedCoinEstimate(row).currency)fields.currency=recordedCoinEstimate(row).currency;
   if((fields.valuation||fields.currency)&&!/^[A-Z]{3}$/.test(fields.currency||''))throw new Error('Enter a three-letter currency for your valuation.');
-  next={...next,corrections:{fields,source:'collector',at:new Date().toISOString()}};
+  next={...next,corrections:{fields,source:scope.collector?'collector':'swish-collection',at:new Date().toISOString()}};
  }
  let valueColumns:RecordData={},valueAttrs:RecordData={};
  if(patch.refinement){
@@ -446,13 +450,27 @@ export async function updateCoinProfile(scope:Scope,id:string,patch:{corrections
   next={...next,valuation:full};
  }
  const sb=getBackend();await verifyScope(scope);
- const result=await sb.from('items').update({...valueColumns,attributes:{...attrs,...valueAttrs,_numispath_profile:next}}).eq('id',id).eq('tenant_id',scope.tenantId).eq('updated_at',row.updated_at).select('id,attributes').maybeSingle();
+ const result=await sb.from('items').update({...valueColumns,attributes:{...attrs,...valueAttrs,_numispath_profile:next}}).eq('id',id).eq('tenant_id',scope.tenantId).eq('updated_at',row.updated_at).in('specialist_id',[...NUMISPATH_COIN_SPECIALISTS]).select('id,attributes').maybeSingle();
  fail(result.error);if(result.data?.id!==id||JSON.stringify(record(result.data.attributes)._numispath_profile)!==JSON.stringify(next)) {
   // JSONB may reorder keys; read back and compare affected fields structurally instead.
   const check=await readCollectorDetail(scope,id);
   const canonical=(v:unknown):string=>JSON.stringify(v,(_k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.entries(x).sort(([a],[b])=>a.localeCompare(b))):x);
   if(!result.data||canonical(record(check?.item.attributes)._numispath_profile)!==canonical(next))throw new Error('Coin changed before edit was verified. Reload and retry.');
  }
+ await verifyScope(scope);
+}
+
+/** Select the presentation of a saved face without changing original media,
+ * the shared processing metadata, or any active marketplace photo. */
+export async function setCoinPhotoPreference(scope:Scope,id:string,original:string,choice:'original'|'prepared'|'white'){
+ if(!['original','prepared','white'].includes(choice))throw new Error('Unknown photo choice.');
+ const entry=await readCollectorDetail(scope,id);
+ if(!entry||!Array.isArray(entry.item.media)||!entry.item.media.includes(original)||typeof entry.item.updated_at!=='string')throw new Error('Saved photograph association unavailable.');
+ const row=entry.item,attrs=record(row.attributes),choices={...record(attrs._numispath_photo_choices),[original]:choice};
+ await verifyScope(scope);
+ const result=await getBackend().from('items').update({attributes:{...attrs,_numispath_photo_choices:choices}}).eq('tenant_id',scope.tenantId).eq('id',id).eq('updated_at',row.updated_at).in('specialist_id',[...NUMISPATH_COIN_SPECIALISTS]).select('id,attributes').maybeSingle();
+ fail(result.error);
+ if(result.data?.id!==id||record(record(result.data.attributes)._numispath_photo_choices)[original]!==choice)throw new Error('Photo choice was not saved. Refresh the coin and retry.');
  await verifyScope(scope);
 }
 

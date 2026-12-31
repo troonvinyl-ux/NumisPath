@@ -25,6 +25,7 @@ export default function NumisSharedScan(p:Props){
   try{
    if(selected==='Precision'){
     if(files.length!==1)throw new Error('Choose one temporary Precision Label photograph.');
+    p.onClearDiameter();
     const measured=await measurePrecisionStill(files[0],verified);
     if(active.current){setPendingPrecision(undefined);p.onDiameter(measured.diameterMm);}
     return;
@@ -54,10 +55,10 @@ export default function NumisSharedScan(p:Props){
  return <SharedCaptureCamera
   autoStart coin precision={precision} autoCapture={auto&&!precision&&!p.singleRetake} captureLocked={busy||(precision&&!verified)} disabled={false} label={face}
   detail={precision?'Keep all four NPPS-1 markers visible. The third photo is not retained.':'Keep the whole coin inside the circle. Gallery: select front, back, optional precision photo in order.'}
-  guidance={error||(p.singleRetake?'Retake '+face.toLowerCase():precision?(p.diameter?'Diameter: '+p.diameter+' mm · optical estimate':pendingPrecision?'Third photo ready. Check printed rulers, then measure.':'Optional diameter · press Done to skip'):face==='Obverse'?'Photograph obverse':'Turn coin over and photograph reverse')}
+  guidance={error||(p.singleRetake?'Retake '+face.toLowerCase():precision?(p.diameter?'Diameter: '+p.diameter+' mm · optical estimate':pendingPrecision?'Third photo ready. Check printed rulers, then measure.':verified?'Fill the frame with the entire label and photograph it.':'Check the printed rulers to enable the measurement shutter; Done skips it.'):face==='Obverse'?'Photograph obverse':'Turn coin over and photograph reverse')}
   photos={photos} processing={busy||p.processing} canReview={!p.singleRetake&&!!p.front&&!!p.back&&!busy}
   doneLabel="Done" onPhoto={file=>void capture(file)} onImport={files=>void importPhotos(files)}
-  extraControls={precision?<div className="numis-precision-controls"><label><input type="checkbox" checked={verified} disabled={busy} onChange={e=>setVerified(e.target.checked)}/> Both printed 0–40 mm rulers checked</label><a href="/precision-label" target="_blank" rel="noreferrer">Print label</a>{pendingPrecision&&<button type="button" disabled={!verified||busy} onClick={()=>void importPhotos([pendingPrecision])}>Measure selected third photo</button>}{p.diameter&&<span>{p.diameter} mm</span>}</div>:<label className="numis-precision-controls"><input type="checkbox" checked={auto} disabled={busy} onChange={e=>setAuto(e.target.checked)}/> Auto capture</label>}
+  extraControls={precision?<div className="numis-precision-controls"><label><input type="checkbox" checked={verified} disabled={busy} onChange={e=>setVerified(e.target.checked)}/> Both printed 0–40 mm rulers measure exactly 40 mm</label><a href="/precision-label" target="_blank" rel="noreferrer">Print label</a>{pendingPrecision&&<button type="button" disabled={!verified||busy} onClick={()=>void importPhotos([pendingPrecision])}>Measure selected third photo</button>}{p.diameter&&<span>{p.diameter} mm</span>}</div>:<label className="numis-precision-controls"><input type="checkbox" checked={auto} disabled={busy} onChange={e=>setAuto(e.target.checked)}/> Auto capture</label>}
   onSelectPhoto={id=>{if(!p.singleRetake&&!busy&&(id==='Obverse'||id==='Reverse')){setError('');setFace(id);}}}
   onClose={p.onClose} onDone={()=>{if(!p.singleRetake&&!busy&&p.front&&p.back){setPendingPrecision(undefined);p.onDone();}}}
  />;
