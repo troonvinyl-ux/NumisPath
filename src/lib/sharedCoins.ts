@@ -67,6 +67,19 @@ async function resolveCoinScope(expected?:Scope):Promise<Scope> {
     if(!verifiedOwner)throw new Error('Collector account: '+message);
    }
   }else {try{collector=collectorMembership(account.data);}catch(error){throw new Error('Collector account: '+(error instanceof Error?error.message:'Invalid response'));}}
+  const openNativeScope=async():Promise<Scope>=>{
+   const service=nativeSwishClient(sb),tenant=await service.resolvePrimaryTenant(userId);
+   checkExpected(tenant.id,false);
+   const membership=await service.openCoinBrowseWorkspace(userId,tenant.id);
+   await assertSession(userId);
+   return {userId,tenantId:tenant.id,owner:membership.owner,nicheIds:membership.nicheIds,verifiedAt:membership.verifiedAt};
+  };
+  if(collector&&!collector.ebaySelling){
+   await assertSession(userId);
+   const role=await sb.rpc('swish_is_platform_owner').abortSignal(deadline());
+   await assertSession(userId);
+   if(!role.error&&role.data===true)return openNativeScope();
+  }
   if(collector){
    checkExpected(collector.tenantId,true);
    await assertSession(userId);
@@ -75,11 +88,7 @@ async function resolveCoinScope(expected?:Scope):Promise<Scope> {
    const scope:Scope={userId,tenantId:collector.tenantId,owner:false,nicheIds:['coins'],verifiedAt:Date.now(),collector};
    await verifyScope(scope);return scope;
   }
-  const service=nativeSwishClient(sb),tenant=await service.resolvePrimaryTenant(userId);
-  checkExpected(tenant.id,false);
-  const membership=await service.openCoinBrowseWorkspace(userId,tenant.id);
-  await assertSession(userId);
-  return {userId,tenantId:tenant.id,owner:membership.owner,nicheIds:membership.nicheIds,verifiedAt:membership.verifiedAt};
+  return openNativeScope();
  })();
  activation={userId,promise};try{return await promise;}finally{if(activation?.promise===promise)activation=null;}
 }

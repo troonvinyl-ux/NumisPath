@@ -28,6 +28,17 @@ test('anonymous visitors can open Identify before account-gated processing and s
  assert.match(identify,/if\(!account\.scope\|\|cameraOpen\|\|!front\|\|!back/);
  assert.match(identify,/Photographs remain on this page until you leave; they are not uploaded until you choose Identify/);
 });
+test('verified SWISH owners use their existing workspace instead of a free collector grant',()=>{
+ const source=read('src/lib/sharedCoins.ts'),ownerBranch=source.indexOf('if(collector&&!collector.ebaySelling)');
+ const collectorBranch=source.indexOf('if(collector){',ownerBranch);
+ assert.ok(ownerBranch>=0&&collectorBranch>ownerBranch);
+ const ownerResolution=source.slice(ownerBranch,collectorBranch);
+ assert.match(ownerResolution,/swish_is_platform_owner/);
+ assert.match(ownerResolution,/role\.data===true\)return openNativeScope\(\)/);
+ assert.match(source,/const openNativeScope=async/);
+ assert.match(source,/openCoinBrowseWorkspace\(userId,tenant\.id\)/);
+ assert.match(source,/const scope:Scope=\{userId,tenantId:collector\.tenantId,owner:false/);
+});
 test('checkout is gated while the public read-only coin shop is accessible',()=>{
  const app=read('src/App.tsx');
  for(const path of ['/sell-your-collection/*','shop-management/*'])
