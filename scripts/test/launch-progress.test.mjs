@@ -11,7 +11,7 @@ test('collector cabinet uses bounded reads, in-memory position and lazy verified
 test('collector home loads summaries and only two recent photos independently of inventory',()=>{
  const s=read('src/lib/sharedCoins.ts'),home=read('src/pages/Overview.tsx');
  assert.match(s,/const SUMMARY_COLUMNS='id,quantity,valuation_low,valuation_mid/);
- assert.match(home,/readCollectorPage\(scope!,0,2\)/);assert.match(home,/useCollectionSummary\(scope\)/);
+ assert.match(home,/readCollectorPage\(scope!,0,2\)/);assert.match(home,/useCollectionSummary\(scope,collector\)/);
  assert.match(home,/enabled:!!scope&&!collector/);assert.match(s,/offset\+=rows.length/);
  const columns=s.split('const SUMMARY_COLUMNS=')[1].split(';')[0];assert.doesNotMatch(columns,/source_scan|media|stats|recentSales/);
 });

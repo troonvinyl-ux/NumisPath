@@ -42,11 +42,13 @@ test('legacy commerce return URLs cannot restore paused workspaces',async()=>{
  for(const path of ['/shop','/sell-your-collection','/app/sell','/app/orders','/app/reports','/app/shop-management','/app/opportunities','//evil.invalid','/app/collection/coin/../../sell','/app\\sell'])assert.equal(safeReturnTo(path),'/app',path);
  for(const path of ['/app','/app/identify','/app/identify/batch','/app/collection?q=coin','/app/collection/coin?edit=currency','/app/settings','/app/tools/bullion'])assert.equal(safeReturnTo(path),path,path);
 });
-test('full search, filters and alternate sorting request all collector pages, normal browse stays lazy',async()=>{
+test('full search, filters and alternate sorting request remaining owner or collector pages, normal browse stays lazy',async()=>{
  const {needsFullCollection}=await load('src/lib/collectionPresentation.ts');
  for(const query of ['q=penny','metal=silver','numista=N%23123','currency=missing','sort=oldest','sort=name','photo=personal','min=0'])assert.equal(needsFullCollection(new URLSearchParams(query)),true,query);
  for(const query of ['','view=grid','sort=recent','q=%20'])assert.equal(needsFullCollection(new URLSearchParams(query)),false,query);
- assert.match(read('src/pages/Collection.tsx'),/collector&&fullSearch&&online&&hasNextPage&&!isFetching&&!isFetchNextPageError/);
+ assert.match(read('src/pages/Collection.tsx'),/a\.scope&&fullSearch&&online&&hasNextPage&&!isFetching&&!isFetchNextPageError/);
+ assert.match(read('src/hooks/useCollectionQueries.ts'),/enabled:!!scope,initialPageParam:0/);
+ assert.match(read('src/hooks/useCollectionQueries.ts'),/scope!\.collector\?readCollectorPage\(scope!,pageParam\):readSavedSellerPage\(scope!,pageParam\)/);
  assert.match(read('src/pages/Collection.tsx'),/fetchNextPage\(\{cancelRefetch:false\}\)/);
  assert.match(read('src/pages/Collection.tsx'),/Searching remaining records/);
  assert.match(read('src/pages/Overview.tsx'),/readCollectorPage\(scope!,0,2\)/);
