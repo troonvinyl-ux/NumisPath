@@ -33,3 +33,22 @@ test('public showcase works anonymously while commerce stays paused',async({page
  expect(commerceRequests).toEqual([]);
 });
 
+
+test('catalogue shows both coin faces, filters and links to the saved eBay listing',async({page})=>{
+ const id='7ac3a7b0-1234-4321-aaaa-123456789abc';
+ const coin={id,mode:'premium',title:'Test Roman denarius',material:'Silver',country:'Roman Empire',denomination:'Denarius',ruler:'Trajan',period:'Ancient',photos:['https://i.ebayimg.com/images/test-front.png','https://i.ebayimg.com/images/test-back.png'],price:495,ebayItemNumber:'123456789012'};
+ await page.route('https://i.ebayimg.com/images/test-*.png',r=>r.fulfill({contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jP0kAAAAASUVORK5CYII=','base64')}));
+ await page.route('**/functions/v1/swish-commerce',r=>r.fulfill({json:[coin],headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'POST, OPTIONS'}}));
+ await page.goto('/shop');
+ await expect(page.getByRole('heading',{name:coin.title})).toBeVisible();
+ await expect(page.getByRole('img',{name:coin.title+' — photograph 1'})).toBeVisible();
+ await expect(page.getByRole('img',{name:coin.title+' — photograph 2'})).toBeVisible();
+ await expect(page.getByRole('link',{name:'Buy on eBay',exact:true})).toHaveAttribute('href','https://www.ebay.co.uk/itm/123456789012');
+ await page.getByLabel('Maximum price').fill('100');
+ await expect(page.getByRole('heading',{name:'No matching coins'})).toBeVisible();
+ await page.getByRole('button',{name:'Clear filters'}).click();
+ await expect(page.getByRole('heading',{name:coin.title})).toBeVisible();
+ await page.getByLabel('Filter by denomination').selectOption('Denarius');
+ await expect(page.getByRole('heading',{name:coin.title})).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBeTruthy();
+});

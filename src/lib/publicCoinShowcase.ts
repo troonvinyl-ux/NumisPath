@@ -30,9 +30,10 @@ export function ebayCoinUrl(coin:PublicCoin):string|null {
 export const coinPrice=(price:number)=>new Intl.NumberFormat('en-GB',{style:'currency',currency:'GBP'}).format(price);
 export const priceLabel=(c:PublicCoin)=>c.listingType==='FixedPriceItem'?'Listed price':'Saved eBay price';
 export const showcaseLabel=(m:ShowcaseMode)=>({shop:'Coin shop',premium:'Premium collection',display:'Collector showcase'}[m]);
-export function searchCoins(coins:PublicCoin[],mode:'all'|ShowcaseMode,query:string,metal:string,sort:string) {
+export type CoinFacets={country?:string;denomination?:string;ruler?:string;period?:string;min?:string;max?:string};
+export function searchCoins(coins:PublicCoin[],mode:'all'|ShowcaseMode,query:string,metal:string,sort:string,facets:CoinFacets={}) {
  const terms=query.trim().toLowerCase().split(/\s+/).filter(Boolean);
- const matches=coins.filter(c=>(mode==='all'||c.mode===mode)&&(!metal||c.material===metal)&&terms.every(t=>[c.title,c.country,c.denomination,c.date,c.ruler,c.material,c.period,c.mint,c.catalogueNumber].filter(Boolean).join(' ').toLowerCase().includes(t)));
+ const matches=coins.filter(c=>(mode==='all'||c.mode===mode)&&(!metal||c.material===metal)&&(['country','denomination','ruler','period'] as const).every(k=>!facets[k]||c[k]===facets[k])&&(!facets.min||(c.price!==null&&c.price>=Number(facets.min)))&&(!facets.max||(c.price!==null&&c.price<=Number(facets.max)))&&terms.every(t=>[c.title,c.country,c.denomination,c.date,c.ruler,c.material,c.period,c.mint,c.catalogueNumber].filter(Boolean).join(' ').toLowerCase().includes(t)));
  if(sort==='price-asc'||sort==='price-desc')matches.sort((a,b)=>a.price===null?b.price===null?0:1:b.price===null?-1:sort==='price-asc'?a.price-b.price:b.price-a.price);
  return matches;
 }
@@ -43,3 +44,4 @@ export function descriptionText(s:string):string {
   .replace(/&(?:nbsp|amp|lt|gt|quot|apos|#39);/gi,e=>({'&nbsp;':' ','&amp;':'&','&lt;':'<','&gt;':'>','&quot;':'"','&apos;':"'",'&#39;':"'"})[e.toLowerCase()]||e)
   .replace(/\n[ \t]*\n(?:[ \t]*\n)+/g,'\n\n').trim();
 }
+

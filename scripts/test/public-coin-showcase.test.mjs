@@ -24,3 +24,12 @@ test('reject non-public photo URLs and render description as safe plain text',()
  assert.equal(publicPhoto('https://iwgaqieyoahmcjfziwga.backend.onspace.ai/storage/v1/object/public/item-images/packet/a.png'),false);
  assert.equal(descriptionText('<script>bad()</script><p>Silver &amp; copper</p>'),'Silver & copper');
 });
+
+
+test('catalogue faceting supports region, denomination, ruler, period and price ranges',()=>{
+ const a=readPublicCoin({...base,country:'Roman Empire',denomination:'Denarius',ruler:'Trajan',period:'Ancient'});
+ const b=readPublicCoin({...base,mode:'display',country:'Roman Empire',denomination:'Denarius',ruler:'Trajan',period:'Ancient'});
+ const c=readPublicCoin({...base,country:'Greece',denomination:'Drachm',ruler:'Alexander',period:'Ancient',price:120});
+ assert.deepEqual(searchCoins([a,b,c],'all','','','recent',{country:'Roman Empire',ruler:'Trajan',denomination:'Denarius',period:'Ancient',min:'100',max:'500'}),[a]);
+ assert.deepEqual(searchCoins([a,b,c],'all','','','recent',{country:'Roman Empire'}),[a,b]);
+});
