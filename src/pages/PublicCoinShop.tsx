@@ -10,10 +10,11 @@ import { coinPrice, descriptionText, ebayCoinUrl, priceLabel, PUBLIC_COIN_ID, re
 const pageSize=100;
 async function catalogue(id?:string, signal?:AbortSignal) {
  const coins:PublicCoin[]=[];
- // Fetch only the public allowlisted projection; no private inventory or commerce endpoint.
+ // Fetch the public allowlisted projection from the existing read-only gateway action.
  for(let offset=0; ;offset+=pageSize){
-  const request=getBackend().rpc('swish_numispath_catalogue',{p_id:id||null,p_limit:id?1:pageSize,p_offset:offset});
-  const {data,error}=await (signal?request.abortSignal(signal):request);
+  if(signal?.aborted)throw new DOMException('Aborted','AbortError');
+  const {data,error}=await getBackend().functions.invoke('swish-commerce',{body:{action:'numispath_catalogue',id:id||null,limit:id?1:pageSize,offset}});
+  if(signal?.aborted)throw new DOMException('Aborted','AbortError');
   if(error)throw new Error('The coin catalogue is temporarily unavailable.');
   if(!Array.isArray(data))throw new Error('Unexpected catalogue response.');
   for(const raw of data){const coin=readPublicCoin(raw);if(coin&&!coins.some(c=>c.id===coin.id))coins.push(coin);}
@@ -63,7 +64,7 @@ function Browse({coins,loading,error,retry}:{coins:PublicCoin[];loading?:boolean
    <nav aria-label="Collection ranges" className="my-5 flex flex-wrap gap-2">{ranges.map(r=><button key={r.id} type="button" aria-pressed={mode===r.id} onClick={()=>setMode(r.id)} className={'min-h-11 rounded-full border px-4 text-sm font-medium '+(mode===r.id?'border-primary bg-primary text-primary-foreground':'border-border bg-secondary hover:border-primary')}>{r.label}</button>)}</nav>
    <div className="grid gap-3 rounded-xl border border-border p-3 sm:grid-cols-[2fr_1fr_1fr]"><label className="flex min-h-12 items-center gap-2 rounded-lg border border-border px-3"><Search size={18}/><input aria-label="Search coins" placeholder="Search ruler, date, region…" value={query} onChange={e=>setQuery(e.target.value)} className="min-w-0 flex-1 bg-transparent outline-none"/></label>
    <select aria-label="Filter by metal" value={metal} onChange={e=>setMetal(e.target.value)} className="min-h-12 rounded-lg border border-border bg-background px-3 text-sm"><option value="">All metals</option>{metals.map(m=><option key={m}>{m}</option>)}</select>
-   <select aria-label="Sort coins" value={sort} onChange={e=>setSort(e.target.value)} className="min-h-12 rounded-lg border border-border bg-background px-3 text-sm"><option value="recent">Recently selected</option><option value="price-desc">Price: high to low</option><option value="price-asc">Price: low to high</option></select></div>
+   <select aria-label="Sort coins" value={sort} onChange={e=>setSort(e.target.value)} className="min-h-12 rounded-lg border border-border bg-background px-3 text-sm"><option value="recent">Collection order</option><option value="price-desc">Price: high to low</option><option value="price-asc">Price: low to high</option></select></div>
    <p className="my-4 text-sm text-muted-foreground" aria-live="polite">{loading?'Opening the coin collection…':error?'Catalogue temporarily unavailable':<>{shown.length} {shown.length===1?'coin':'coins'}{coins.length>0?' shown':''}</>}</p>
    {loading?<p role="status" className="rounded-xl border border-border p-10 text-center">Loading selected coins…</p>:error?<section role="alert" className="rounded-xl border border-border p-8"><h3 className="font-serif text-2xl">The coin catalogue is temporarily unavailable</h3><p className="mt-2 text-muted-foreground">Please try again later.</p><button className="secondary-button mt-4" onClick={retry}>Try again</button></section>:shown.length?<div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{shown.map(coin=><CoinCard key={coin.id} coin={coin}/>)}</div>:<div className="rounded-xl border border-border p-10 text-center"><Coins className="mx-auto mb-4 text-primary" size={42} strokeWidth={1.2}/><h3 className="font-serif text-2xl">{coins.length?'No matching coins':'The collection is being curated'}</h3><p className="mt-2 text-muted-foreground">{coins.length?'Try another range, metal or search term.':'Selected coins will appear here as they are added.'}</p>{coins.length>0&&<button className="secondary-button mt-4" onClick={()=>{setMode('all');setQuery('');setMetal('')}}>Clear filters</button>}</div>}
    <p className="mt-6 text-sm text-muted-foreground">Coin descriptions and saved prices come from the selected listings. All purchases take place on eBay; availability and pricing are confirmed there. Showcase-only coins have no purchase link.</p></section>
@@ -77,3 +78,4 @@ export default function PublicCoinShop(){
   {!id?<Browse coins={data.data||[]} loading={data.isPending} error={data.isError} retry={()=>void data.refetch()}/>:!valid?<section role="alert"><h1 className="font-serif text-3xl">Coin not found</h1><Link className="secondary-button mt-4" to="/shop">Back to shop</Link></section>:data.isPending?<p role="status" className="p-8 text-center">Opening the coin collection…</p>:data.isError?<section role="alert" className="rounded-xl border border-border p-8"><h1 className="font-serif text-3xl">Coin catalogue temporarily unavailable</h1><p className="mt-3 text-muted-foreground">Please try again. No purchase or account information is required.</p><button className="secondary-button mt-4" onClick={()=>void data.refetch()}>Try again</button></section>:id?(data.data[0]?<CoinDetail key={id} coin={data.data[0]}/>:<section><h1 className="font-serif text-3xl">This coin is no longer in the showcase</h1><Link to="/shop" className="secondary-button mt-5">Browse other coins</Link></section>):null}
  </main><Footer/></>;
 }
+

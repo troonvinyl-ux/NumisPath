@@ -23,8 +23,9 @@ test('checkout is gated while the public read-only coin shop is accessible',()=>
   assert.ok(app.includes('path="'+path+'" element={LAUNCH.commerceEnabled?'),path);
  assert.match(app,/path="\/shop" element=\{<PublicCoinShop\/>\}/);
  assert.match(app,/path="\/shop\/:id" element=\{<PublicCoinShop\/>\}/);
- assert.match(read('src/pages/PublicCoinShop.tsx'),/rpc\('swish_numispath_catalogue'/);
- assert.doesNotMatch(read('src/pages/PublicCoinShop.tsx'),/swish-commerce|swish-ebay-|dangerouslySetInnerHTML/);
+ assert.match(read('src/pages/PublicCoinShop.tsx'),/functions.invoke\('swish-commerce'/);
+ assert.match(read('src/pages/PublicCoinShop.tsx'),/action:'numispath_catalogue'/);
+ assert.doesNotMatch(read('src/pages/PublicCoinShop.tsx'),/swish-ebay-|dangerouslySetInnerHTML|action:\s*[\'"](?:checkout|publish|publish_saved_listing)[\'"]/);
  assert.match(app,/path="\/opportunities" element=\{LAUNCH\.opportunitiesEnabled\?/);
  assert.match(read('src/sellerMain.tsx'),/if\(!LAUNCH\.commerceEnabled\)\{window\.location\.replace\('\/app\/collection'\);\}\s*else createRoot/);
  assert.match(read('src/components/layout/AppLayout.tsx'),/LAUNCH\.commerceEnabled&&a\.scope\?\.owner/);
@@ -51,3 +52,4 @@ test('full search, filters and alternate sorting request all collector pages, no
  assert.match(read('src/pages/Overview.tsx'),/readCollectorPage\(scope!,0,2\)/);
  assert.match(read('src/lib/collectionModel.ts'),/n=c\.numista_type_id\?\?c\.numistaTypeId/);
 });
+
