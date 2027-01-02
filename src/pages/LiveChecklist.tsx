@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { LAUNCH_CHECKLIST_SECTIONS as sections, LAUNCH_CHECKLIST_EVIDENCE as evidence } from '@/constants/launchChecklist';
 import { LAUNCH_CODE_TASKS } from '@/constants/launchCodeWork';
 import LaunchCodeProgress from '@/components/features/LaunchCodeProgress';
-
+// commit force
 type Progress = Record<string, boolean>;
 // Do not reuse v1, which contained automatic approvals and unsupported evidence.
 const storageKey = 'numispath.go-live.v2';
