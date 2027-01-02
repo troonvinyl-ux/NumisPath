@@ -44,11 +44,32 @@ test('catalogue shows both coin faces, filters and links to the saved eBay listi
  await expect(page.getByRole('img',{name:coin.title+' — photograph 1'})).toBeVisible();
  await expect(page.getByRole('img',{name:coin.title+' — photograph 2'})).toBeVisible();
  await expect(page.getByRole('link',{name:'Buy on eBay',exact:true})).toHaveAttribute('href','https://www.ebay.co.uk/itm/123456789012');
+ const filterToggle=page.getByRole('button',{name:/^Filters/});
+ if(await filterToggle.isVisible())await filterToggle.click();
  await page.getByLabel('Maximum price').fill('100');
  await expect(page.getByRole('heading',{name:'No matching coins'})).toBeVisible();
  await page.getByRole('button',{name:'Clear filters'}).click();
  await expect(page.getByRole('heading',{name:coin.title})).toBeVisible();
  await page.getByLabel('Filter by denomination').selectOption('Denarius');
  await expect(page.getByRole('heading',{name:coin.title})).toBeVisible();
+ const catalogue=page.locator('#browse-coins');
+ expect(await catalogue.evaluate(el=>getComputedStyle(el).backgroundColor===getComputedStyle(document.body).backgroundColor)).toBeTruthy();
+ expect(await page.getByRole('img',{name:coin.title+' — photograph 1'}).evaluate(el=>getComputedStyle(el.parentElement).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBeTruthy();
+ // Portrait tablets keep the filters beside the coins instead of above them.
+ await page.setViewportSize({width:820,height:1180});
+ await expect(page.getByRole('complementary',{name:'Coin catalogue filters'})).toBeVisible();
+ await expect(filterToggle).toBeHidden();
+ const side=await page.getByRole('complementary',{name:'Coin catalogue filters'}).boundingBox();
+ const card=await page.getByRole('article').boundingBox();
+ expect(side.x+side.width).toBeLessThan(card.x);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBeTruthy();
+ // On phones the same controls are still reachable from the compact filter button.
+ await page.setViewportSize({width:390,height:844});
+ await expect(filterToggle).toBeVisible();
+ if(await filterToggle.getAttribute('aria-expanded')==='true')await filterToggle.click();
+ await expect(page.getByRole('complementary',{name:'Coin catalogue filters'})).toBeHidden();
+ await filterToggle.click();
+ await expect(page.getByLabel('Filter by denomination')).toHaveValue('Denarius');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBeTruthy();
 });
