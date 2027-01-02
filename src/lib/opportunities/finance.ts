@@ -7,7 +7,11 @@ export function validateFees(f:FeeSettings){
  if(numbers.some(([,v])=>!Number.isFinite(v as number)||(v as number)<0))throw new Error('Costs and percentages must be finite and non-negative.');
  if(f.resalePercent+f.advertisingPercent>=100||f.targetMargin>=100)throw new Error('Selling rates and target margin must be below 100%.');
 }
-export function acquisitionFactor(f:FeeSettings){validateFees(f);return 1+rate(f.premium)*(f.premiumIncludesVat?1:1+rate(f.premiumVat))+rate(f.surcharge)*(f.surchargeIncludesVat?1:1+rate(f.surchargeVat))+rate(f.lotVat);}
+export function acquisitionFactor(f:FeeSettings){
+ validateFees(f);
+ const factor=1+rate(f.premium)*(f.premiumIncludesVat?1:1+rate(f.premiumVat))+rate(f.surcharge)*(f.surchargeIncludesVat?1:1+rate(f.surchargeVat))+rate(f.lotVat);
+ return Number(factor.toFixed(10));
+}
 export function profitability(revenue:number,hammer:number,f:FeeSettings){
  if(!Number.isFinite(revenue)||revenue<0||!Number.isFinite(hammer)||hammer<0)throw new Error('Revenue and hammer must be finite and non-negative.');
  const acquisition=hammer*acquisitionFactor(f)+f.delivery+f.fixedAuction;

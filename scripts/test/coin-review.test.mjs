@@ -11,6 +11,7 @@ const {coinMeasurementsSchema}=await import(data(compile(read('src/lib/validatio
 const presentation=data(compile(read('src/lib/coinResultPresentation.ts')));
 const profile=data(compile(read('src/lib/coinProfile.ts')).replace("'./coinResultPresentation'",JSON.stringify(presentation)));
 const valuation=data(compile(read('src/lib/collectionValuation.ts')).replace("'@/lib/coinProfile'",JSON.stringify(profile)));
+const precisionError=data(compile(read('src/lib/precisionError.ts')));
 const {savedCoinProfile,buildCoinProfile}=await import(profile);
 const {recordedCoinEstimate}=await import(valuation);
 const shared=read('src/lib/sharedCoins.ts')
@@ -18,7 +19,8 @@ const shared=read('src/lib/sharedCoins.ts')
  .replace(/^import .* from ['"]@\/lib\/backend['"];$/m,'const getBackend=()=>globalThis.__reviewBackend;')
  .replace(/^import .* from ['"]@\/lib\/photography['"];$/m,'const ANALYSIS_IMAGE_LIMIT=800000,isCollectionPhotoCopy=()=>false;')
  .replace(/^import .* from ['"]@\/lib\/nativeSwishInventory['"];$/m,'const nativeSwishClient=()=>null,NATIVE_COIN_SPECIALISTS=["coins"];')
- .replace("'@/lib/coinProfile'",JSON.stringify(profile)).replace("'@/lib/collectionValuation'",JSON.stringify(valuation));
+ .replace("'@/lib/coinProfile'",JSON.stringify(profile)).replace("'@/lib/collectionValuation'",JSON.stringify(valuation))
+ .replace("'@/lib/precisionError'",JSON.stringify(precisionError));
 const {updateCoinProfile,setCoinPhotoPreference}=await import(data(compile(shared)));
 test('collector measurements accept decimal points or commas without inventing missing inputs',()=>{
  for(const [input,expected] of [['4.25',4.25],['4,25',4.25],[' 22.5 ',22.5],['.5',.5]])assert.equal(parseCoinMeasurement(input),expected);

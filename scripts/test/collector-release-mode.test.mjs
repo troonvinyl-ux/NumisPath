@@ -17,6 +17,14 @@ test('free launch has 250-coin advertised limit without granting backend entitle
  const {collectorMembership}=await load('src/lib/collectorAccess.ts');
  assert.throws(()=>collectorMembership({status:'ready',collector:{collection_limit:250}}));
 });
+test('anonymous visitors can open Identify before account-gated processing and saving',()=>{
+ const app=read('src/App.tsx'),home=read('src/pages/Index.tsx'),identify=read('src/pages/Identify.tsx');
+ assert.match(app,/path="\/identify" element=\{<PublicIdentify\/>\}/);
+ assert.match(home,/Link to="\/identify" className="primary-button"><Camera/);
+ assert.match(identify,/if\(!account\.session\)\{setError\('Sign in to run coin identification and save it to your collection\.'/);
+ assert.match(identify,/if\(!account\.scope\|\|cameraOpen\|\|!front\|\|!back/);
+ assert.match(identify,/Photographs remain on this page until you leave; they are not uploaded until you choose Identify/);
+});
 test('checkout is gated while the public read-only coin shop is accessible',()=>{
  const app=read('src/App.tsx');
  for(const path of ['/sell-your-collection/*','shop-management/*'])
@@ -55,6 +63,7 @@ test('full search, filters and alternate sorting request remaining owner or coll
  assert.match(read('src/pages/Collection.tsx'),/fetchNextPage\(\{cancelRefetch:false\}\)/);
  assert.match(read('src/pages/Collection.tsx'),/Searching remaining records/);
  assert.match(read('src/pages/Overview.tsx'),/readCollectorPage\(scope!,0,2\)/);
+ assert.match(read('src/pages/Overview.tsx'),/readSavedSellerPage\(scope!,0,2\)/);
  assert.match(read('src/lib/collectionModel.ts'),/n=c\.numista_type_id\?\?c\.numistaTypeId/);
 });
 

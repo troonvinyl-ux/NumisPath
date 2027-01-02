@@ -1,30 +1,25 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight,Camera,ChevronRight,FileSpreadsheet,Library,Layers,Calculator,UserRound } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
-import { useMemo } from 'react';
 import { useAccount } from '@/contexts/AccountContext';
 import {sellerAllowed} from '@/lib/sharedSeller';
 import {sellerHref} from '@/lib/sellerNavigation';
-import { readCoinsForScope,readCollectorPage } from '@/lib/sharedCoins';
+import { readCollectorPage,readSavedSellerPage } from '@/lib/sharedCoins';
 import { useCollectionSummary } from '@/hooks/useCollectionQueries';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import CollectionValue from '@/components/features/collection/CollectionValue';
-import { cabinetCoin,cabinetStatistics } from '@/lib/collectionModel';
-import { sortCabinet } from '@/lib/collectionPresentation';
+import { cabinetCoin } from '@/lib/collectionModel';
 import CabinetCoin from '@/components/features/collection/CabinetCoin';
 
 const tools=[{to:'/app/collection',label:'Collection',description:'Browse your coins',Icon:Library},{to:'/app/tools',label:'Tools',description:'Coin calculators',Icon:Calculator},{to:'/transfer',label:'Transfer',description:'Preview Numista exports',Icon:FileSpreadsheet},{to:'/app/settings',label:'Account',description:'Your membership',Icon:UserRound}];
 export default function Overview(){
  const a=useAccount(),scope=a.scope,collector=!!scope?.collector,online=useOnlineStatus();
- const q=useQuery({queryKey:['shared-coins',a.session?.user.id,scope?.tenantId],queryFn:()=>readCoinsForScope(scope!),enabled:!!scope&&!collector,retry:false,staleTime:300000,gcTime:1800000,refetchOnWindowFocus:false,refetchOnReconnect:true});
- const home=useCollectionSummary(scope,collector);
- const recentQuery=useQuery({queryKey:['shared-coins',a.session?.user.id,scope?.tenantId,'recent'],enabled:!!scope&&collector,queryFn:()=>readCollectorPage(scope!,0,2),retry:false,staleTime:300000,gcTime:1800000,refetchOnWindowFocus:false,refetchOnReconnect:true});
- const active=useMemo(()=>(q.data||[]).filter(r=>r.tab!=='sold'&&r.tab!=='archived').map(cabinetCoin),[q.data]),stats=useMemo(()=>cabinetStatistics(active),[active]);
- const recent=collector?(recentQuery.data||[]).map(cabinetCoin):sortCabinet(active,'recent').slice(0,2);
- const count=collector?home.data?.count:q.isSuccess?stats.physical:undefined,estimates=collector?home.data?.estimates:stats.estimates;
- const pending=a.workspaceLoading||!!scope&&(collector?home.isPending:q.isPending),failed=a.workspaceError||!!scope&&(collector?home.isError:q.isError);
- const retry=()=>{if(!scope||a.workspaceError)a.retryWorkspace();else if(collector){void home.refetch();void recentQuery.refetch();}else void q.refetch();};
- const refreshing=a.workspaceLoading||(collector?home.isFetching:q.isFetching),hasTotals=count!==undefined;
+ const home=useCollectionSummary(scope);
+ const recentQuery=useQuery({queryKey:['shared-coins',a.session?.user.id,scope?.tenantId,'recent'],enabled:!!scope,queryFn:()=>collector?readCollectorPage(scope!,0,2):readSavedSellerPage(scope!,0,2),retry:false,staleTime:300000,gcTime:1800000,refetchOnWindowFocus:false,refetchOnReconnect:true});
+ const recent=(recentQuery.data||[]).map(cabinetCoin),count=home.data?.count,estimates=home.data?.estimates;
+ const pending=a.workspaceLoading||!!scope&&(home.isPending||recentQuery.isPending),failed=a.workspaceError||!!scope&&(home.isError||recentQuery.isError);
+ const retry=()=>{if(!scope||a.workspaceError)void a.retryWorkspace();else{void home.refetch();void recentQuery.refetch();}};
+ const refreshing=a.workspaceLoading||home.isFetching||recentQuery.isFetching,hasTotals=count!==undefined;
  return <div className="np-home">
   <section className="np-home-actions" aria-label="Capture coins">
    <Link to="/app/identify" className="np-quick-action"><span className="np-quick-icon"><Camera size={23}/></span><span><strong>Identify a coin</strong><small>Scan both sides and add to your collection</small></span><ArrowRight size={19}/></Link>
@@ -43,10 +38,9 @@ export default function Overview(){
   <section aria-label="Collector tools"><div className="np-home-tools">{tools.map(({to,label,description,Icon})=><Link key={to} to={to} className="np-tool"><span className="np-tool-icon"><Icon size={19}/></span><span className="min-w-0"><strong>{label}</strong><small>{description}</small></span><ChevronRight size={17}/></Link>)}</div></section>
   <section><div className="np-home-section-heading"><h2>Recent coins</h2><Link to="/app/collection">View collection <ChevronRight size={16}/></Link></div>
    <div className="np-home-recent">{recent.map(coin=><CabinetCoin key={coin.entry.id} coin={coin} compact/>)}</div>
-   {collector&&recentQuery.isPending&&online&&<p className="np-home-notice" role="status">Loading recent coins…</p>}
-   {collector&&recentQuery.isError&&<p className="np-home-notice" role="alert">Could not refresh recent coins. <button className="secondary-button" disabled={recentQuery.isFetching||!online} onClick={()=>void recentQuery.refetch()}>Retry photos</button></p>}
-   {((collector&&home.isSuccess&&home.data.count===0)||(!collector&&q.isSuccess&&q.data.length===0))&&<p className="np-home-notice">Your collection is ready for its first coin.</p>}
-   {!collector&&q.isSuccess&&q.data.length>0&&!active.length&&<p className="np-home-notice">No active coins. <Link className="text-primary" to="/app/collection">View all records</Link>.</p>}
+   {recentQuery.isPending&&online&&<p className="np-home-notice" role="status">Loading recent coins…</p>}
+   {recentQuery.isError&&<p className="np-home-notice" role="alert">Could not refresh recent coins. <button className="secondary-button" disabled={recentQuery.isFetching||!online} onClick={()=>void recentQuery.refetch()}>Retry photos</button></p>}
+   {home.isSuccess&&home.data.count===0&&<p className="np-home-notice">Your collection is ready for its first coin.</p>}
   </section>
  </div>;
 }

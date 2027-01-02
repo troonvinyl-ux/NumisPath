@@ -13,7 +13,7 @@ test('returning collectors land on collection-aware home, not first-coin welcome
  assert.match(read('src/pages/Welcome.tsx'),/Navigate to="\/app" replace/);
  assert.match(read('src/pages/AuthCallback.tsx'),/navigate\('\/app',/);
  assert.match(read('scripts/apply-collector-portal.mjs'),/Navigate to="\/app" replace/);
- assert.match(read('src/pages/Overview.tsx'),/q\.isSuccess&&q\.data\.length===0/);
+ assert.match(read('src/pages/Overview.tsx'),/home\.isSuccess&&home\.data\.count===0/);
 });
 test('coin identification leads, with raw photo diagnostics omitted and recovery controls retained',async()=>{
  const ui=read('src/components/features/CoinResult.tsx');

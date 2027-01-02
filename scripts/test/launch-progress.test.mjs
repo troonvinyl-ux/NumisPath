@@ -8,11 +8,11 @@ test('collector cabinet uses bounded reads, in-memory position and lazy verified
  assert.match(s,/range\(offset,offset\+limit-1\)/);assert.match(card,/preferredCoinThumbnail/);assert.match(card,/<CabinetPhoto/);assert.match(photo,/loading="lazy"/);assert.match(photo,/failed\?original:src/);
  assert.match(hooks,/refetchOnWindowFocus:false/);assert.match(c,/useCollectionPosition/);
 });
-test('collector home loads summaries and only two recent photos independently of inventory',()=>{
+test('home loads compact summaries and only two recent coins independently of full inventory',()=>{
  const s=read('src/lib/sharedCoins.ts'),home=read('src/pages/Overview.tsx');
  assert.match(s,/const SUMMARY_COLUMNS='id,quantity,valuation_low,valuation_mid/);
- assert.match(home,/readCollectorPage\(scope!,0,2\)/);assert.match(home,/useCollectionSummary\(scope,collector\)/);
- assert.match(home,/enabled:!!scope&&!collector/);assert.match(s,/offset\+=rows.length/);
+ assert.match(home,/readCollectorPage\(scope!,0,2\)/);assert.match(home,/readSavedSellerPage\(scope!,0,2\)/);assert.match(home,/useCollectionSummary\(scope\)/);
+ assert.doesNotMatch(home,/readCoinsForScope/);assert.match(home,/enabled:!!scope/);assert.match(s,/offset\+=rows.length/);
  const columns=s.split('const SUMMARY_COLUMNS=')[1].split(';')[0];assert.doesNotMatch(columns,/source_scan|media|stats|recentSales/);
 });
 test('collector deletion is explicitly confirmed, scoped and does not invoke eBay',()=>{

@@ -8,7 +8,7 @@ test('signed-in native shell keeps scan and home available while workspace total
  assert.match(shell,/aria-label="Quick navigation"/);assert.match(shell,/np-camera-tab/);
  assert.match(css,/grid-template-columns:repeat\(5,minmax\(0,1fr\)\)/);
  assert.ok(home.indexOf('to="/app/identify"')<home.indexOf('Updating collection totals'));
- assert.match(home,/enabled:!!scope&&collector/);assert.match(home,/enabled:!!scope&&!collector/);
+ assert.match(home,/useCollectionSummary\(scope\)/);assert.match(home,/enabled:!!scope/);assert.doesNotMatch(home,/readCoinsForScope/);
  assert.match(shell,/<Suspense fallback=\{<RouteLoading\/>\}/);
 });
 test('warm scanner imports code only, reuses an already-verified account scope and preserves server checks',()=>{
