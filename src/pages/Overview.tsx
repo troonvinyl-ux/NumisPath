@@ -15,7 +15,7 @@ const tools=[{to:'/app/collection',label:'Collection',description:'Browse your c
 export default function Overview(){
  const a=useAccount(),scope=a.scope,collector=!!scope?.collector,online=useOnlineStatus();
  const q=useQuery({queryKey:['shared-coins',a.session?.user.id,scope?.tenantId],queryFn:()=>readCoinsForScope(scope!),enabled:!!scope&&!collector,retry:false,staleTime:300000,gcTime:1800000,refetchOnWindowFocus:false,refetchOnReconnect:true});
- const home=useCollectionSummary(scope);
+ const home=useCollectionSummary(scope,collector);
  const recentQuery=useQuery({queryKey:['shared-coins',a.session?.user.id,scope?.tenantId,'recent'],enabled:!!scope&&collector,queryFn:()=>readCollectorPage(scope!,0,2),retry:false,staleTime:300000,gcTime:1800000,refetchOnWindowFocus:false,refetchOnReconnect:true});
  const active=useMemo(()=>(q.data||[]).filter(r=>r.tab!=='sold'&&r.tab!=='archived').map(cabinetCoin),[q.data]),stats=useMemo(()=>cabinetStatistics(active),[active]);
  const recent=collector?(recentQuery.data||[]).map(cabinetCoin):sortCabinet(active,'recent').slice(0,2);

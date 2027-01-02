@@ -171,6 +171,20 @@ export function projectSavedSellerCoins(items:RecordData[],listings:RecordData[]
   return {id:item.id,tab,item,listing,sortAt:String(item.created_at||item.updated_at||'')};
  });
 }
+/** First paint needs just one page of items and their own saved listings. */
+export async function readSavedSellerPage(scope:Scope,offset:number,limit=40):Promise<CoinEntry[]>{
+ if(scope.collector||!Number.isSafeInteger(offset)||offset<0||!Number.isSafeInteger(limit)||limit<1||limit>100)throw new Error('Verified seller and bounded page required.');
+ await verifyCollectionScope(scope);
+ const sb=getBackend(),tenant=scope.tenantId,coinSpecialists=[...NUMISPATH_COIN_SPECIALISTS];
+ const page=await sb.from('items').select('*').eq('tenant_id',tenant).in('specialist_id',coinSpecialists).order('created_at',{ascending:false}).order('id',{ascending:false}).range(offset,offset+limit-1).abortSignal(deadline());
+ fail(page.error);if(!Array.isArray(page.data))throw new Error('Saved items readback unavailable.');
+ const items=page.data.map(record),ids=items.map(row=>row.id as string);
+ if(new Set(ids).size!==ids.length||items.some(row=>typeof row.id!=='string'||!row.id||row.tenant_id!==tenant||!coinSpecialists.includes(row.specialist_id as typeof coinSpecialists[number])))throw new Error('Saved item scope mismatch or duplicate.');
+ const listings=ids.length?await directBrowsePages(scope,'Saved listings',(start,end)=>sb.from('listings').select(SELLER_LISTING_COLUMNS).eq('tenant_id',tenant).eq('marketplace_id','ebay').eq('items.tenant_id',tenant).in('items.specialist_id',coinSpecialists).in('item_id',ids).order('created_at',{ascending:false}).order('id',{ascending:true}).range(start,end).abortSignal(deadline())):[];
+ if(listings.some(row=>!ids.includes(String(row.item_id))))throw new Error('Saved listing page scope mismatch.');
+ const rows=projectSavedSellerCoins(items,listings,tenant);
+ await verifyScope(scope);return rows;
+}
 async function readSellerCollection(scope:Scope):Promise<CoinEntry[]>{
  const sb=getBackend(),tenant=scope.tenantId,coinSpecialists=[...NUMISPATH_COIN_SPECIALISTS];
  // SWISHFlip Listings uses listings + items!inner and the same tenant/niche filters.
@@ -396,7 +410,6 @@ export async function deleteCollectorCoin(scope:Scope,id:string):Promise<void>{
 }
 
 export async function readCollectorSummary(scope:Scope){
- if(!scope.collector)throw new Error('Verified collector required.');
  await verifyCollectionScope(scope);
  const sb=getBackend();let count=0;const estimates:Record<string,number>={};
  // Totals never download originals or scan histories, and never block the recent-photo query.

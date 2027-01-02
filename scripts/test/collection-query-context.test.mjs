@@ -7,7 +7,9 @@ import { QueryClient } from '@tanstack/react-query';
 const source=fs.readFileSync(new URL('../../src/lib/sharedCoins.ts',import.meta.url),'utf8');
 const collectorCode=ts.transpileModule(fs.readFileSync(new URL('../../src/lib/collectorAccess.ts',import.meta.url),'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
 const collectorUrl='data:text/javascript;base64,'+Buffer.from(collectorCode).toString('base64');
-const code=ts.transpileModule(source.replace('@/lib/collectorAccess',collectorUrl).replace(/^import .* from ['"]@\/lib\/photography['"];$/m,'const ANALYSIS_IMAGE_LIMIT=800000;').replace(/^import .* from ['"]@\/lib\/backend['"];$/m,'const {getBackend}=globalThis.__inventoryFixture;').replace(/^import .* from ['"]@\/lib\/nativeSwishInventory['"];$/m,'const {nativeSwishClient,NATIVE_COIN_SPECIALISTS}=globalThis.__inventoryFixture;').replace(/^import .* from ['"]@\/lib\/coinProfile['"];$/m,'const {normalizeCoinCandidate,profileValuation,verifiedCatalogue,correctionFields}=globalThis.__inventoryFixture;').replace(/^import .* from ['"]@\/lib\/collectionValuation['"];$/m,'const coinQuantity=()=>1,recordedCoinEstimate=()=>({currency:""});'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
+const precisionCode=ts.transpileModule(fs.readFileSync(new URL('../../src/lib/precisionError.ts',import.meta.url),'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
+const precisionUrl='data:text/javascript;base64,'+Buffer.from(precisionCode).toString('base64');
+const code=ts.transpileModule(source.replace('@/lib/precisionError',precisionUrl).replace('@/lib/collectorAccess',collectorUrl).replace(/^import .* from ['"]@\/lib\/photography['"];$/m,'const ANALYSIS_IMAGE_LIMIT=800000;').replace(/^import .* from ['"]@\/lib\/backend['"];$/m,'const {getBackend}=globalThis.__inventoryFixture;').replace(/^import .* from ['"]@\/lib\/nativeSwishInventory['"];$/m,'const {nativeSwishClient,NATIVE_COIN_SPECIALISTS}=globalThis.__inventoryFixture;').replace(/^import .* from ['"]@\/lib\/coinProfile['"];$/m,'const {normalizeCoinCandidate,profileValuation,verifiedCatalogue,correctionFields}=globalThis.__inventoryFixture;').replace(/^import .* from ['"]@\/lib\/collectionValuation['"];$/m,'const coinQuantity=()=>1,recordedCoinEstimate=()=>({currency:""});'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
 
 function directTables(backend,getTenant,read,items,listings){
  backend.from=table=>{
@@ -26,7 +28,8 @@ function directTables(backend,getTenant,read,items,listings){
     assert.ok(filters.some(([k,v])=>k==='marketplace_id'&&v==='ebay'));
     assert.ok(filters.some(([k,v])=>k==='items.tenant_id'&&v===tenant));
     assert.ok(filters.some(([k,v])=>k==='items.specialist_id'&&v.includes('coins')));
-    return {data:listings(tenant).slice(start,end+1),error:null};
+    const ids=filters.find(([k])=>k==='item_id')?.[1];
+    return {data:listings(tenant).filter(row=>!ids||ids.includes(row.item_id)).slice(start,end+1),error:null};
    }
   };return q;
  };
@@ -129,5 +132,19 @@ test('established owner can recover a transient collector-service failure only a
   owner=true;registered=true;await assert.rejects(coinScope(),/Collector account/);assert.equal(roleReads,2);assert.equal(activations,1);
   registered=false;accountError={code:'42501',message:'Access denied'};await assert.rejects(coinScope(),/Collector account/);assert.equal(roleReads,2);assert.equal(activations,1);
   accountError=null;await assert.rejects(coinScope(),/Collector account/);assert.equal(roleReads,2);assert.equal(activations,1);
+ }finally{delete globalThis.__inventoryFixture;}
+});
+
+test('seller collection first paint reads 40 items and just their linked observations',async()=>{
+ const tenant='tenant-a',userId='user-a',reads=[];
+ const backend={auth:{getSession:async()=>({data:{session:{user:{id:userId}}},error:null})},rpc:name=>{assert.equal(name,'swish_current_module');return {abortSignal:async()=>({data:{tenant_id:tenant,niche_id:'coins'},error:null})};}};
+ const items=t=>Array.from({length:583},(_,i)=>({id:'coin-'+i,tenant_id:t,specialist_id:'coins',status:'identified'}));
+ const listings=t=>Array.from({length:521},(_,i)=>({id:'listing-'+i,item_id:'coin-'+i,tenant_id:t,marketplace_id:'ebay',status:'active',external_listing_id:String(123456789+i),items:{tenant_id:t,specialist_id:'coins'}}));
+ directTables(backend,()=>tenant,()=>reads.push('page'),items,listings);
+ globalThis.__inventoryFixture={getBackend:()=>backend,nativeSwishClient:()=>{throw new Error('Canonical inventory is not a browse dependency');},NATIVE_COIN_SPECIALISTS:['coins']};
+ const {readSavedSellerPage}=await import('data:text/javascript;base64,'+Buffer.from(code+'\n// bounded page regression').toString('base64'));
+ try{
+  const first=await readSavedSellerPage({userId,tenantId:tenant},0);assert.equal(first.length,40);assert.equal(first[39].id,'coin-39');assert.equal(first[0].tab,'live');assert.equal(reads.length,1);
+  const next=await readSavedSellerPage({userId,tenantId:tenant},520);assert.equal(next.length,40);assert.equal(next[0].tab,'live');assert.equal(next[1].tab,'stock');assert.equal(reads.length,2);
  }finally{delete globalThis.__inventoryFixture;}
 });

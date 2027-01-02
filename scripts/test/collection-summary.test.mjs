@@ -8,7 +8,7 @@ const data=s=>'data:text/javascript;base64,'+Buffer.from(s).toString('base64');
 const presentation=data(compile(read('src/lib/coinResultPresentation.ts')));
 const profile=data(compile(read('src/lib/coinProfile.ts')).replace("'./coinResultPresentation'",JSON.stringify(presentation)));
 const valuation=data(compile(read('src/lib/collectionValuation.ts')).replace("'@/lib/coinProfile'",JSON.stringify(profile)));
-const source=read('src/lib/sharedCoins.ts').replace(/^import .* from ['"]@\/lib\/collectorAccess['"];$/m,'const collectorMembership=()=>null;')
+const source=read('src/lib/sharedCoins.ts').replace("'@/lib/precisionError'",JSON.stringify(data(compile(read('src/lib/precisionError.ts'))))).replace(/^import .* from ['"]@\/lib\/collectorAccess['"];$/m,'const collectorMembership=()=>null;')
  .replace(/^import .* from ['"]@\/lib\/backend['"];$/m,'const getBackend=()=>globalThis.__summaryBackend;')
  .replace(/^import .* from ['"]@\/lib\/photography['"];$/m,'const ANALYSIS_IMAGE_LIMIT=800000,isCollectionPhotoCopy=()=>false;')
  .replace(/^import .* from ['"]@\/lib\/nativeSwishInventory['"];$/m,'const nativeSwishClient=()=>null,NATIVE_COIN_SPECIALISTS=["coins"];')
