@@ -26,7 +26,7 @@ jobs:
           cache: npm
       - run: npm install --no-audit --no-fund
       - name: Collector flow and release exposure contracts
-        run: node --test scripts/test/collector-release-mode.test.mjs scripts/test/collector-experience.test.mjs scripts/test/collector-registration.test.mjs scripts/test/native-collector-shell.test.mjs scripts/test/launch-progress.test.mjs scripts/test/release-evidence.test.mjs scripts/test/release-launch-verifier.test.mjs
+        run: node --test scripts/test/collector-release-mode.test.mjs scripts/test/public-coin-showcase.test.mjs scripts/test/collector-experience.test.mjs scripts/test/collector-registration.test.mjs scripts/test/native-collector-shell.test.mjs scripts/test/launch-progress.test.mjs scripts/test/release-evidence.test.mjs scripts/test/release-launch-verifier.test.mjs
       - run: npx tsc --noEmit -p tsconfig.app.json
       - run: npx vite build
       - run: node scripts/verify-launch.mjs

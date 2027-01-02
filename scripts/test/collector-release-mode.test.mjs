@@ -17,10 +17,14 @@ test('free launch has 250-coin advertised limit without granting backend entitle
  const {collectorMembership}=await load('src/lib/collectorAccess.ts');
  assert.throws(()=>collectorMembership({status:'ready',collector:{collection_limit:250}}));
 });
-test('all commerce entry points are gated before rendering and running commands',()=>{
+test('checkout is gated while the public read-only coin shop is accessible',()=>{
  const app=read('src/App.tsx');
- for(const path of ['/shop/*','/sell-your-collection/*','shop-management/*','sell/*','orders/*','reports/*'])
+ for(const path of ['/sell-your-collection/*','shop-management/*','sell/*','orders/*','reports/*'])
   assert.ok(app.includes('path="'+path+'" element={LAUNCH.commerceEnabled?'),path);
+ assert.match(app,/path="\/shop" element=\{<PublicCoinShop\/>\}/);
+ assert.match(app,/path="\/shop\/:id" element=\{<PublicCoinShop\/>\}/);
+ assert.match(read('src/pages/PublicCoinShop.tsx'),/rpc\('swish_numispath_catalogue'/);
+ assert.doesNotMatch(read('src/pages/PublicCoinShop.tsx'),/swish-commerce|swish-ebay-|dangerouslySetInnerHTML/);
  assert.match(app,/path="\/opportunities" element=\{LAUNCH\.opportunitiesEnabled\?/);
  assert.match(read('src/sellerMain.tsx'),/if\(!LAUNCH\.commerceEnabled\)\{window\.location\.replace\('\/app\/collection'\);\}\s*else createRoot/);
  assert.match(read('src/components/layout/AppLayout.tsx'),/LAUNCH\.commerceEnabled&&a\.scope\?\.owner/);
