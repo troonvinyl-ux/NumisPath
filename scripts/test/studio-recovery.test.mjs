@@ -25,7 +25,7 @@ test('retake keeps the captured opposite side and uses stable original files',()
  const page=read('src/pages/Identify.tsx'),scanner=read('src/components/features/NumisSharedScan.tsx'),ui=read('src/components/features/CoinResult.tsx');
  assert.match(page,/useCoinStudio\(front\?\.file\),backStudio=useCoinStudio\(back\?\.file\)/);
  assert.match(page,/frontStudio\.settle\(capture\.files\[0\]\),backStudio\.settle\(capture\.files\[1\]\)/);
- assert.match(page,/singleRetake=\{!!result\}/);
+ assert.match(page,/singleRetake=\{!!result&&cameraFace!=='Precision'\}/);
  assert.match(scanner,/if\(p\.singleRetake\)\{p\.onDone\(\);return;\}/);
  assert.match(ui,/Retake obverse/);assert.match(ui,/Retake reverse/);
  assert.match(ui,/Retry background removal/);

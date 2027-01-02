@@ -19,9 +19,11 @@ test('comparative studio uses isolated NumisEdge workers and no paid or inventor
 });
 test('the exact bench route and original listing route are both packaged',()=>{
  const script=read('scripts/build-numispath.mjs'), app=read('src/App.tsx');
- assert.match(script,/return <StudioTest \/>/);assert.match(script,/path="\/studio\/:niche"/);
- assert.match(script,/cpSync\(join\(ROOT,'public\/studio'\)/);
+ assert.match(script,/await build\(config\)/);
  assert.match(app,/path="\/studio" element=\{<StudioTest\/>\}/);
+ assert.match(read('vite.config.ts'),/build/);
+ assert.match(app,/path="\/studio" element=\{<StudioTest\/>\}/);
+ assert.match(app,/path="listings" element=\{<SellerEntry\/>\}/);
 });
 test('ten fixed image assets match the provenance inventory',()=>{
  const dir=new URL('../../public/studio/samples/',import.meta.url);

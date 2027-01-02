@@ -29,10 +29,11 @@ test('white export is separately selectable and must have verified same-source p
 });
 test('black canvas is display-only and camera guide remains gold',()=>{
  assert.match(read('src/index.css'),/\.coin-photo-surface\{background:#000\}/);
- assert.match(read('src/components/features/coin-result.css'),/\.np-photo img,\.np-image-overlay img\{background:#000\}/);
+ assert.match(read('src/components/features/coin-result.css'),/\.np-photo\{[^}]*background:hsl\(var\(--np-black\)\)/);
+ assert.doesNotMatch(read('src/components/features/coin-result.css'),/\.np-photo img\{[^}]*background:/);
  assert.match(read('src/components/features/captureCamera.css'),/\.capture-frame\.is-coin[^\n]+border:2px solid #dfb96e/);
  assert.match(read('src/components/features/listingStudio.css'),/\.studio-photo-rail img[^\n]+background:#000/);
- assert.match(read('src/pages/Identify.tsx'),/useCoinStudio\(front\?\.original\)/);
+ assert.match(read('src/pages/Identify.tsx'),/useCoinStudio\(front\?\.file\)/);
 });
 test('archived seller-profile builder preserves white eBay defaults and both photo choices',()=>{
  const s=read('scripts/build-legacy-numispath.mjs');

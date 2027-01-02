@@ -36,7 +36,7 @@ test('camera stays local, uses a body portal and prevents premature identificati
  assert.match(hook,/requestCameraStream\(navigator\.mediaDevices,'environment'\)/);
  assert.match(hook,/torch:raw\?\.torch===true/);assert.match(hook,/focusMode:'continuous'/);
  assert.match(hook,/controller\.current\.abort\(\)/);assert.match(hook,/visibilitychange/);
- assert.match(page,/if\(cameraOpen\|\|!front\|\|!back/);
+ assert.match(page,/if\(!account\.scope\|\|cameraOpen\|\|!front\|\|!back\|\|result/);
  for(const path of ['src/hooks/useStudioCamera.ts','src/lib/studioCameraCapture.ts'])assert.doesNotMatch(read(path),/functions\.invoke|localStorage|identifyCoin|valueCoin/);
  assert.match(read('src/components/features/StudioCameraControls.tsx'),/Torch unavailable in this browser/);
 });

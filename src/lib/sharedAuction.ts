@@ -3,6 +3,7 @@ import {getBackend} from '@/lib/backend';
 import {verifyScope,type Scope} from '@/lib/sharedCoins';
 import {auctionEndpoint,auctionHandlerRevision,auctionResearchRevision,AUCTION_RUNTIME_REVISION,auctionDeadline,reportedAuctionJob} from '@/shared/auctionPipeline';
 export type AuctionData=Record<string,any>;
+const READ_ONLY_AUCTION_ROUTES=new Set(['auction_status','auction_search','auction_lot']);
 export function auctionCapability(health:AuctionData):string|null{
  if(health.handlerRevision!==auctionHandlerRevision||health.webDiscoveryRevision!==auctionResearchRevision||health.runtimeRevision!==AUCTION_RUNTIME_REVISION)return 'The deployed SWISH auction engine revision does not match the reviewed shared pipeline. Refresh is disabled until deployment is verified.';
  if(health.backgroundAvailable!==true)return 'The shared background worker is unavailable. Retained catalogue leads are still shown.';
@@ -10,7 +11,8 @@ export function auctionCapability(health:AuctionData):string|null{
 }
 export async function sharedAuctionRequest(scope:Scope,route:string,input:AuctionData={}):Promise<AuctionData>{
  if(!LAUNCH.opportunitiesEnabled)throw new Error('Auction opportunities are paused for the collector release.');
- if(scope.collector)throw new Error('Auction research requires an authorised SWISH coin administrator.');
+ if(!READ_ONLY_AUCTION_ROUTES.has(route)&&!LAUNCH.opportunityResearchEnabled)throw new Error('New auction research and workspace changes are paused; existing shared opportunities remain available to review.');
+ if(scope.collector&&!READ_ONLY_AUCTION_ROUTES.has(route))throw new Error('Auction research requires an authorised SWISH coin administrator.');
  await verifyScope(scope);
  const {data,error}=await auctionDeadline(getBackend().functions.invoke(auctionEndpoint,{body:{...input,route,tenantId:scope.tenantId}}),30000,()=>new Error('Auction response timed out; stored work may still be running. Read existing job status before retrying.'));
  await verifyScope(scope);

@@ -7,7 +7,7 @@ export const NAVIGATION=[
  {label:'Collection',path:'/app/collection',icon:Library},
  {label:'Listings',path:'/app/listings',icon:Tag},
  ...(LAUNCH.opportunitiesEnabled?[{label:'Opportunities',path:'/opportunities',icon:Radar}]:[]),
- ...(LAUNCH.commerceEnabled?[{label:'Coin Shop',path:'/shop',icon:ShoppingBag}]:[]),
+ ...(LAUNCH.shopBrowseEnabled?[{label:'Coin Shop',path:'/shop',icon:ShoppingBag}]:[]),
  ...(LAUNCH.commerceEnabled?[{label:'Sell your collection',path:'/sell-your-collection',icon:Store}]:[]),
  {label:'Precision label',path:'/precision-label',icon:Ruler},
  {label:'Seller hub',path:'/app/sell',icon:Tag},

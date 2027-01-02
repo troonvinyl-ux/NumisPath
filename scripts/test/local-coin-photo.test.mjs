@@ -47,8 +47,8 @@ test('typed adapter and result controls use no paid photo calls',()=>{
   if(path.includes('localCoinPhoto'))assert.doesNotMatch(code,/\bfetch\s*\(|functions\.invoke|localStorage|swish-coin-image-enhance/);
  }
  const result=read('src/components/features/CoinResult.tsx');
- assert.match(result,/prepared\?:string/);assert.match(result,/View original/);assert.match(result,/studioBusy\?:boolean/);assert.match(source,/export type \{ LocalCoinAttempt \}/);
- assert.match(result,/PHOTO_PIPELINE_VERSION/);assert.match(read('src/lib/localCoinPhoto.worker.ts'),/prepareHooverRaster\(data.pixels,data.width,data.height\)/);assert.match(read('src/pages/Identify.tsx'),/useCoinStudio\(front\?\.file\)/);assert.match(read('src/pages/Identify.tsx'),/saveHooverStudio/);
+ assert.match(read('src/components/features/CoinResultPhotos.tsx'),/prepared\?:string/);assert.match(result,/View original/);assert.match(result,/studioBusy\?:boolean/); assert.match(source,/export type\s*\{\s*LocalCoinAttempt\s*\}/);
+ assert.match(source,/PHOTO_PIPELINE_VERSION/);assert.match(read('src/lib/localCoinPhoto.worker.ts'),/prepareHooverRaster\(data.pixels,data.width,data.height\)/);assert.match(read('src/pages/Identify.tsx'),/useCoinStudio\(front\?\.file\)/);assert.match(read('src/pages/Identify.tsx'),/saveHooverStudio/);
 });
 test('decodes an original and encodes a cutout; terminates worker and releases decode URL',async t=>{
  const s=browser(t),a=await prepareLocalCoin(file(),signal());

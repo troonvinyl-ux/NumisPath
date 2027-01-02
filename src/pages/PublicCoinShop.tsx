@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, ArrowUpRight, BookOpen, Coins, Search, ImageOff, SlidersHorizontal, ChevronDown } from 'lucide-react';
 import PublicHeader from '@/components/layout/PublicHeader';
 import Footer from '@/components/layout/Footer';
 import { getBackend } from '@/lib/backend';
+import { LAUNCH } from '@/constants/launch';
+import SharedShop from '@/pages/SharedShop';
 import { coinPrice, descriptionText, ebayCoinUrl, priceLabel, PUBLIC_COIN_ID, readPublicCoin, searchCoins, showcaseLabel, type PublicCoin, type ShowcaseMode, type CoinFacets } from '@/lib/publicCoinShowcase';
 
 const pageSize=100;
@@ -69,6 +71,7 @@ function Browse({coins,loading,error,retry}:{coins:PublicCoin[];loading?:boolean
    <p className="eyebrow">NumisPath · Coin cabinet</p><h1 className="mt-2 font-serif text-4xl leading-tight sm:text-5xl">Coins worth collecting.</h1>
    <p className="mt-2 max-w-2xl text-sm text-muted-foreground sm:text-base">Explore selected ancient, world and historic coins, including exceptional specimens retained for study.</p>
    <nav aria-label="Collection ranges" className="mt-5 flex flex-wrap gap-2">{ranges.map(r=><button key={r.id} type="button" aria-pressed={mode===r.id} onClick={()=>{setMode(r.id);setPage(1)}} className={'min-h-10 rounded-full border px-3.5 text-sm font-medium '+(mode===r.id?'border-primary bg-primary text-primary-foreground':'border-border bg-secondary/40 text-foreground hover:border-primary/50')}>{r.label}</button>)}</nav></section>
+  {LAUNCH.shopBrowseEnabled&&<div className="mt-5"><Link className="secondary-button" to="/shop?channel=retail">Browse NumisPath Shop stock <ArrowUpRight size={16}/></Link></div>}
   <section id="browse-coins" className="mt-5 scroll-mt-6 bg-background text-foreground">
    <div className="grid gap-5 md:grid-cols-[182px_minmax(0,1fr)] lg:grid-cols-[215px_minmax(0,1fr)] lg:gap-8">
     <div className="min-w-0 md:col-span-2">
@@ -97,10 +100,11 @@ function Browse({coins,loading,error,retry}:{coins:PublicCoin[];loading?:boolean
 }
 export default function PublicCoinShop(){
  const {id}=useParams<{id:string}>();
+ const [searchParams]=useSearchParams(),retail=searchParams.get('channel')==='retail';
  const valid=!id||PUBLIC_COIN_ID.test(id);
- const data=useQuery({queryKey:['numispath-public-catalogue',id||'all'],queryFn:({signal})=>catalogue(id,signal),enabled:valid,staleTime:0,retry:false});
+ const data=useQuery({queryKey:['numispath-public-catalogue',id||'all'],queryFn:({signal})=>catalogue(id,signal),enabled:valid&&!retail,staleTime:60_000,retry:false});
  return <><PublicHeader/><main id="main-content" className="mx-auto min-h-[55vh] max-w-[1344px] px-4 py-8 sm:px-8 lg:py-12">
-  {!id?<Browse coins={data.data||[]} loading={data.isPending} error={data.isError} retry={()=>void data.refetch()}/>:!valid?<section role="alert"><h1 className="font-serif text-3xl">Coin not found</h1><Link className="secondary-button mt-4" to="/shop">Back to shop</Link></section>:data.isPending?<p role="status" className="p-8 text-center">Opening the coin collection…</p>:data.isError?<section role="alert" className="rounded-xl border border-border p-8"><h1 className="font-serif text-3xl">Coin catalogue temporarily unavailable</h1><p className="mt-3 text-muted-foreground">Please try again. No purchase or account information is required.</p><button className="secondary-button mt-4" onClick={()=>void data.refetch()}>Try again</button></section>:id?(data.data[0]?<CoinDetail key={id} coin={data.data[0]}/>:<section><h1 className="font-serif text-3xl">This coin is no longer in the showcase</h1><Link to="/shop" className="secondary-button mt-5">Browse other coins</Link></section>):null}
+  {retail?(LAUNCH.shopBrowseEnabled?<SharedShop readOnly embedded/>:<section role="status"><h1 className="font-serif text-3xl">Shop browsing is unavailable</h1><Link to="/shop" className="secondary-button mt-4">Back to coin showcase</Link></section>):!id?<Browse coins={data.data||[]} loading={data.isPending} error={data.isError} retry={()=>void data.refetch()}/>:!valid?<section role="alert"><h1 className="font-serif text-3xl">Coin not found</h1><Link className="secondary-button mt-4" to="/shop">Back to shop</Link></section>:data.isPending?<p role="status" className="p-8 text-center">Opening the coin collection…</p>:data.isError?<section role="alert" className="rounded-xl border border-border p-8"><h1 className="font-serif text-3xl">Coin catalogue temporarily unavailable</h1><p className="mt-3 text-muted-foreground">Please try again. No purchase or account information is required.</p><button className="secondary-button mt-4" onClick={()=>void data.refetch()}>Try again</button></section>:id?(data.data[0]?<CoinDetail key={id} coin={data.data[0]}/>:<section><h1 className="font-serif text-3xl">This coin is no longer in the showcase</h1><Link to="/shop" className="secondary-button mt-5">Browse other coins</Link></section>):null}
  </main><Footer/></>;
 }
 

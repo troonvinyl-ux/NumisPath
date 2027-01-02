@@ -1,6 +1,15 @@
 # NumisPath — consolidation and launch-readiness report
 
-Updated: 23 December 2026. Release decision: **Production acceptance remains pending. Source implementation is not deployment or device verification.**
+Updated: 2 January 2027. Release decision: **Production acceptance remains pending. Source implementation is not deployment or device verification.**
+
+## Read-only Shop and Opportunities update — 2 January 2027
+
+- The public showcase now links to the first-party NumisPath Shop catalogue view. It reads only the existing published SWISH coin catalogue and provides search, country, period, category/civilisation, metal, price and sort controls with product details.
+- Checkout, orders, acquisition enquiries and shop management remain disabled. Catalogue visibility does not grant payment or seller permissions.
+- The Opportunities navigation and route are visible independently of transaction/research permissions. Authenticated collectors can request existing shared auction status, cached search results and lot details. Refresh, URL research, valuation writes, private administration and payments remain gated; the frontend does not launch research jobs or spend research credits.
+- The public browser UI was rendered locally. The configured OnSpace Edge Function host did not resolve in this environment, so published catalogue data and live shared auction responses could not be verified. No mocked-data end-to-end transaction or live account workflow was run.
+- TypeScript and the release build passed; the complete source suite reports 406/409 passing. The two remaining seven-fold rim assertions are experimental output failures (synthetic cutouts retain background-color pixels); the shared SWISH parity assertion is blocked by source-hash drift with no verified provenance bundle. Neither the frozen production NumisEdge engine nor those experimental outputs were changed to make tests pass.
+- No deployment, OnSpace repository/branch attachment, production synchronization, DNS change, checkout, or eBay activity was verified. Production acceptance remains pending.
 
 ## Collection speed, currency and checklist completion — 23 December
 

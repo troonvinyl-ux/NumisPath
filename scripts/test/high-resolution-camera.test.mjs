@@ -23,7 +23,7 @@ test('coin capture returns untouched sensor bytes and dimensions; fallback uses 
  const sensor=new Blob(['unmodified sensor bytes'],{type:'image/jpeg'});
  const dimensions=[];
  const original={document:globalThis.document,Image:globalThis.Image,ImageCapture:globalThis.ImageCapture};
- globalThis.document={createElement(){return {width:0,height:0,getContext(){return {drawImage:(...args)=>dimensions.push(args.slice(1))}},toBlob(cb){cb(new Blob(['frame'],{type:'image/jpeg'}));}}}};
+ globalThis.document={createElement(){return {width:0,height:0,getContext(){return {drawImage:(...args)=>{if(args.length===9)dimensions.push(args.slice(1));},getImageData(){return {data:new Uint8ClampedArray(32*32*4).fill(255)}}}},toBlob(cb){cb(new Blob(['frame'],{type:'image/jpeg'}));}}}};
  globalThis.Image=class {naturalWidth=4032;naturalHeight=3024;set src(v){queueMicrotask(()=>this.onload?.());}};
  globalThis.ImageCapture=class {async getPhotoCapabilities(){return {imageWidth:{max:4032},imageHeight:{max:3024}};}async takePhoto(){return sensor;}};
  try{
@@ -43,8 +43,9 @@ test('both NumisPath profiles use the existing real camera and do not replace th
  assert.match(read('src/components/features/SharedCaptureCamera.tsx'),/useCaptureCamera\(coin(?:,precision,autoCapture)?\)/);
  assert.match(read('scripts/build-legacy-numispath.mjs'),/NumisPath full coin original/);
  assert.match(read('scripts/build-numispath.mjs'),/await build\(config\)/);
- assert.match(read('src/pages/Identify.tsx'),/<NumisSharedScan autoIdentify/);
- assert.match(read('src/components/features/NumisSharedScan.tsx'),/p.autoIdentify&&p.front/);
+ assert.match(read('src/pages/Identify.tsx'),/<NumisSharedScan diameter=\{precisionSource\.current\?diameter:undefined\}/);
+ assert.match(read('src/components/features/NumisSharedScan.tsx'),/autoCapture=\{auto&&!precision&&!p\.singleRetake\}/);
+ assert.match(read('src/components/features/NumisSharedScan.tsx'),/onDone=\{\(\)=>\{if\(!p\.singleRetake&&!busy&&p\.front&&p\.back\)/);
  assert.match(read('src/components/features/CameraPreview.tsx'),/<video ref=\{camera.attachVideo\}/);
- assert.match(read('src/pages/Identify.tsx'),/useCoinStudio\(front\?\.original\)/);
+ assert.match(read('src/pages/Identify.tsx'),/useCoinStudio\(front\?\.file\)/);
 });

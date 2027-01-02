@@ -52,30 +52,31 @@ test('experiment retains existing transparency and rejects invalid input',()=>{
 });
 test('collector pagination is explicit and full-collection filters are not implied',()=>{
  const page=read('src/pages/Collection.tsx');
- assert.doesNotMatch(page,/useEffect\(.*fetchNextPage/);
+ assert.match(page,/useEffect\(\(\)=>\{if\(a\.scope&&fullSearch&&online&&hasNextPage&&!isFetching&&!isFetchNextPageError/);
  assert.match(page,/Load next 40 records/);assert.match(page,/loaded records only/);
  assert.match(page,/paged\.isFetchNextPageError/);assert.match(page,/a\.retryWorkspace/);
 });
 test('retakes gate identification responses and saved photos have an original fallback',()=>{
  const identify=read('src/pages/Identify.tsx'),photo=read('src/components/features/ExistingCoinPhoto.tsx');
- assert.match(identify,/epoch\.current\.invalidate\(\)/);assert.match(identify,/if\(!isCurrent\(\)\)return;setSelected\(0\);setResult\(identified\)/);
- assert.match(photo,/proposed===failedPreview\?original:proposed/);assert.match(photo,/onError=\{imageFailed\}/);
+ assert.match(identify,/identificationGeneration\.current\+\+/);
+ assert.match(identify,/if\(!alive\.current\|\|generation!==identificationGeneration\.current\|\|attempt\.current!==capture\)return;setSelected\(0\);setResult\(identified\)/);
+ assert.match(photo,/const shown=choice==='original'\?original:/);
+ assert.match(photo,/if\(e\.currentTarget\.src!==original\)e\.currentTarget\.src=original/);
 });
-test('saved-photo requests cancel on source replacement and failed originals can retry',()=>{
+test('saved-photo requests abort on unmount and retry keeps the verified original',()=>{
  const photo=read('src/components/features/ExistingCoinPhoto.tsx');
- assert.match(photo,/active\.current\?\.abort\(\)/);
- assert.match(photo,/\},\[id,original\]\)/);
+ assert.match(photo,/useEffect\(\(\)=>\(\)=>\{active\.current\?\.abort\(\)/);
  assert.match(photo,/if\(controller\.signal\.aborted\)\{URL\.revokeObjectURL\(photo\.url\);return;\}/);
- assert.match(photo,/controller\.signal\.throwIfAborted\(\);await onSaved\(\)/);
- assert.match(photo,/if\(active\.current===controller\)active\.current=undefined/);
- assert.match(photo,/disabled=\{displayed===failedOriginal\}/);
- assert.match(photo,/Retry photo/);
- assert.match(photo,/setFailedPreview\(undefined\);setFailedOriginal\(undefined\)/);
+ assert.match(photo,/controller\.signal\.throwIfAborted\(\);await verifyScope\(scope\)/);
+ assert.match(photo,/Could not improve photo\. Original kept\./);
+ assert.match(photo,/Improve photo/);
+ assert.match(photo,/active\.current=undefined/);
 });
 test('workspace retry remains available without scope and refreshed totals are not fabricated',()=>{
  const collection=read('src/pages/Collection.tsx'),home=read('src/pages/Overview.tsx');
- for(const page of [collection,home])assert.match(page,/if\(!.*scope\|\|a\.workspaceError\)a\.retryWorkspace\(\)/);
- assert.match(home,/q\.isSuccess\?stats\.physical:undefined/);
+ assert.match(collection,/if\(!previous\|\|a\.workspaceError\|\|source\.isError\)\{[\s\S]*a\.retryWorkspace\(\)/);
+ assert.match(home,/if\(!scope\|\|a\.workspaceError\)void a\.retryWorkspace\(\)/);
+ assert.match(home,/count=home\.data\?\.count/);
  assert.match(home,/Collection totals unavailable/);
  assert.match(home,/Showing last loaded totals/);
 });

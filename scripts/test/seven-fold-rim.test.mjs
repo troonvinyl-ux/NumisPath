@@ -41,11 +41,13 @@ for(const reverse of [false,true])test(`${reverse?'reverse relief':'obverse'} fo
  assert.deepEqual(image.data,before);
  for(let i=0;i<cutout.image.data.length;i+=4)if(cutout.image.data[i+3])assert.ok([65,185].includes(cutout.image.data[i]));
 });
-test('the photo adapter uses recovery, while the frozen detector remains unchanged',async()=>{
+test('the experimental rim recovery stays separate from production cutout and frozen detector',async()=>{
  const {readFileSync}=await import('node:fs'),read=p=>readFileSync(new URL('../../'+p,import.meta.url),'utf8');
- assert.match(read('src/lib/pixelhoover/studio.ts'),/selectPhotoFence/);
+ const studio=read('src/lib/pixelhoover/studio.ts');
+ assert.match(studio,/chromaticPaperFence/);assert.match(studio,/brightMetalFence/);
+ assert.match(studio,/removeCoinBackground/);assert.match(studio,/cutoutFromFence/);
+ assert.doesNotMatch(studio,/selectPhotoFence/);
  assert.match(read('src/lib/pixelhoover/selectPhotoFence.ts'),/recoverSevenFoldRim/);
- assert.match(read('src/lib/pixelhoover/studio.ts'),/cutoutFromFence/);
  assert.doesNotMatch(read('src/lib/pixelhoover/removeCoinBackground.ts'),/sevenFold|recoverSeven/);
  assert.doesNotMatch(read('src/lib/pixelhoover/frozenCoinEngine.ts'),/sevenFold|recoverSeven/);
 });

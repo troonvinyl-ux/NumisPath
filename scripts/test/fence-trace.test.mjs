@@ -27,9 +27,10 @@ for(const id of ['circle','square','hexagon','hammered','contrasting'])test('gui
 });
 test('standalone page is exposed in both frontend entrypoints and uses its own incremental trace controls',()=>{
  const read=p=>readFileSync(new URL('../../'+p,import.meta.url),'utf8');
- const page=read('src/pages/studio/FenceTrace.tsx');
- assert.match(read('src/App.tsx'),/path="\/studio\/fence"/);
- assert.match(read('scripts/build-numispath.mjs'),/return <FenceTrace \/>/);
+ const page=read('src/pages/studio/FenceTrace.tsx'),app=read('src/App.tsx'),build=read('scripts/build-numispath.mjs');
+ assert.match(app,/path="\/studio\/fence" element=\{<FenceTrace\/>\}/);
+ assert.match(build,/await build\(config\)/);
+ assert.match(build,/same workspace that is shown in OnSpace/);
  assert.match(page,/new FenceFollower\(/);assert.match(page,/requestAnimationFrame\(tick\)/);assert.match(page,/current.advance\(\)/);assert.match(page,/Step once/);
  assert.doesNotMatch(page,/processImage\(|runInWorker\(|useNumisEdgeLab\(/);
 });
