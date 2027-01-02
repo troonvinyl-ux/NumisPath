@@ -9,17 +9,27 @@ test('checklist starts without migrated automatic approvals and persists manual 
 test('implemented source tasks are separate from manual production approvals',async({page})=>{await page.goto('/live');await expect(page.getByText('18 code tasks implemented · production acceptance pending',{exact:true})).toBeVisible();await expect(page.getByText('0 of 10 sections approved',{exact:true})).toBeVisible();await expect(page.getByRole('checkbox',{name:'Section approved and signed off'}).first()).toBeDisabled();await page.getByRole('button',{name:'Download progress'}).click();await expect(page.getByText('Checklist download requested.',{exact:true})).toBeVisible();});
 test('no mobile horizontal overflow on public launch pages',async({page})=>{for(const path of ['/','/register','/login','/transfer','/privacy','/terms','/support','/status','/live']){await page.goto(path);await expect(page.locator('main')).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBeTruthy();}});
 test('public showcase works anonymously while commerce stays paused',async({page})=>{
- const commerceRequests=[];
- page.on('request',request=>{if(/\/functions\/v1\/(?:swish-commerce|swish-ebay-|swish-auction)/.test(request.url()))commerceRequests.push(request.url());});
+ const commerceRequests=[],catalogueRequests=[];
+ page.on('request',request=>{
+  if(!/\/functions\/v1\/(?:swish-commerce|swish-ebay-|swish-auction)/.test(request.url())||request.method()==='OPTIONS')return;
+  let action;try{action=request.postDataJSON()?.action;}catch{/* Other endpoints remain forbidden */}
+  if(request.url().endsWith('/swish-commerce')&&action==='numispath_catalogue')catalogueRequests.push(action);
+  else commerceRequests.push({url:request.url(),action});
+ });
  await page.goto('/');
  await expect(page.getByText('Build your free collection of up to 250 coins.',{exact:false})).toBeVisible();
  for(const name of ['Sell your collection','Seller hub','Orders','Performance'])await expect(page.getByRole('link',{name,exact:true})).toHaveCount(0);
- await page.route('**/functions/v1/swish-commerce',route=>route.fulfill({json:[]}));
+ await page.route('**/functions/v1/swish-commerce',route=>{
+  const headers={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'POST, OPTIONS'};
+  if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
+  return route.request().postDataJSON()?.action==='numispath_catalogue'?route.fulfill({json:[],headers}):route.abort();
+ });
  await page.goto('/shop');await expect(page.getByRole('heading',{name:'Coins worth collecting.'})).toBeVisible();
  await expect(page.getByRole('heading',{name:'The collection is being curated'})).toBeVisible();
  await page.goto('/sell-your-collection');await expect(page).toHaveURL(/\/$/);
  await page.goto('/seller.html#/ebay/orders');await expect(page).toHaveURL(/\/login/);
  for(const path of ['/app/sell','/app/orders','/app/reports','/app/shop-management','/opportunities']){await page.goto(path);await expect(page).toHaveURL(/\/login/);}
+ expect(catalogueRequests.length).toBeGreaterThan(0);
  expect(commerceRequests).toEqual([]);
 });
 
