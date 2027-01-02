@@ -2,8 +2,6 @@ import { assertCaptureScope, captureRecord, captureRequest, captureText } from '
 import { getSpecialistIdsForNiche } from '@swish/lib/niche';
 import { parseNumistaNumber } from '@swish/lib/numistaCapture';
 import { discardGeneratedCoinCategory } from '@swish/lib/coinCategoryPolicy';
-import { enrichScannedItemForListing } from '@swish/lib/scanListingEnrichment';
-import { enrichedScanListing } from '@swish/lib/scanListingFields';
 import type { CaptureScope } from '@swish/types/capture';
 
 type CoinDraftReadiness = { ready: true; typeId: number } | { ready: false; message: string };
@@ -34,7 +32,7 @@ export function coinItemDraftReadiness(item: Record<string, unknown>): CoinDraft
 /** Reuses swish-list-generate and swish_create_listing_draft; it never publishes. */
 export async function createCoinListingDraft(scope: CaptureScope, itemId: string): Promise<{ listingId: string; reused: boolean }> {
   await assertCaptureScope(scope);
-  const stock = await scope.client.from('items').select('id,tenant_id,specialist_id,status,canonical_title,condition,media,weight_grams,dimensions_mm,catalogue_number,attributes').eq('id', itemId).eq('tenant_id', scope.tenantId).single();
+  const stock = await scope.client.from('items').select('id,tenant_id,specialist_id,status,media,weight_grams,dimensions_mm,catalogue_number,attributes').eq('id', itemId).eq('tenant_id', scope.tenantId).single();
   if (stock.error || !stock.data) throw new Error(stock.error?.message || 'Saved coin could not be found in this workspace.');
   if (!getSpecialistIdsForNiche('coins').includes(String(stock.data.specialist_id))) throw new Error('The saved inventory item is not a coin. Open its own listing workspace.');
   const evidence = coinItemDraftReadiness(stock.data as Record<string, unknown>);
@@ -47,14 +45,11 @@ export async function createCoinListingDraft(scope: CaptureScope, itemId: string
     return { listingId: String(existing.data.id), reused: true };
   }
 
-  const preparation = await enrichScannedItemForListing({ client: scope.client, userId: scope.userId, tenantId: scope.tenantId, nicheId: scope.nicheId,
-    itemId, specialistId: String(stock.data.specialist_id), title: String(stock.data.canonical_title || ''), attributes: record(stock.data.attributes),
-    condition: String(stock.data.condition || ''), imageUrls: (Array.isArray(stock.data.media) ? stock.data.media : []).filter((value): value is string => typeof value === 'string'), isCurrent: scope.isCurrent });
   const response = await captureRequest(scope, 'swish-list-generate', { item_id: itemId, tenant_id: scope.tenantId, marketplace_id: 'ebay' });
   const generated = captureRecord(response.listing);
   if (!captureText(generated.title)) throw new Error('The shared listing engine returned no coin draft. Your inventory item remains saved; retry this same item later.');
   await assertCaptureScope(scope);
-  const saved = await scope.client.rpc('swish_create_listing_draft', { p_tenant_id: scope.tenantId, p_item_id: itemId, p_marketplace_id: 'ebay', p_listing: enrichedScanListing(discardGeneratedCoinCategory(generated), preparation), p_shipping_cost: 0, p_category_id: preparation.category?.id || null });
+  const saved = await scope.client.rpc('swish_create_listing_draft', { p_tenant_id: scope.tenantId, p_item_id: itemId, p_marketplace_id: 'ebay', p_listing: discardGeneratedCoinCategory(generated), p_shipping_cost: 0, p_category_id: null });
   if (saved.error || typeof saved.data !== 'string' || !saved.data) throw new Error(saved.error?.message || 'Coin draft creation was not confirmed. Inspect this item before retrying.');
   await assertCaptureScope(scope);
   const verified = await scope.client.from('listings').select('id,item_id,tenant_id,status,external_listing_id,publish_claim_id').eq('id', saved.data).eq('tenant_id', scope.tenantId).single();

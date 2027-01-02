@@ -26,7 +26,7 @@ export function useNicheAccess() {
   });
   const error = tenant.error || query.error;
   return {
-    nicheIds: error ? NO_NICHES : query.data?.nicheIds ?? NO_NICHES,
+    nicheIds: error ? NO_NICHES : (query.data?.nicheIds ?? NO_NICHES).filter(id => id === 'coins'),
     isOwner: !error && query.data?.owner === true,
     isLoading: tenant.isLoading || Boolean(user?.id && tenant.tenantId && (query.isPending || query.isFetching)),
     error,

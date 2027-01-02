@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {build} from 'esbuild';
+const read=p=>readFileSync(new URL('../../'+p,import.meta.url),'utf8');
+test('Listings never includes items without an actual external listing identity',async()=>{
+ const result=await build({entryPoints:['src/swish/lib/publishedListings.ts'],bundle:true,write:false,format:'esm',platform:'node'});
+ const {publishedListing,PUBLISHED_LISTING_TABS}=await import('data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].text).toString('base64'));
+ for(const status of ['draft','identified','active','sold','ended','failed'])assert.equal(publishedListing({status,external_listing_id:null}),false,status);
+ assert.equal(publishedListing({status:'active',external_listing_id:'123456789012'}),true);
+ assert.equal(publishedListing({status:'ended',external_listing_id:'123456789012'}),true);
+ assert.equal(publishedListing({status:'sold',external_listing_id:'123456789012'}),true);
+ assert.equal(publishedListing({status:'draft',external_listing_id:'123456789012'}),false);
+ assert.equal(publishedListing({status:'active',external_listing_id:'draft-123'}),false);
+ assert.ok(PUBLISHED_LISTING_TABS.every(t=>t.id!=='draft'));
+ assert.match(read('src/swish/hooks/useListingCollection.ts'),/filter\(publishedListing\)/);
+ assert.match(read('src/swish/hooks/useListingCollection.ts'),/notNull:\['external_listing_id'\]/);
+});
+test('Collection remains unfiltered, and listing creation uses the shared scanner, reference and editor',()=>{
+ const page=read('src/sellerMain.tsx');
+ assert.match(page,/path="\/studio\/coins" element=\{<ListingStudio\/>\}/);
+ assert.match(page,/path="\/quick-list\/coins" element=\{<StudioReview\/>\}/);
+ assert.match(page,/path="\/rapid\/coins" element=\{<RapidCoinListing\/>\}/);
+ assert.match(page,/verifyScope\(scope!\)/);
+ assert.match(read('src/swish/pages/ListingStudio.tsx'),/useCoinSku/);
+ assert.match(read('src/swish/components/features/QuickCaptureWorkspace.tsx'),/flow\.draft\.listingId/);
+ assert.match(read('src/swish/pages/ListingEditor.tsx'),/Save to collection/);
+ assert.match(read('src/swish/pages/ListingEditor.tsx'),/List on eBay/);
+ assert.match(read('src/swish/pages/ListingEditor.tsx'),/ListingPublishConfirmation/);
+ assert.doesNotMatch(read('src/pages/Collection.tsx'),/publishedListing/);
+ assert.match(read('src/pages/Collection.tsx'),/useCollectionInventory/);
+});

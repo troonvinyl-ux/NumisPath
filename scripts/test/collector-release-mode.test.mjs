@@ -19,7 +19,7 @@ test('free launch has 250-coin advertised limit without granting backend entitle
 });
 test('checkout is gated while the public read-only coin shop is accessible',()=>{
  const app=read('src/App.tsx');
- for(const path of ['/sell-your-collection/*','shop-management/*','sell/*','orders/*','reports/*'])
+ for(const path of ['/sell-your-collection/*','shop-management/*'])
   assert.ok(app.includes('path="'+path+'" element={LAUNCH.commerceEnabled?'),path);
  assert.match(app,/path="\/shop" element=\{<PublicCoinShop\/>\}/);
  assert.match(app,/path="\/shop\/:id" element=\{<PublicCoinShop\/>\}/);
@@ -27,20 +27,23 @@ test('checkout is gated while the public read-only coin shop is accessible',()=>
  assert.match(read('src/pages/PublicCoinShop.tsx'),/action:'numispath_catalogue'/);
  assert.doesNotMatch(read('src/pages/PublicCoinShop.tsx'),/swish-ebay-|dangerouslySetInnerHTML|action:\s*[\'"](?:checkout|publish|publish_saved_listing)[\'"]/);
  assert.match(app,/path="\/opportunities" element=\{LAUNCH\.opportunitiesEnabled\?/);
- assert.match(read('src/sellerMain.tsx'),/if\(!LAUNCH\.commerceEnabled\)\{window\.location\.replace\('\/app\/collection'\);\}\s*else createRoot/);
+ assert.doesNotMatch(read('src/sellerMain.tsx'),/LAUNCH\.commerceEnabled/);
+ assert.match(read('src/sellerMain.tsx'),/sellerAllowed\(scope\)/);
+ assert.match(app,/path="listings" element=\{<SellerEntry\/>\}/);
  assert.match(read('src/components/layout/AppLayout.tsx'),/LAUNCH\.commerceEnabled&&a\.scope\?\.owner/);
- assert.match(read('src/components/features/CoinResult.tsx'),/LAUNCH\.commerceEnabled&&\(sellingReady\?/);
- assert.match(read('src/pages/CoinDetail.tsx'),/LAUNCH\.commerceEnabled&&<a[^>]*href=\{sellCoinHref/);
+ assert.match(read('src/components/features/CoinResult.tsx'),/sellerAllowed\(account.scope\)&&\(sellingReady\?/);
+ assert.match(read('src/pages/CoinDetail.tsx'),/sellerAllowed\(a.scope\)&&<a[^>]*href=\{sellCoinHref/);
  const commerce=read('src/lib/sharedCommerce.ts');assert.ok(commerce.indexOf('if(!LAUNCH.commerceEnabled)')<commerce.indexOf('const client=getBackend()'));
- assert.match(read('src/lib/sharedSeller.ts'),/return LAUNCH\.commerceEnabled&&/);
+ assert.doesNotMatch(read('src/lib/sharedSeller.ts'),/LAUNCH\.commerceEnabled/);
+ assert.match(read('src/lib/sharedSeller.ts'),/scope.collector.ebaySelling===true/);
  assert.match(read('src/lib/sharedAuction.ts'),/if\(!LAUNCH\.opportunitiesEnabled\)throw/);
  assert.match(read('src/components/layout/PublicHeader.tsx'),/LAUNCH\.commerceEnabled\?/);
  assert.doesNotMatch(read('src/pages/Index.tsx'),/Identify · Record · Sell/);
 });
 test('legacy commerce return URLs cannot restore paused workspaces',async()=>{
  const {safeReturnTo}=await load('src/lib/authNavigation.ts');
- for(const path of ['/shop','/sell-your-collection','/app/sell','/app/orders','/app/reports','/app/shop-management','/app/opportunities','//evil.invalid','/app/collection/coin/../../sell','/app\\sell'])assert.equal(safeReturnTo(path),'/app',path);
- for(const path of ['/app','/app/identify','/app/identify/batch','/app/collection?q=coin','/app/collection/coin?edit=currency','/app/settings','/app/tools/bullion'])assert.equal(safeReturnTo(path),path,path);
+ for(const path of ['/shop','/sell-your-collection','/app/shop-management','/app/opportunities','//evil.invalid','/app/collection/coin/../../sell','/app\\sell'])assert.equal(safeReturnTo(path),'/app',path);
+ for(const path of ['/app','/app/identify','/app/identify/batch','/app/collection?q=coin','/app/collection/coin?edit=currency','/app/settings','/app/tools/bullion','/app/listings','/app/sell','/app/orders','/app/reports'])assert.equal(safeReturnTo(path),path,path);
 });
 test('full search, filters and alternate sorting request remaining owner or collector pages, normal browse stays lazy',async()=>{
  const {needsFullCollection}=await load('src/lib/collectionPresentation.ts');

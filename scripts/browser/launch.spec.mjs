@@ -28,7 +28,7 @@ test('public showcase works anonymously while commerce stays paused',async({page
  await expect(page.getByRole('heading',{name:'The collection is being curated'})).toBeVisible();
  await page.goto('/sell-your-collection');await expect(page).toHaveURL(/\/$/);
  await page.goto('/seller.html#/ebay/orders');await expect(page).toHaveURL(/\/login/);
- for(const path of ['/app/sell','/app/orders','/app/reports','/app/shop-management','/opportunities']){await page.goto(path);await expect(page).toHaveURL(/\/login/);}
+ for(const path of ['/app/listings','/app/sell','/app/orders','/app/reports','/app/shop-management','/opportunities']){await page.goto(path);await expect(page).toHaveURL(/\/login/);}
  expect(catalogueRequests.length).toBeGreaterThan(0);
  expect(commerceRequests).toEqual([]);
 });

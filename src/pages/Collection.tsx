@@ -2,6 +2,8 @@ import { useEffect,useMemo,useState,useRef } from 'react';
 import { useSearchParams,Link } from 'react-router-dom';
 import { Grid2X2,List,FileSpreadsheet,RefreshCw,Camera } from 'lucide-react';
 import { useAccount } from '@/contexts/AccountContext';
+import {sellerAllowed} from '@/lib/sharedSeller';
+import {sellerHref} from '@/lib/sellerNavigation';
 import { useCollectionInventory,useCollectionSummary } from '@/hooks/useCollectionQueries';
 import { useCollectionPosition } from '@/hooks/useCollectionPosition';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
@@ -55,6 +57,7 @@ export default function Collection(){
  const clear=()=>setParams({},{replace:true});
  return <div className="space-y-3">
   <div className="flex items-center justify-between gap-2"><h1 className="text-2xl font-semibold">My collection</h1><div className="flex gap-1"><Link className="flex min-h-11 min-w-11 items-center justify-center rounded-md border border-border text-primary" to="/transfer" aria-label="Collection transfer"><FileSpreadsheet size={19}/></Link><button className="flex min-h-11 min-w-11 items-center justify-center rounded-md border border-border disabled:opacity-50 hover:bg-secondary" aria-label="Refresh collection" disabled={retrying||source.isFetching||!online} onClick={retry}><RefreshCw size={17}/></button></div></div>
+  <div className="flex flex-wrap gap-2"><Link to="/app/identify" className="primary-button"><Camera size={18}/>Add coin</Link>{a.scope&&sellerAllowed(a.scope)&&<a className="secondary-button" href={sellerHref('/studio/coins')}>Scan &amp; build listing</a>}<Link className="secondary-button" to="/app/listings">Listings</Link></div>
   {!online&&<p role="status" className="text-sm text-muted-foreground">Offline · showing cached records where available. Reconnect to refresh or make changes.</p>}
   {pending?<p role="status" className="py-5 text-muted-foreground">{online?'Loading collection…':'Reconnect to load your collection.'}</p>:a.workspaceError||!a.scope?<section className="panel p-4" role="alert"><p>Coin workspace unavailable. Retry to verify your account and collection access.</p><button className="secondary-button mt-2" disabled={retrying||a.workspaceLoading||!online} onClick={retry}>Retry workspace</button></section>:source.isError&&!coins.length?<section className="panel p-4" role="alert"><p>Could not load collection.</p><p className="mt-2 text-sm text-muted-foreground">{collectionReadDiagnostic(source.error)}</p><button className="secondary-button mt-2" disabled={retrying||source.isFetching||!online} onClick={retry}>{retrying?'Verifying access…':'Retry'}</button></section>:<CabinetStatistics coins={coins} summary={summary.data} partial={!!partial} onFilter={update}/>}
   {partial&&<p className="text-sm text-muted-foreground" role="status">{coins.length} records loaded · {fullSearch&&online&&!paged.isFetchNextPageError?'Checking remaining collection records…':'Search and filters currently cover loaded records only.'} {summary.data?'Value and coin count cover the whole collection.':'Totals shown cover loaded records.'}</p>}

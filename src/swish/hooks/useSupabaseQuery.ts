@@ -21,6 +21,7 @@ export interface TableOptions {
   select?: string;
   filter?: Record<string, unknown>;
   inFilter?: Record<string, unknown[]>;
+  notNull?: string[];
   order?: { column: string; ascending?: boolean };
   limit?: number;
   allPages?: boolean;
@@ -58,6 +59,7 @@ export function useTable(table: string, options?: TableOptions) {
             if (Array.isArray(values) && values.length > 0) q = q.in(k, values);
           });
         }
+        for(const column of options?.notNull??[]) q=q.not(column,'is',null);
         if (options?.search?.query) q = q.ilike(options.search.column, `%${options.search.query}%`);
         if (options?.order) q = q.order(options.order.column, { ascending: options.order.ascending ?? false });
         if (start !== undefined) {

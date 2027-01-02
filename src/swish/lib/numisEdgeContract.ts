@@ -18,7 +18,7 @@ function artifact(value: unknown, backend: string, scope: NumisEdgeScope, key: s
 }
 export function validateNumisEdgeResult(value: unknown, backend: string, scope: NumisEdgeScope, production: NumisEdgeProduction, sourceHash: string, originalPath: string): Record<string, unknown> {
   const row = edgeRecord(value), quality = edgeRecord(row.quality), checks = edgeRecord(quality.checks), variants = edgeRecord(row.variants);
-  const valid = row.status === 'ready' && quality.method === 'pixelhoover' && quality.sourcePixelsOnly === true && row.sourceHash === sourceHash && row.originalPath === originalPath
+  const valid = ['ready','review'].includes(String(row.status)) && quality.method === 'pixelhoover' && quality.sourcePixelsOnly === true && row.sourceHash === sourceHash && row.originalPath === originalPath
     && row.engineVersion === production.versionId && row.engineBuildHash === production.buildHash && edgeHex(row.cacheKey) && edgeHex(row.processingInputHash) && typeof row.runId === 'string' && Boolean(row.runId)
     && ['archived-original', 'bounded-copy'].includes(String(row.inputMode)) && (row.inputMode !== 'archived-original' || row.processingInputHash === sourceHash)
     && ['sourceUnchanged', 'foregroundPresent', 'transparencyPresent', 'closeCrop'].every(key => checks[key] === true);
@@ -28,7 +28,7 @@ export function validateNumisEdgeResult(value: unknown, backend: string, scope: 
 /** Read persisted verified metadata without pinning a frontend algorithm/version. */
 export function usableNumisEdge(value: unknown): boolean {
   const row = edgeRecord(value), quality = edgeRecord(row.quality), checks = edgeRecord(quality.checks);
-  if (!(row.engineEndpoint === NUMIS_EDGE_FUNCTION && row.productionVerified === true && row.status === 'ready' && quality.method === 'pixelhoover' && quality.sourcePixelsOnly === true
+  if (!(row.restored !== true && row.engineEndpoint === NUMIS_EDGE_FUNCTION && row.productionVerified === true && ['ready','review'].includes(String(row.status)) && quality.method === 'pixelhoover' && quality.sourcePixelsOnly === true
     && typeof row.engineVersion === 'string' && row.engineVersion && edgeHex(row.engineBuildHash) && edgeHex(row.sourceHash) && edgeHex(row.cacheKey)
     && typeof row.runId === 'string' && row.runId && typeof row.transparentUri === 'string' && typeof row.enhancedUri === 'string'
     && ['sourceUnchanged', 'foregroundPresent', 'transparencyPresent', 'closeCrop'].every(key => checks[key] === true))) return false;

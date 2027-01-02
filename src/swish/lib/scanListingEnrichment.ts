@@ -1,9 +1,9 @@
+import { taxonomyPayload, taxonomyLeafFlag } from '@swish/lib/ebayTaxonomyResponse';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { callEdgeFunction } from '@swish/lib/supabase';
 import { verifyModuleScope } from '@swish/lib/moduleScope';
 import { lookupScopedListingCategory } from '@swish/lib/scopedCategoryLookup';
 import { CATEGORY_LOOKUP_VERSION } from '@swish/lib/categoryLookup';
-import { taxonomyPayload, validatedTaxonomyRow } from '@swish/lib/ebayTaxonomyResponse';
 import { asRecord } from '@swish/lib/itemPhotos';
 import { normalizeEbayAspects, normalizeEbayConditionPolicy, ebayConditionId, vinylRecordConditionPolicy, type EbayAspect } from '@swish/lib/ebayMusicContract';
 import { researchScanMarket } from '@swish/lib/scanMarketResearch';
@@ -148,8 +148,7 @@ export async function enrichScannedItemForListing(input: ScanListingEnrichmentIn
     }, input.client);
     if (metadata.error) throw metadata.error;
     const payload = taxonomyPayload(metadata.data);
-    const category = validatedTaxonomyRow(payload, { ...result.category, categoryPath: result.category.categoryPath || '' });
-    if (payload.success === false || payload.error || category.isLeaf === false || category.isLeaf !== true && !Array.isArray(payload.aspects)) throw new Error(String(payload.error || 'Category item specifics were unavailable.'));
+    if (payload.success !== true || taxonomyLeafFlag(asRecord(metadata.data), payload) !== true) throw new Error(String(payload.error || 'Category item specifics were unavailable.'));
     result.aspects = normalizeEbayAspects(payload.aspects);
     const prefilled = prefillEbaySpecifics(input.attributes, result.aspects);
     result.specifics = prefilled.specifics;
@@ -165,9 +164,8 @@ export async function enrichScannedItemForListing(input: ScanListingEnrichmentIn
       route: 'get_condition_policies', tenantId: input.tenantId, nicheId: input.nicheId, categoryId: result.category.id,
     }, input.client);
     if (response?.error) throw response.error;
-    const conditionMetadata = taxonomyPayload(response?.data);
-    if (!vinyl && conditionMetadata.success !== true) throw new Error('Current eBay condition choices are unavailable.');
-    const policy = vinyl ? { conditions: vinyl.conditions, required: true } : normalizeEbayConditionPolicy(asRecord(conditionMetadata).policy, result.category.id);
+    if (!vinyl && response?.data?.success !== true) throw new Error('Current eBay condition choices are unavailable.');
+    const policy = vinyl ? { conditions: vinyl.conditions, required: true } : normalizeEbayConditionPolicy(taxonomyPayload(response?.data).policy, result.category.id);
     const candidate = ebayConditionId(input.condition);
     result.conditionId = policy.conditions.some(row => row.id === candidate) ? candidate : '';
     if (policy.required && !result.conditionId) result.conditionError = 'Choose a supported eBay condition after checking the physical item. Photos do not establish testing, grading or sealed-new status.';

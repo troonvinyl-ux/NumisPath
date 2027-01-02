@@ -3,6 +3,8 @@ import { ArrowRight,Camera,ChevronRight,FileSpreadsheet,Library,Layers,Calculato
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { useAccount } from '@/contexts/AccountContext';
+import {sellerAllowed} from '@/lib/sharedSeller';
+import {sellerHref} from '@/lib/sellerNavigation';
 import { readCoinsForScope,readCollectorPage } from '@/lib/sharedCoins';
 import { useCollectionSummary } from '@/hooks/useCollectionQueries';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
@@ -26,6 +28,7 @@ export default function Overview(){
  return <div className="np-home">
   <section className="np-home-actions" aria-label="Capture coins">
    <Link to="/app/identify" className="np-quick-action"><span className="np-quick-icon"><Camera size={23}/></span><span><strong>Identify a coin</strong><small>Scan both sides and add to your collection</small></span><ArrowRight size={19}/></Link>
+   {scope&&sellerAllowed(scope)&&<a href={sellerHref('/studio/coins')} className="np-quick-action secondary"><span className="np-quick-icon"><Camera size={22}/></span><span><strong>Scan &amp; build listing</strong><small>Same Swish Flip listing builder</small></span><ArrowRight size={19}/></a>}
    <Link to="/app/identify/batch" className="np-quick-action secondary"><span className="np-quick-icon"><Layers size={22}/></span><span><strong>Batch capture</strong><small>Upload several coins together</small></span><ArrowRight size={19}/></Link>
   </section>
   <section className="np-hero"><img src="/coin-workspace.webp" alt="" width="960" height="400" decoding="async"/><div className="np-hero-copy"><h1>Your coin cabinet</h1><p>Identify · Understand · Collect</p></div></section>

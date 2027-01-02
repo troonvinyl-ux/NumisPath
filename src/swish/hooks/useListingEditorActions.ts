@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { getSupabaseClientAsync, callEdgeFunction, EdgeFunctionError } from '@swish/lib/supabase';
+import { checkCoinReference } from '@swish/lib/coinSku';
 import { activateModuleScope } from '@swish/lib/moduleScope';
+import { checkNumisEdgeListingPhotos } from '@swish/lib/listingPhotoCompatibility';
 import { publicationBlock } from '@swish/lib/listingReadiness';
 import { checkSharedListingStatus, recoverSharedPendingPublication, endSharedEbayListing } from '@swish/lib/listingStatusRecovery';
 import { readAcceptedPublication, retainAcceptedPublication, clearAcceptedPublication } from '@swish/lib/acceptedPublication';
@@ -59,6 +61,9 @@ export function useListingEditorActions(draft: ReturnType<typeof useListingEdito
     if (String(listing.item_id) !== String(draft.item.id) || String(stock.data.tenant_id) !== tenantId || !listing.updated_at || !draft.formRef.current.updated_at || !stock.data.updated_at || !draft.item.updated_at || String(listing.updated_at) !== String(draft.formRef.current.updated_at) || String(stock.data.updated_at) !== String(draft.item.updated_at)) throw new Error('This saved draft changed since it was opened. Refresh it and check the current category and condition before submitting.');
     const saved = hydrateListingEditor(listing, stock.data), keys = ['title', 'description', 'price', 'category_id', 'condition', 'condition_id', 'condition_description', 'quantity', 'sku'];
     if (keys.some(key => String(saved[key] ?? '') !== String(draft.formRef.current[key] ?? ''))) throw new Error('Saved category, condition or listing text differs from the open editor. Refresh the existing draft before submitting.');
+    const storedPhotos = asRecord(stock.data.attributes).ebay_listing_media;
+    if (Array.isArray(storedPhotos) && JSON.stringify(storedPhotos) !== JSON.stringify(draft.photos)) throw new Error('Saved photo selection differs from the open editor. Save your chosen images before submitting. No eBay submission was requested.');
+    await checkNumisEdgeListingPhotos(client, stock.data, tenantId, listingNicheId(stock.data), draft.photos);
     return saved;
   };
   const save = async () => {
@@ -92,6 +97,11 @@ export function useListingEditorActions(draft: ReturnType<typeof useListingEdito
       const categoryIssue = coinListingCategoryIssue(draft.formRef.current, draft.item);
       if (categoryIssue) throw new Error(categoryIssue);
       const form = draft.dirtyRef.current ? await saveCurrent() : await readCleanSavedDraft(client, before);
+      if (nicheId === 'coins' && /^NP\d{3,}$/.test(String(form.sku || ''))) {
+        const stock = await client.from('items').select('sku,attributes').eq('tenant_id', tenantId).eq('id', draft.item.id).single();
+        if (stock.error || !stock.data || stock.data.sku !== form.sku || asRecord(stock.data.attributes).pack_code !== form.sku) throw new Error('The saved coin reference differs from the packet. Review Edit inventory before submitting.');
+        await checkCoinReference(client, tenantId, String(form.sku), String(draft.item.id));
+      }
       const savedCategoryIssue = coinListingCategoryIssue(form, draft.item);
       if (savedCategoryIssue) throw new Error(savedCategoryIssue);
       const revision = draft.revisionRef.current;
@@ -104,7 +114,7 @@ export function useListingEditorActions(draft: ReturnType<typeof useListingEdito
       if (!isCurrent() || draft.revisionRef.current !== revision) throw new Error('The open listing changed. No eBay request was sent.');
       if (current.publish_claim_id) throw new Error('SWISH is already processing this submission. Use Refresh status rather than submitting again.');
       if (String(current.category_id || '') !== selectedCategoryId) throw new Error('The saved eBay category changed during submission. Refresh this draft and check its category; nothing was submitted.');
-      if (rapid) rapidAttempted = await beginRapidPublication(userId, tenantId, id);
+      if (rapid) rapidAttempted = await beginRapidPublication(userId, tenantId, id, client);
       const result = await callEdgeFunction<Record<string, unknown>>('swish-ebay-list', { route: 'publish', tenantId, nicheId, listingId: id, listingType: form.listing_type || 'FixedPriceItem', auctionDays: Number(form.auction_duration || 7), startPrice: Number(form.start_price || form.price), reservePrice: Number(form.reserve_price || 0) || undefined, categoryId: selectedCategoryId, conditionId: String(form.condition_id || ''), mediaUrls: draft.photos }, client);
       const acceptedBody = result.error ? asRecord(result.error.body) : asRecord(result.data);
       const returnedId = String(acceptedBody.externalListingId || acceptedBody.external_listing_id || acceptedBody.itemId || '');

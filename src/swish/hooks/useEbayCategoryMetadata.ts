@@ -1,8 +1,8 @@
+import { taxonomyPayload, taxonomyLeafFlag } from '@swish/lib/ebayTaxonomyResponse';
 import { useQuery } from '@tanstack/react-query';
 import { callEdgeFunction, getSupabaseClientAsync } from '@swish/lib/supabase';
 import { activateModuleScope } from '@swish/lib/moduleScope';
 import { asRecord } from '@swish/lib/itemPhotos';
-import { taxonomyPayload, validatedTaxonomyRow } from '@swish/lib/ebayTaxonomyResponse';
 import { normalizeEbayAspects, normalizeEbayConditionPolicy, vinylRecordConditionPolicy, type EbayCondition } from '@swish/lib/ebayMusicContract';
 /** Read the same eBay localized aspect values used by the native editor. Never invent an endpoint. */
 export function useEbayCategoryMetadata(userId: string | undefined, tenantId: string | null, nicheId: string, categoryId: string, specialistId = '') {
@@ -29,17 +29,15 @@ export function useEbayCategoryMetadata(userId: string | undefined, tenantId: st
         conditionRequired = vinyl.conditionRequired;
       } else {
         if (!conditionsResult || conditionsResult.error) throw conditionsResult?.error || new Error('Current eBay condition policy unavailable.');
-        const conditionMetadata = taxonomyPayload(conditionsResult.data);
-        if (conditionMetadata.success !== true) throw new Error(String(conditionMetadata.error || 'eBay condition choices are unavailable. Retry the lookup.'));
-        const policy = normalizeEbayConditionPolicy(asRecord(conditionMetadata).policy, categoryId);
+        if (conditionsResult.data?.success !== true) throw new Error(String(conditionsResult.data?.error || 'eBay condition choices are unavailable. Retry the lookup.'));
+        const policy = normalizeEbayConditionPolicy(taxonomyPayload(conditionsResult.data).policy, categoryId);
         conditions = policy.conditions;
         conditionRequired = policy.required;
       }
-      const metadata = taxonomyPayload(aspectsResult.data);
-      const category = validatedTaxonomyRow(metadata, { id: categoryId, name: 'eBay category', categoryPath: '' });
+      const payload = taxonomyPayload(aspectsResult.data);
       const aspectError = aspectsResult.error?.message ||
-        (metadata.success === false || metadata.error || category.isLeaf === false || category.isLeaf !== true && !Array.isArray(metadata.aspects) ? String(metadata.error || 'Category item specifics unavailable.') : '');
-      return { aspects: aspectError ? [] : normalizeEbayAspects(metadata.aspects), conditions, conditionRequired, aspectError: aspectError || null };
+        (payload.success !== true || taxonomyLeafFlag(asRecord(aspectsResult.data), payload) !== true ? String(payload.error || 'Category item specifics unavailable.') : '');
+      return { aspects: aspectError ? [] : normalizeEbayAspects(payload.aspects), conditions, conditionRequired, aspectError: aspectError || null };
     },
   });
 }

@@ -1,6 +1,6 @@
 import { LAUNCH } from '@/constants/launch';
 import { Link,NavLink,Navigate,Outlet,useLocation } from 'react-router-dom';
-import { Menu,X,Home,Camera,Library,UserRound,Calculator,Compass,Search } from 'lucide-react';
+import { Menu,X,Home,Camera,Library,UserRound,Calculator,Compass,Search,Tag } from 'lucide-react';
 import { useState,useEffect,Suspense } from 'react';
 import { toast } from 'sonner';
 import { useAccount } from '@/contexts/AccountContext';
@@ -46,7 +46,7 @@ export default function AppLayout(){
   {!identifying&&<nav aria-label="Quick navigation" className="np-tab-bar">
    {tabs.map(({label,path,Icon})=><NavLink key={path} to={path} end={path==='/app'} className={tabClass}><Icon size={21}/><span>{label}</span></NavLink>)}
    <Link className="np-tab np-camera-tab" to="/app/identify" aria-label="Identify coin"><span className="np-camera-button"><Camera size={25}/></span><span>Identify</span></Link>
-   <NavLink to="/app/tools" className={tabClass}><Calculator size={21}/><span>Tools</span></NavLink>
+   <NavLink to="/app/listings" className={tabClass}><Tag size={21}/><span>Listings</span></NavLink>
    <button className={'np-tab'+(open?' np-tab-active':'')} aria-controls="app-navigation" aria-expanded={open} onClick={()=>setOpen(true)}><Menu size={21}/><span>More</span></button>
   </nav>}
  </div>;

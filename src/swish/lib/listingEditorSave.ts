@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { activateModuleScope } from '@swish/lib/moduleScope';
 import { listingNicheId } from '@swish/lib/listingSubmission';
 import { availableItemPhotos, asRecord } from '@swish/lib/itemPhotos';
+import { checkNumisEdgeListingPhotos } from '@swish/lib/listingPhotoCompatibility';
 import { permanentListingPhoto, publicationBlock } from '@swish/lib/listingReadiness';
 import { listingSpecifics, type ConfirmedMusicDetails, type ListingEditorSaveResult } from '@swish/lib/listingEditorData';
 import { retainListingEditorMetadata } from '@swish/lib/listingEditorMetadata';
@@ -36,7 +37,9 @@ export async function saveSharedListingEditor({ client, userId, tenantId, form, 
   if ([shipping, floor, ceiling].some(value => !Number.isFinite(value) || value < 0)) throw new Error('Enter valid non-negative shipping and price limits.');
   const allowed = new Set([...availableItemPhotos(item), ...uploads]);
   if (photos.length > 12 || photos.some(url => !permanentListingPhoto(url) || !allowed.has(url))) throw new Error('Use up to 12 saved item photos. Uploaded photos will be attached to this same item.');
-  await activateModuleScope(client, userId, tenantId, listingNicheId(item));
+  const nicheId = listingNicheId(item);
+  await activateModuleScope(client, userId, tenantId, nicheId);
+  await checkNumisEdgeListingPhotos(client, item, tenantId, nicheId, photos);
   const attrs = asRecord(item.attributes);
   const music = confirmedMusic || {};
   if (Object.keys(music).length && item.specialist_id !== 'vinyl_records') throw new Error('Music corrections require the original Tunes Flip stock item.');
@@ -114,6 +117,7 @@ export async function saveSharedListingEditor({ client, userId, tenantId, form, 
     mismatch('item.attributes.ebay_item_specifics', normalizedSpecifics(specifics), normalizedSpecifics(asRecord(current.data.attributes).ebay_item_specifics)),
   ].filter((value): value is ReadbackMismatch => Boolean(value));
   if (atomicMismatches.length) throwReadbackMismatch('atomic save', form.id, atomicMismatches);
+  if (nicheId === 'coins' && !sameValue(photos, asRecord(current.data.attributes).ebay_listing_media)) throw new Error('The shared atomic editor did not confirm your exact coin photo selection. Update the shared backend and retry; no eBay submission was requested.');
   const retained = await retainListingEditorMetadata({ client, item: current.data, form: { ...form, category_id: categoryId, category: categoryName, condition_id: conditionId }, photos, uploads, options: listingOptions, confirmedMusic, categoryChanged });
   const retainedAttrs = asRecord(retained.attributes);
   const retainedMismatches = [

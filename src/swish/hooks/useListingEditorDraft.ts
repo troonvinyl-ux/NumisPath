@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type SetStateAction } from 'react';
 import { useTableRow } from '@swish/hooks/useSupabaseQuery';
-import { asRecord, availableItemPhotos, itemPhotos } from '@swish/lib/itemPhotos';
+import { asRecord, availableItemPhotos, listingItemPhotos } from '@swish/lib/itemPhotos';
 import { hydrateListingEditor } from '@swish/lib/listingEditorData';
 export function useListingEditorDraft(id: string | undefined, tenantId: string | null) {
   const listing = useTableRow('listings', id, '*', tenantId);
@@ -25,17 +25,18 @@ export function useListingEditorDraft(id: string | undefined, tenantId: string |
       if (item.updated_at === snapshot.item.updated_at && (item.condition !== snapshot.item.condition || JSON.stringify(item.attributes) !== JSON.stringify(snapshot.item.attributes))) return;
     }
     const attrs = asRecord(item.attributes), allowed = new Set(availableItemPhotos(item));
-    const coins = /^(coins(?:_uk|_world|_currency)?|numismatic|islamic_silver|banknotes|gold|silver|jewellery_precious_metals|ancient_artefacts)$/.test(String(item.specialist_id || ''));
-    const studios = Object.values(asRecord(attrs._smart_studio_images)).map(asRecord);
-    // An obsolete coin derivative falls back to its retained original, not an old engine.
-    // Preserve explicit empty selections, omissions and order so seller choices remain authoritative.
-    const saved = Array.isArray(attrs.ebay_listing_media) ? [...new Set(attrs.ebay_listing_media.filter((value): value is string => typeof value === 'string').map(value => {
-      if (allowed.has(value) || !coins) return value;
-      const source = studios.find(studio => studio.enhancedUri === value || studio.transparentUri === value || Object.values(asRecord(studio.variants)).includes(value))?.originalUri;
-      return typeof source === 'string' && allowed.has(source) ? source : value;
-    }).filter(value => allowed.has(value)))] : [];
+    const originals = new Set(listingItemPhotos(item).map(photo => photo.original));
+    const retained = Object.values(asRecord(attrs._smart_studio_images)).map(asRecord);
+    const saved = Array.isArray(attrs.ebay_listing_media) ? [...new Set(attrs.ebay_listing_media.flatMap(value => {
+      if (typeof value !== 'string') return [];
+      if (allowed.has(value)) return [value];
+      // Obsolete derivatives must recover their exact retained original, not
+      // silently turn a seller's chosen photo into an empty selection.
+      const previous = retained.find(entry => [entry.enhancedUri, entry.transparentUri, entry.maskUri, ...Object.values(asRecord(entry.variants))].includes(value));
+      return previous && typeof previous.originalUri === 'string' && originals.has(previous.originalUri) ? [previous.originalUri] : [];
+    }))] : [];
     // Clean refetches adopt prepared photos and explicit empty selections; dirty edits stay protected.
-    const nextPhotos = Array.isArray(attrs.ebay_listing_media) ? saved : itemPhotos(item).map(photo => photo.presentation);
+    const nextPhotos = Array.isArray(attrs.ebay_listing_media) ? saved : listingItemPhotos(item).map(photo => photo.engineVersion ? photo.original : photo.presentation);
     formRef.current = hydrateListingEditor(listing.data, item); itemRef.current = item; photosRef.current = nextPhotos;
     setForm(formRef.current); setPhotosState(nextPhotos); updateRevision();
   }, [listing.data, item, tenantId]);
@@ -52,6 +53,14 @@ export function useListingEditorDraft(id: string | undefined, tenantId: string |
     itemRef.current = value; updateRevision(); setForm({ ...formRef.current });
   };
   const refresh = async () => { await Promise.all([listing.refetch(), stock.refetch()]); };
+  // Refresh proof metadata without discarding the seller's unsaved title or photo order.
+  const refreshPhotoProof = async () => {
+    const expected = formRef.current.item_id, previous = itemRef.current?.updated_at;
+    const result = await stock.refetch();
+    if (result.error || !result.data || result.data.id !== expected || result.data.id !== formRef.current.item_id || result.data.tenant_id !== tenantId) throw new Error('Saved photo metadata could not be refreshed. Reopen this draft.');
+    adoptItem(result.data);
+    return previous !== result.data.updated_at;
+  };
   const revision = revisionRef.current;
-  return { form, formRef, item: itemRef.current?.id === listing.data?.item_id && itemRef.current?.tenant_id === tenantId ? itemRef.current : item, photos, setPhotos, dirty, dirtyRef, editRef, change, commit, adoptItem, refresh, revision, revisionRef, loading: listing.isLoading || stock.isLoading || Boolean(listing.data && item && form.id !== listing.data.id), error: listing.error || stock.error };
+  return { form, formRef, item: itemRef.current?.id === listing.data?.item_id && itemRef.current?.tenant_id === tenantId ? itemRef.current : item, photos, setPhotos, dirty, dirtyRef, editRef, change, commit, adoptItem, refresh, refreshPhotoProof, revision, revisionRef, loading: listing.isLoading || stock.isLoading || Boolean(listing.data && item && form.id !== listing.data.id), error: listing.error || stock.error };
 }
